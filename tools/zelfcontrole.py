@@ -92,6 +92,16 @@ def main():
                 laatste = (loop.stdout.strip().splitlines() or ["(geen uitvoer)"])[-1]
                 meld(loop.returncode == 0, "SchermenTest: " + laatste)
 
+    # 4b. De aanroep in de app moet bij de proef passen. Dit ging eerder mis: de
+    # proef keurde "speel3" goed, terwijl de app met `-e missie 3` een kaal nummer
+    # doorgeeft, waardoor de rooktest op het toestel bleef hangen zonder foutmelding.
+    hoofd = (ROOT / "app/src/main/java/nl/werdens/tammi/MainActivity.java").read_text()
+    meld('Schermen.uit(intent.getStringExtra("missie"), HOOGSTE_MISSIE)' in hoofd,
+         "MainActivity geeft het missie-extra zo door als de proef verwacht")
+    proef = (ROOT / "tests/nl/werdens/tammi/SchermenTest.java").read_text()
+    meld('moetKloppen.put("3", "#speel3")' in proef,
+         "de proef gebruikt hetzelfde soort waarde als de aanroep (een kaal nummer)")
+
     # 5. De fotocontrole valt om op een egaal vlak; een echte foto keurt hij goed.
     with tempfile.TemporaryDirectory() as tijdelijk:
         leeg = Path(tijdelijk) / "leeg.png"

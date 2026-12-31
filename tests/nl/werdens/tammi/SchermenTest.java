@@ -4,7 +4,8 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Proef op {@link Schermen}: welke schermnamen mogen wel en welke niet?
+ * Proef op {@link Schermen}: welk missienummer uit een intent-extra mag wel en welk
+ * niet? De rooktest start de app met {@code -e missie 3}; dat is een kaal nummer.
  *
  * Draaien: zie tools/zelfcontrole.py of
  *   javac -d /tmp/jtests tests/nl/werdens/tammi/SchermenTest.java app/src/main/java/nl/werdens/tammi/Schermen.java
@@ -17,28 +18,27 @@ public final class SchermenTest {
         int hoogste = 500;
 
         Map<String, String> moetKloppen = new LinkedHashMap<>();
-        moetKloppen.put("missie1", "#missie1");
-        moetKloppen.put("speel1", "#speel1");
-        moetKloppen.put("speel500", "#speel500");
-        moetKloppen.put("missie500", "#missie500");
-        moetKloppen.put("speel150", "#speel150");
+        moetKloppen.put("1", "#speel1");
+        moetKloppen.put("3", "#speel3");
+        moetKloppen.put("150", "#speel150");
+        moetKloppen.put("500", "#speel500");
+        moetKloppen.put(" 12 ", "#speel12");        // spaties eromheen mogen
 
         for (Map.Entry<String, String> paar : moetKloppen.entrySet()) {
             String uit = Schermen.uit(paar.getKey(), hoogste);
             if (!paar.getValue().equals(uit)) {
-                fout(paar.getKey() + " gaf " + uit + ", verwacht " + paar.getValue());
+                fout("\"" + paar.getKey() + "\" gaf " + uit + ", verwacht " + paar.getValue());
             }
         }
 
         String[] moetFalen = {
-            null, "", "speel0", "speel501", "missie501", "speel", "missie",
-            "speel1000", "speel12x", "javascript:alert(1)", "speel-1", "SPEEL3",
-            "speel 3", "#speel3", "missie3.5", "level3",
+            null, "", "   ", "0", "501", "1000", "speel3", "missie3", "#speel3",
+            "-1", "3.5", "3 4", "+3", "abc", "javascript:alert(1)", "０３", "1e2",
         };
-        for (String naam : moetFalen) {
-            String uit = Schermen.uit(naam, hoogste);
+        for (String extra : moetFalen) {
+            String uit = Schermen.uit(extra, hoogste);
             if (uit != null) {
-                fout("\"" + naam + "\" werd ten onrechte toegelaten als " + uit);
+                fout("\"" + extra + "\" werd ten onrechte toegelaten als " + uit);
             }
         }
 
@@ -46,8 +46,8 @@ public final class SchermenTest {
             System.err.println(fouten + " fout(en) in Schermen");
             System.exit(1);
         }
-        System.out.println("Schermen: " + moetKloppen.size() + " namen toegelaten, "
-                + moetFalen.length + " namen geweigerd — goed");
+        System.out.println("Schermen: " + moetKloppen.size() + " nummers toegelaten, "
+                + moetFalen.length + " waarden geweigerd - goed");
     }
 
     private static void fout(String bericht) {
