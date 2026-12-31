@@ -49,7 +49,9 @@
 
   function par(missie) {
     var afstand = 0.52 * Math.sqrt(missie.b * missie.b + missie.h * missie.h);
-    return (missie.schatten * afstand) / VAART + missie.schatten * GRAAFTIJD;
+    // De grote schatten van een baasmissie graven bijna twee keer zo lang.
+    var graaftijd = missie.baas ? GRAAFTIJD * 1.8 : GRAAFTIJD;
+    return (missie.schatten * afstand) / VAART + missie.schatten * graaftijd;
   }
 
   // Sterren: hoeveel sneller was je dan nodig? Drie sterren als je ruim een derde

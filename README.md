@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-500%20in%2020%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.2.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.3.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -16,7 +16,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.2.0.apk` van de
+Download `Tammi-op-missie-Android-1.3.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -73,6 +73,23 @@ wijst de dichtstbijzijnde schat aan.
   zetten; die keuze wordt onthouden. Trillen gebeurt bij het graven, bij een vondst,
   bij een missie die je haalt en als de tijd om is.
 
+## Thema's en bazen
+
+**Elk hoofdstuk heeft zijn eigen licht en weer.** Het mosbos is warm en groen, *De
+nevelvlakte* hangt vol mist, *De stormvlakte* valt in de regen en *Het schemerwoud*
+ligt koud in de sneeuw. De tint gaat als laag over de wereld en de stofjes in de
+lucht worden dwarrelende sneeuw, vallende regen, drijvende mist of opstijgende
+vuurvliegjes. Ook de menukleuren volgen het hoofdstuk.
+
+![Het schemerwoud, met sneeuw](docs/thema.png)
+
+**Elke vijfentwintigste missie is de baas van het hoofdstuk.** Daar zijn alle
+schatten grote schatten: ze zijn bijna twee keer zo groot, gloeien goud, graven
+bijna twee keer zo lang en zijn 250 punten waard in plaats van 100. In het menu
+draagt de baasmissie een kroontje en een gouden rand.
+
+![De baas van een hoofdstuk](docs/baas.png)
+
 ## Voortgang
 
 De regels staan in `voortgang.js` en zijn met gewone proeven na te rekenen, zonder
@@ -128,6 +145,10 @@ op een echte emulator die foto's maakt en het logboek op een crash natrekt.
   geven;
 * geluid: elke klank die het spel vraagt bestaat in `geluid.js`, heeft een
   trilpatroon, en er staat geen klank in de tabel die niemand gebruikt;
+* de thema's: precies één per hoofdstuk, met een geldige tint, kleur en een bekend
+  weer, en alle vijf de weersoorten komen echt voor;
+* de bazen: precies twintig (elke vijfentwintigste missie), zwaarder dan de missie
+  ervoor, en binnen de tijd te halen met drie sterren;
 * het spel gebruikt geen `localStorage`, `fetch` of `alert` — de schil eromheen
   wel, en dat mag;
 * de pagina laadt zijn onderdelen in de juiste volgorde en de bundel is compleet;

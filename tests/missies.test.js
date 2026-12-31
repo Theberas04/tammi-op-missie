@@ -35,6 +35,17 @@ function leesMissies() {
   return uit;
 }
 
+function leesThemas() {
+  const start = SPEL.indexOf("var THEMA = [");
+  assert.ok(start > 0, "de thematabel (var THEMA) staat niet in spel.js");
+  const eind = SPEL.indexOf("];", start);
+  assert.ok(eind > start, "het einde van de thematabel is niet te vinden");
+  const code = SPEL.slice(start, eind + 2) + "\nreturn THEMA;";
+  const uit = new Function(code)();
+  assert.ok(Array.isArray(uit) && uit.length > 0, "de thematabel is leeg of niet te lezen");
+  return uit;
+}
+
 test("het spel heeft 500 missies in twintig hoofdstukken van 25", () => {
   const { MISSIES, HOOFDSTUKKEN } = leesMissies();
   assert.strictEqual(HOOFDSTUKKEN.length, 20);
@@ -280,4 +291,53 @@ test("de app mag trillen", () => {
   const manifest = fs.readFileSync(path.join(WORTEL, "app/src/main/AndroidManifest.xml"), "utf8");
   assert.ok(manifest.includes('android.permission.VIBRATE'), "zonder dit recht trilt de app niet");
   assert.ok(!manifest.includes('android.permission.INTERNET'), "het spel heeft geen internet nodig");
+});
+
+test("elke vijfentwintigste missie is de baas van het hoofdstuk", () => {
+  const { MISSIES } = leesMissies();
+  const bazen = [];
+  MISSIES.forEach((m, i) => {
+    const hoort = (i % 25) === 24;
+    assert.strictEqual(!!m.baas, hoort, `missie ${i + 1}: de baasvlag klopt niet`);
+    if (hoort) bazen.push(i);
+  });
+  assert.strictEqual(bazen.length, 20, "er horen twintig bazen te zijn, een per hoofdstuk");
+  assert.strictEqual(bazen[0], 24);
+  assert.strictEqual(bazen[19], 499);
+});
+
+test("een baasmissie is zwaarder maar wel te halen", () => {
+  const { MISSIES } = leesMissies();
+  assert.ok(REGELS.par(MISSIES[24]) > REGELS.par(MISSIES[23]) * 1.1,
+    "een baas hoort duidelijk langer te duren dan de missie ervoor");
+  for (const i of [24, 249, 499]) {
+    const m = MISSIES[i];
+    assert.ok(REGELS.par(m) < m.tijd * 0.85, `baas ${i + 1} is niet te halen binnen de tijd`);
+    assert.strictEqual(REGELS.sterren(m, m.tijd - REGELS.par(m) * 0.6), 3,
+      `baas ${i + 1}: drie sterren horen te halen te zijn`);
+  }
+});
+
+test("elk hoofdstuk heeft zijn eigen thema en weer", () => {
+  const themas = leesThemas();
+  const { HOOFDSTUKKEN } = leesMissies();
+  assert.strictEqual(themas.length, HOOFDSTUKKEN.length, "elk hoofdstuk hoort een thema te hebben");
+  const bekend = ["geen", "sneeuw", "regen", "mist", "gloed"];
+  const gezien = new Set();
+  themas.forEach((th, i) => {
+    assert.ok(/^\d+,\d+,\d+$/.test(th.tint), `thema ${i + 1} heeft geen geldige tint`);
+    assert.ok(th.dekking >= 0 && th.dekking <= 0.6, `thema ${i + 1}: dekking ${th.dekking} valt buiten de band`);
+    assert.ok(th.wijze === "multiply" || th.wijze === "screen", `thema ${i + 1}: onbekende wijze ${th.wijze}`);
+    assert.ok(bekend.includes(th.weer), `thema ${i + 1}: onbekend weer ${th.weer}`);
+    assert.ok(/^#[0-9a-f]{6}$/.test(th.kleur) && /^#[0-9a-f]{6}$/.test(th.kleur2),
+      `thema ${i + 1} heeft geen geldige kleuren`);
+    gezien.add(th.weer);
+  });
+  for (const soort of bekend) {
+    assert.ok(gezien.has(soort), `het weer "${soort}" komt in geen enkel hoofdstuk voor`);
+  }
+  assert.ok(new Set(themas.map((th) => th.kleur)).size >= 15,
+    "de hoofdstukmenukleuren lijken te veel op elkaar");
+  assert.ok(SPEL.includes("themaNu()"), "het spel hoort het thema van het hoofdstuk te gebruiken");
+  assert.ok(SPEL.includes("globalCompositeOperation"), "de kleurtoon hoort echt over de wereld te vallen");
 });
