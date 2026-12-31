@@ -2,10 +2,10 @@
 
 Gebruik: python3 scripts/check_logcat.py <logcat.txt>
 
-Eist dat de app zelf meldt dat de bundel klaar is (zestien beelden, vijfhonderd
-missies), dat elke gevraagde missie ook echt begon, en dat er geen crash in het
-logboek staat. Zonder deze controle kan een lege of halfgeladen WebView toch een
-groene ronde opleveren.
+Eist dat de app zelf meldt dat de bundel klaar is (zestien beelden, 750 missies),
+dat elke gevraagde missie ook echt begon, en dat er geen crash in het logboek staat.
+Zonder deze controle kan een lege of halfgeladen WebView toch een groene ronde
+opleveren.
 """
 
 import pathlib
@@ -16,7 +16,15 @@ MARKERS = (
     "TAMMI_SPEELT missie=3 schatten=",
     "TAMMI_SPEELT missie=750 schatten=",
 )
-CRASH = ("FATAL EXCEPTION", "AndroidRuntime", "ANR in nl.werdens.tammi")
+# Alleen echte crashes tellen. Let op: het toestel zelf schrijft ook
+# "D AndroidRuntime: Shutting down VM" in het logboek (bij het starten van de
+# emulator, vóór onze app). Dat is geen crash; daarom kijken we naar het niveau en
+# de tekst, niet naar de naam alleen.
+CRASH = (
+    "FATAL EXCEPTION",
+    "E AndroidRuntime:",
+    "ANR in nl.werdens.tammi",
+)
 
 
 def main():

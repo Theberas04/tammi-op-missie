@@ -127,17 +127,23 @@ def main():
         meld(not valt_om([PY, "scripts/check_marker.py", met, "TAMMI_KLAAR"]),
              "check_marker.py slaagt met marker")
 
-    # 7. De logboekcontrole van de rooktest valt om bij een crash.
+    # 7. De logboekcontrole van de rooktest valt om bij een crash, maar niet op de
+    # regel die het toestel zelf schrijft.
     with tempfile.TemporaryDirectory() as tijdelijk:
         goed = Path(tijdelijk) / "goed.txt"
+        toestel = Path(tijdelijk) / "toestel.txt"
         crash = Path(tijdelijk) / "crash.txt"
         basis = ("I/TammiConsole: TAMMI_KLAAR missies=750 beelden=16 missie=1\n"
                  "I/TammiConsole: TAMMI_SPEELT missie=3 schatten=5 wereld=1200x880\n"
                  "I/TammiConsole: TAMMI_SPEELT missie=750 schatten=35 wereld=3620x2684\n")
         goed.write_text(basis)
+        # Dit schrijft de emulator zelf, vóór onze app; het is geen crash.
+        toestel.write_text("D/AndroidRuntime: Shutting down VM\n" + basis)
         crash.write_text(basis + "E/AndroidRuntime: FATAL EXCEPTION: main\n")
         meld(not valt_om([PY, "scripts/check_logcat.py", goed]),
              "check_logcat.py slaagt op een schoon logboek")
+        meld(not valt_om([PY, "scripts/check_logcat.py", toestel]),
+             "check_logcat.py valt niet om op de afsluitregel van het toestel zelf")
         meld(valt_om([PY, "scripts/check_logcat.py", crash]),
              "check_logcat.py valt om bij een crash")
 
