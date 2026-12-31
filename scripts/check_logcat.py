@@ -12,9 +12,9 @@ import pathlib
 import sys
 
 MARKERS = (
-    "TAMMI_KLAAR missies=500 beelden=16",
+    "TAMMI_KLAAR missies=750 beelden=16",
     "TAMMI_SPEELT missie=3 schatten=",
-    "TAMMI_SPEELT missie=500 schatten=",
+    "TAMMI_SPEELT missie=750 schatten=",
 )
 CRASH = ("FATAL EXCEPTION", "AndroidRuntime", "ANR in nl.werdens.tammi")
 

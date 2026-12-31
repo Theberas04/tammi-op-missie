@@ -35,13 +35,8 @@
     return null;
   }
 
-  // Hoeveel munten een gehaalde missie oplevert: twee per schat, tien per grote
-  // schat, vijf voor het halen zelf en vijf extra per ster.
-  function beloning(schatten, groteSchatten, sterren) {
-    var s = Math.max(0, schatten | 0), g = Math.max(0, groteSchatten | 0), k = Math.max(0, sterren | 0);
-    return s * 2 + g * 10 + 5 + k * 5;
-  }
-
+  // Hoeveel munten een gehaalde missie oplevert staat in voortgang.js, bij de
+  // andere spelregels, zodat er maar één plek is waar dat bedrag vandaan komt.
   function kanKopen(munten, prijs) {
     return (munten | 0) >= (prijs | 0);
   }
@@ -52,7 +47,6 @@
     MAX_SPULLEN: MAX_SPULLEN,
     vindVacht: vindVacht,
     vindSpul: vindSpul,
-    beloning: beloning,
     kanKopen: kanKopen
   };
 

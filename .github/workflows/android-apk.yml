@@ -94,10 +94,10 @@ jobs:
                         "assets/tammi-schil.js", "assets/spel.css"):
               assert nodig in namen, f"{nodig} ontbreekt in de APK"
           spel = pakket.read("assets/spel.js").decode()
-          assert "AANTAL_MISSIES = 500" in spel, "de APK bevat niet de nieuwste spelcode"
+          assert "AANTAL_MISSIES = 750" in spel, "de APK bevat niet de nieuwste spelcode"
           beelden = pakket.read("assets/beelden.js").decode()
           assert beelden.count('": "data:image/') == 16, "de beeldbundel is niet compleet"
-          print("APK-bundel compleet: 16 beelden, 500 missies")
+          print("APK-bundel compleet: 16 beelden, 750 missies")
           PY
 
       - name: De APK op de uitgave zetten
@@ -112,7 +112,7 @@ jobs:
           else
             gh release create "v$VERSIE" "$APK#$NAAM" \
               --title "Tammi op missie $VERSIE" \
-              --notes "Ondertekende Android-app (WebView, volledig offline). 500 missies in twintig hoofdstukken. Installeer \`$NAAM\` op een Android-telefoon (Android 7 of nieuwer)."
+              --notes "Ondertekende Android-app (WebView, volledig offline). 750 missies in dertig hoofdstukken. Installeer \`$NAAM\` op een Android-telefoon (Android 7 of nieuwer)."
           fi
 
   emulator:

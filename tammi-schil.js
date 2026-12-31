@@ -84,7 +84,8 @@
   // ---------------------------------------------------------------- de kast
   // Munten, de gekozen vacht en de spullen die je in je zak hebt.
   var WINKEL = window.TammiWinkel;
-  var S_MUNTEN = "tammi.munten", S_VACHT = "tammi.vacht", S_VACHTEN = "tammi.vachten", S_SPULLEN = "tammi.spullen";
+  var S_MUNTEN = "tammi.munten", S_VACHT = "tammi.vacht", S_VACHTEN = "tammi.vachten",
+    S_SPULLEN = "tammi.spullen", S_DAG = "tammi.dag", S_BEZIG = "tammi.bezig";
 
   function leesGetal(sleutel, standaard) {
     try {
@@ -127,6 +128,23 @@
     } catch (e) { return "wild"; }
   })() : "wild";
   var voorraad = leesVoorraad();
+  var dagNummer = (REGELS && REGELS.dagNummer) ? REGELS.dagNummer(Date.now()) : Math.floor(Date.now() / 86400000);
+  var dagBewaard = leesGetal(S_DAG, -1);
+  var bezigSnap = leesSnap();
+
+  function leesSnap() {
+    try {
+      var uit = JSON.parse(window.localStorage.getItem(S_BEZIG) || "null");
+      if (!uit || typeof uit !== "object" || typeof uit.i !== "number") return null;
+      if (uit.i < 0 || uit.i > 100000) return null;
+      return uit;
+    } catch (e) { return null; }
+  }
+  function bewaarSnap(snap) {
+    bezigSnap = snap;
+    try { window.localStorage.setItem(S_BEZIG, snap ? JSON.stringify(snap) : ""); } catch (e) { /* niets */ }
+    return snap;
+  }
 
   function bewaarMunten() { schrijf(S_MUNTEN, String(munten)); }
 
@@ -143,11 +161,28 @@
     sterrenTotaal: sterrenTelling,
     // munten en de kast
     munten: function () { return munten; },
-    beloon: function (n) {
-      var bij = Math.max(0, n | 0);
+    // Een gehaalde missie betaalt uit; de dagelijkse missie verdubbelt.
+    beloon: function (schatten, groteSchatten, sterren, dubbel) {
+      var bij = REGELS.beloning ? REGELS.beloning(schatten, groteSchatten, sterren, !!dubbel) : 0;
       if (bij > 0) { munten += bij; bewaarMunten(); toonVoortgang(); }
-      return munten;
+      return bij;
     },
+    // De dagelijkse missie.
+    dagVandaag: function () {
+      return REGELS.dagDubbel ? REGELS.dagDubbel(dagNummer, dagBewaard) : false;
+    },
+    dagGehaald: function () {
+      dagBewaard = dagNummer;
+      schrijf(S_DAG, String(dagBewaard));
+      return dagBewaard;
+    },
+    // Een missie die nog bezig is.
+    bezig: function () { return bezigSnap; },
+    bewaarBezig: function (snap) {
+      if (!snap || typeof snap.i !== "number") return bewaarSnap(null);
+      return bewaarSnap(snap);
+    },
+    wisBezig: function () { return bewaarSnap(null); },
     vacht: function () { return vacht; },
     vachten: function () { return vachten.slice(); },
     voorraad: function () {
@@ -378,4 +413,68 @@
   window.addEventListener("keydown", function (e) {
     if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", " "].indexOf(e.key) >= 0) e.preventDefault();
   });
+
+  // ---------------------------------------------------------------- pauze
+  var pauzeVak = document.getElementById("hud-pauze");
+  function spelStand() {
+    var spel = window.TammiOpname;
+    return (spel && spel.menu) ? spel.menu().stand : "";
+  }
+  function zetPauze(aan) {
+    var spel = window.TammiOpname;
+    if (!spel || !spel.pauze) return;
+    if (aan && spelStand() !== "spelen") return;
+    spel.pauze(!!aan);
+  }
+  function toonPauze() {
+    if (!pauzeVak) return;
+    var spel = window.TammiOpname;
+    var bezig = !!(spel && spel.gepauzeerd && spel.gepauzeerd());
+    pauzeVak.textContent = bezig ? "Doorgaan" : "Pauze";
+    pauzeVak.classList.toggle("aan", bezig);
+    if (spel && spel.menu && spel.menu().stand !== "spelen") pauzeVak.classList.add("verborgen");
+    else pauzeVak.classList.remove("verborgen");
+  }
+  if (pauzeVak) {
+    pauzeVak.addEventListener("click", function () {
+      var spel = window.TammiOpname;
+      var bezig = !!(spel && spel.gepauzeerd && spel.gepauzeerd());
+      zetPauze(!bezig);
+      if (!bezig && spel && spel.bewaar && VOORTGANG && VOORTGANG.bewaarBezig) {
+        VOORTGANG.bewaarBezig(spel.bewaar());
+      }
+      toonPauze();
+    });
+  }
+  // De app op de achtergrond: de klok stopt en de missie wordt bewaard.
+  document.addEventListener("visibilitychange", function () {
+    if (!document.hidden) { toonPauze(); return; }
+    if (spelStand() !== "spelen") { toonPauze(); return; }
+    var spel = window.TammiOpname;
+    if (spel && spel.pauze) spel.pauze(true);
+    if (spel && spel.bewaar && VOORTGANG && VOORTGANG.bewaarBezig) VOORTGANG.bewaarBezig(spel.bewaar());
+    toonPauze();
+  });
+
+  // Terwijl je speelt wordt je missie elke twee seconden bewaard, zodat je hem
+  // terugvindt als de app dichtgaat. Zodra een missie klaar of afgelopen is, gaat
+  // het bewaarde werk weg.
+  if (window.setInterval) {
+    window.setInterval(function () {
+      try {
+        var spel = window.TammiOpname;
+        if (!spel || !spel.menu || !spel.bewaar) return;
+        var stand = spel.menu().stand;
+        if (stand === "gehaald" || stand === "afgelopen") {
+          if (bezigSnap) { VOORTGANG.wisBezig(); }
+        } else if (stand === "spelen") {
+          var snap = spel.bewaar();
+          if (snap && String(snap.o || "").indexOf("1") >= 0 && VOORTGANG.bewaarBezig) {
+            VOORTGANG.bewaarBezig(snap);
+          }
+        }
+        toonPauze();
+      } catch (e) { /* stil */ }
+    }, 2000);
+  }
 })();

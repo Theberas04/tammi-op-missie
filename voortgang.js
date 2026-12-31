@@ -66,6 +66,34 @@
     return 1;
   }
 
+  // ------------------------------------------------------------ dagelijkse missie
+  // Elke dag is er één missie die je al gehaald hebt, voor dubbele munten. Welke
+  // dat is hangt alleen van de datum af, dus iedereen krijgt dezelfde en hij is
+  // meteen na te rekenen.
+  function dagNummer(nu) {
+    return Math.floor((nu || 0) / 86400000);
+  }
+
+  function dagMissie(dag, hoogste, aantal) {
+    var h = Math.max(-1, hoogste | 0);
+    var n = Math.max(0, aantal | 0);
+    if (h < 0 || n < 1) return -1;
+    var bereik = Math.min(n, h + 1);
+    var ruis = Math.imul(((dag | 0) + 1) ^ 0x9e3779b9, 2654435761) >>> 0;
+    return ruis % bereik;
+  }
+
+  function dagDubbel(dag, bewaard) {
+    return (dag | 0) !== (bewaard | 0);
+  }
+
+  // Hoeveel munten een missie oplevert, inclusief de dagelijkse verdubbeling.
+  function beloning(schatten, groteSchatten, sterren, dubbel) {
+    var s = Math.max(0, schatten | 0), g = Math.max(0, groteSchatten | 0), k = Math.max(0, sterren | 0);
+    var uit = s * 2 + g * 10 + 5 + k * 5;
+    return dubbel ? uit * 2 : uit;
+  }
+
   var regels = {
     open: open,
     haalOmhoog: haalOmhoog,
@@ -73,7 +101,11 @@
     hoofdstukOpen: hoofdstukOpen,
     volgendeOpen: volgendeOpen,
     par: par,
-    sterren: sterren
+    sterren: sterren,
+    dagNummer: dagNummer,
+    dagMissie: dagMissie,
+    dagDubbel: dagDubbel,
+    beloning: beloning
   };
 
   if (typeof window !== "undefined") window.TammiVoortgangRegels = regels;

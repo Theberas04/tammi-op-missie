@@ -5,7 +5,7 @@ Hier komen de schermafbeeldingen die de pijplijn op een echte emulator maakt
 
 * `tammi-start.png` — het startscherm
 * `tammi-missie-3.png` — missie 3, meteen begonnen
-* `tammi-missie-500.png` — missie 500, de zwaarste wereld
+* `tammi-missie-750.png` — missie 750, de zwaarste wereld
 * `logcat.txt`, `activities.txt` — het bewijs erbij
 
 De foto's worden na elke geslaagde ronde automatisch in de repo gezet. De controle

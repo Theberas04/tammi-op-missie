@@ -91,6 +91,7 @@ canvas {
 #hud-geluid .kruis { display: none; }
 #hud-geluid.stil .golf, #hud-geluid.stil .golf2 { display: none; }
 #hud-geluid.stil .kruis { display: block; }
+#hud-pauze.aan { background: #e9a93c; color: #2a2119; }
 .klad { color: #c9dccf; font-size: .85rem; text-align: center; }
 .verborgen { display: none !important; }
 

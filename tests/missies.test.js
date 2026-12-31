@@ -47,16 +47,16 @@ function leesThemas() {
   return uit;
 }
 
-test("het spel heeft 500 missies in twintig hoofdstukken van 25", () => {
+test("het spel heeft 750 missies in dertig hoofdstukken van 25", () => {
   const { MISSIES, HOOFDSTUKKEN } = leesMissies();
-  assert.strictEqual(HOOFDSTUKKEN.length, 20);
-  assert.strictEqual(MISSIES.length, 500);
-  assert.strictEqual(new Set(HOOFDSTUKKEN).size, 20, "hoofdstuknamen moeten uniek zijn");
-  assert.strictEqual(new Set(MISSIES.map((m) => m.naam)).size, 500, "missienamen moeten uniek zijn");
+  assert.strictEqual(HOOFDSTUKKEN.length, 30);
+  assert.strictEqual(MISSIES.length, 750);
+  assert.strictEqual(new Set(HOOFDSTUKKEN).size, 30, "hoofdstuknamen moeten uniek zijn");
+  assert.strictEqual(new Set(MISSIES.map((m) => m.naam)).size, 750, "missienamen moeten uniek zijn");
   const telling = {};
   for (const m of MISSIES) telling[m.hoofdstuk] = (telling[m.hoofdstuk] || 0) + 1;
   assert.deepStrictEqual(Object.keys(telling).map(Number).sort((a, b) => a - b),
-    Array.from({ length: 20 }, (_, i) => i));
+    Array.from({ length: 30 }, (_, i) => i));
   for (const aantal of Object.values(telling)) assert.strictEqual(aantal, 25);
 });
 
@@ -67,12 +67,12 @@ test("elke missie heeft een naam en zinnige getallen", () => {
     assert.ok(typeof m.naam === "string" && m.naam.startsWith(HOOFDSTUKKEN[m.hoofdstuk]),
       `${waar}: de naam past niet bij het hoofdstuk`);
     assert.ok(/ \d+$/.test(m.naam), `${waar}: de naam eindigt niet op een nummer`);
-    assert.ok(m.b >= 900 && m.b <= 3600, `${waar}: wereldbreedte ${m.b} valt buiten de band`);
-    assert.ok(m.h >= 700 && m.h <= 2700, `${waar}: wereldhoogte ${m.h} valt buiten de band`);
-    assert.ok(m.schatten >= 5 && m.schatten <= 25, `${waar}: ${m.schatten} schatten`);
+    assert.ok(m.b >= 900 && m.b <= 3700, `${waar}: wereldbreedte ${m.b} valt buiten de band`);
+    assert.ok(m.h >= 700 && m.h <= 2750, `${waar}: wereldhoogte ${m.h} valt buiten de band`);
+    assert.ok(m.schatten >= 5 && m.schatten <= 35, `${waar}: ${m.schatten} schatten`);
     assert.ok(m.bomen >= 10 && m.bomen <= 60, `${waar}: ${m.bomen} bomen`);
     assert.ok(m.stronken >= 2 && m.stronken <= 20, `${waar}: ${m.stronken} stronken`);
-    assert.ok(m.tijd >= 80 && m.tijd <= 400, `${waar}: ${m.tijd} seconden`);
+    assert.ok(m.tijd >= 80 && m.tijd <= 560, `${waar}: ${m.tijd} seconden`);
   });
 });
 
@@ -302,16 +302,16 @@ test("elke vijfentwintigste missie is de baas van het hoofdstuk", () => {
     assert.strictEqual(!!m.baas, hoort, `missie ${i + 1}: de baasvlag klopt niet`);
     if (hoort) bazen.push(i);
   });
-  assert.strictEqual(bazen.length, 20, "er horen twintig bazen te zijn, een per hoofdstuk");
+  assert.strictEqual(bazen.length, 30, "er horen dertig bazen te zijn, een per hoofdstuk");
   assert.strictEqual(bazen[0], 24);
-  assert.strictEqual(bazen[19], 499);
+  assert.strictEqual(bazen[29], 749);
 });
 
 test("een baasmissie is zwaarder maar wel te halen", () => {
   const { MISSIES } = leesMissies();
   assert.ok(REGELS.par(MISSIES[24]) > REGELS.par(MISSIES[23]) * 1.1,
     "een baas hoort duidelijk langer te duren dan de missie ervoor");
-  for (const i of [24, 249, 499]) {
+  for (const i of [24, 249, 749]) {
     const m = MISSIES[i];
     assert.ok(REGELS.par(m) < m.tijd * 0.85, `baas ${i + 1} is niet te halen binnen de tijd`);
     assert.strictEqual(REGELS.sterren(m, m.tijd - REGELS.par(m) * 0.6), 3,
@@ -368,15 +368,61 @@ test("de kast heeft vachten en spullen met eerlijke prijzen", () => {
 
 test("munten komen eerlijk binnen en zijn eerlijk te besteden", () => {
   // Een missie met 10 schatten en 2 sterren levert 20 + 5 + 10 = 35 munten op.
-  assert.strictEqual(WINKEL.beloning(10, 0, 2), 35);
+  assert.strictEqual(REGELS.beloning(10, 0, 2), 35);
   // Alles nul valt niet onder nul.
-  assert.strictEqual(WINKEL.beloning(0, 0, 0), 5);
-  assert.strictEqual(WINKEL.beloning(-5, -5, -5), 5);
+  assert.strictEqual(REGELS.beloning(0, 0, 0), 5);
+  assert.strictEqual(REGELS.beloning(-5, -5, -5), 5);
+  // De dagelijkse missie verdubbelt.
+  assert.strictEqual(REGELS.beloning(10, 0, 2, true), 70);
   // Een baas met grote schatten levert duidelijk meer op.
-  assert.ok(WINKEL.beloning(15, 15, 3) > WINKEL.beloning(15, 0, 3) * 2,
+  assert.ok(REGELS.beloning(15, 15, 3) > REGELS.beloning(15, 0, 3) * 2,
     "grote schatten horen veel meer munten op te leveren");
   assert.ok(WINKEL.kanKopen(30, 30), "precies genoeg is genoeg");
   assert.ok(!WINKEL.kanKopen(29, 30), "te weinig is te weinig");
+});
+
+test("de dagelijkse missie is elke dag dezelfde en altijd te spelen", () => {
+  assert.strictEqual(REGELS.dagNummer(0), 0);
+  assert.strictEqual(REGELS.dagNummer(86400000), 1);
+  // Zonder gehaalde missies is er geen dagelijkse missie.
+  assert.strictEqual(REGELS.dagMissie(1000, -1, 750), -1);
+  // En anders valt hij altijd binnen wat je al gehaald hebt.
+  for (const dag of [1, 2, 7, 365, 20000]) {
+    for (const hoogste of [0, 1, 24, 100, 749]) {
+      const i = REGELS.dagMissie(dag, hoogste, 750);
+      assert.ok(i >= 0 && i <= hoogste, `dag ${dag}, hoogste ${hoogste}: missie ${i} valt buiten bereik`);
+    }
+  }
+  // Dezelfde dag geeft dezelfde missie, en over een jaar is het meestal een andere.
+  assert.strictEqual(REGELS.dagMissie(20000, 500, 750), REGELS.dagMissie(20000, 500, 750));
+  const reeks = new Set();
+  for (let d = 0; d < 60; d++) reeks.add(REGELS.dagMissie(d, 500, 750));
+  assert.ok(reeks.size >= 20, "de dagelijkse missie hoort echt te wisselen, niet steeds dezelfde");
+  // De verdubbeling geldt alleen als je hem vandaag nog niet gehaald hebt.
+  assert.strictEqual(REGELS.dagDubbel(20000, 19999), true);
+  assert.strictEqual(REGELS.dagDubbel(20000, 20000), false);
+});
+
+test("een missie kan bewaard en hervat worden", () => {
+  assert.ok(SPEL.includes("function snapschot"), "het spel hoort een missie te kunnen vastleggen");
+  assert.ok(SPEL.includes("function hervat"), "het spel hoort een missie te kunnen hervatten");
+  assert.ok(SPEL.includes("T.bewaard"), "het spel hoort een bewaarde missie te onthouden");
+  assert.ok(SPEL.includes("wisBezig"), "een nieuwe missie hoort het oude werk te wissen");
+  for (const fn of ["bezig", "bewaarBezig", "wisBezig", "dagVandaag", "dagGehaald"]) {
+    assert.ok(SCHIL.includes(fn + ":"), `de schil hoort ${fn} aan te bieden`);
+  }
+  assert.ok(SCHIL.includes("tammi.bezig"), "de schil hoort de bezige missie te bewaren");
+  assert.ok(SCHIL.includes("tammi.dag"), "de schil hoort te onthouden wanneer de dagelijkse missie gehaald is");
+});
+
+test("het spel kan pauzeren en gaat op de achtergrond vanzelf op pauze", () => {
+  assert.ok(SPEL.includes("function tekenPauze"), "er hoort een pauzescherm te zijn");
+  assert.ok(SPEL.includes("T.gepauzeerd"), "het spel hoort een pauzestand te hebben");
+  assert.ok(SPEL.includes("gepauzeerd: false"), "de pauzestand hoort uit te staan bij het begin");
+  assert.ok(SPEL.includes("pauze: function"), "het spel hoort de pauze aan te bieden aan de schil");
+  assert.ok(SCHIL.includes("visibilitychange"), "op de achtergrond hoort het spel vanzelf te pauzeren");
+  assert.ok(SCHIL.includes("hud-pauze"), "er hoort een pauzeknop in de kop te staan");
+  assert.ok(PAGINA.includes("hud-pauze"), "de pauzeknop hoort in de pagina te staan");
 });
 
 test("het spel gebruikt de kast en de spullen echt", () => {
@@ -385,7 +431,7 @@ test("het spel gebruikt de kast en de spullen echt", () => {
   assert.ok(SPEL.includes("source-atop"), "de vacht hoort als laag over het bont te vallen");
   assert.ok(SPEL.includes("function gebruikSpul"), "spullen horen gebruikt te kunnen worden");
   assert.ok(SPEL.includes("T.voorraad"), "het spel hoort te weten wat je in je zak hebt");
-  assert.ok(SPEL.includes("WINKEL.beloning"), "een gehaalde missie hoort munten op te leveren");
+  assert.ok(SPEL.includes("VOORTGANG.beloon"), "een gehaalde missie hoort munten op te leveren");
   assert.ok(!SPEL.includes("localStorage"), "het spel zelf blijft vrij van opslag");
 });
 

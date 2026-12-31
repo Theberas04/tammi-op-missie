@@ -4,12 +4,20 @@
 
 `spel.js`, `beelden.js` en `spel.css` komen uit de Speelhal
 (`games/tammi-op-missie/` en `web/spel.css`) en zijn van Werdens Media. De missietabel
-is daar uitgebreid van 250 naar 500 missies; de eerste 250 missies zijn ongewijzigd.
+is daar uitgebreid: van 250 naar 750 missies in dertig hoofdstukken, met sterren,
+bazen per hoofdstuk, thema's, munten, vachten en spullen. De eerste 250 missies zijn
+ongewijzigd.
 
 `tammi-schil.js` is de schil die in de Speelhal door de server wordt gemaakt. In
 deze app doet dat bestand hetzelfde: het vangt `Speelhal.bezig()` en
-`Speelhal.klaar()` af, toont score en tijd, regelt de opnieuw-knop en onthoudt de
-laatste missie.
+`Speelhal.klaar()` af, toont score en tijd, regelt de opnieuw-knop, en bewaart de
+voortgang (welke missies gehaald zijn, sterren, beste score, munten, de gekozen
+vacht, de spullen in je zak, de dagelijkse missie en een missie die nog bezig is).
+
+`voortgang.js`, `winkel.js` en `geluid.js` zijn er voor deze app bijgekomen: de
+spelregels voor slot, sterren en de dagelijkse missie, de prijzen in de kast, en de
+klanken en trilpatronen. Ze staan los van het spel zodat ze met gewone proeven na te
+rekenen zijn.
 
 ## De beelden
 

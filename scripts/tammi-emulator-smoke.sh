@@ -80,9 +80,9 @@ foto() {
 
 echo "=== startscherm ==="
 start_app ""
-wacht_marker "TAMMI_KLAAR missies=500 beelden=16 missie=1"
+wacht_marker "TAMMI_KLAAR missies=750 beelden=16 missie=1"
 adb logcat -d >> "$LOG"
-python3 scripts/check_marker.py "$LOG" "TAMMI_KLAAR missies=500 beelden=16 missie=1"
+python3 scripts/check_marker.py "$LOG" "TAMMI_KLAAR missies=750 beelden=16 missie=1"
 adb shell dumpsys activity activities > "$UIT/activities.txt"
 python3 scripts/check_activity.py "$UIT/activities.txt" "$PKG"
 sleep 2
@@ -96,13 +96,13 @@ python3 scripts/check_marker.py "$LOG" "TAMMI_SPEELT missie=3 schatten="
 sleep 2
 foto tammi-missie-3.png
 
-echo "=== missie 500 ==="
-start_app 500
-wacht_marker "TAMMI_SPEELT missie=500 schatten="
+echo "=== missie 750 ==="
+start_app 750
+wacht_marker "TAMMI_SPEELT missie=750 schatten="
 adb logcat -d >> "$LOG"
-python3 scripts/check_marker.py "$LOG" "TAMMI_SPEELT missie=500 schatten="
+python3 scripts/check_marker.py "$LOG" "TAMMI_SPEELT missie=750 schatten="
 sleep 2
-foto tammi-missie-500.png
+foto tammi-missie-750.png
 
 python3 scripts/check_logcat.py "$LOG"
 echo "=== rooktest klaar; foto's staan in $UIT ==="
