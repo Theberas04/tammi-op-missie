@@ -41,12 +41,37 @@
     return n < 0 ? 0 : n;
   }
 
+  // Hoeveel tijd heb je voor een missie nodig? Dezelfde schatting als in de
+  // proeven: de gemiddelde afstand tussen twee punten in de wereld, gedeeld door
+  // de loopsnelheid, plus het graven van elke schat.
+  var VAART = 232;      // pixels per seconde, de loopsnelheid van Tammi
+  var GRAAFTIJD = 1.2;  // seconden per schat
+
+  function par(missie) {
+    var afstand = 0.52 * Math.sqrt(missie.b * missie.b + missie.h * missie.h);
+    return (missie.schatten * afstand) / VAART + missie.schatten * GRAAFTIJD;
+  }
+
+  // Sterren: hoeveel sneller was je dan nodig? Drie sterren als je ruim een derde
+  // sneller was, twee als je op schema zat, één als je het haalde maar langzaam.
+  // Dit werkt voor elke missie hetzelfde, van missie 1 tot missie 500.
+  function sterren(missie, rest) {
+    var nodig = Math.max(1, par(missie));
+    var gebruikt = Math.max(1, missie.tijd - Math.max(0, rest));
+    var tempo = nodig / gebruikt;
+    if (tempo >= 1.35) return 3;
+    if (tempo >= 1.0) return 2;
+    return 1;
+  }
+
   var regels = {
     open: open,
     haalOmhoog: haalOmhoog,
     gehaaldInHoofdstuk: gehaaldInHoofdstuk,
     hoofdstukOpen: hoofdstukOpen,
-    volgendeOpen: volgendeOpen
+    volgendeOpen: volgendeOpen,
+    par: par,
+    sterren: sterren
   };
 
   if (typeof window !== "undefined") window.TammiVoortgangRegels = regels;

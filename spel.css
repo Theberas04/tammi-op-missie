@@ -85,6 +85,12 @@ canvas {
 .knopje:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #d5c2a0; }
 .knopje.klein { aspect-ratio: auto; padding: .45rem .7rem; }
 .klaar-melding { margin: .35rem 0 0; color: #ffd27a; font-weight: 700; min-height: 1.2em; }
+/* De geluidsknop: een luidspreker die doorgestreept raakt als het stil is. */
+#hud-geluid { display: inline-flex; align-items: center; justify-content: center; }
+#hud-geluid svg { display: block; }
+#hud-geluid .kruis { display: none; }
+#hud-geluid.stil .golf, #hud-geluid.stil .golf2 { display: none; }
+#hud-geluid.stil .kruis { display: block; }
 .klad { color: #c9dccf; font-size: .85rem; text-align: center; }
 .verborgen { display: none !important; }
 

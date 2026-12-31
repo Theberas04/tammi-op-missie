@@ -90,7 +90,8 @@ jobs:
           pakket = zipfile.ZipFile("app/build/outputs/apk/release/app-release.apk")
           namen = pakket.namelist()
           for nodig in ("assets/index.html", "assets/spel.js", "assets/beelden.js",
-                        "assets/voortgang.js", "assets/tammi-schil.js", "assets/spel.css"):
+                        "assets/voortgang.js", "assets/geluid.js",
+                        "assets/tammi-schil.js", "assets/spel.css"):
               assert nodig in namen, f"{nodig} ontbreekt in de APK"
           spel = pakket.read("assets/spel.js").decode()
           assert "AANTAL_MISSIES = 500" in spel, "de APK bevat niet de nieuwste spelcode"

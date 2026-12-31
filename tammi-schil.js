@@ -13,6 +13,7 @@
   var tijdVak = document.getElementById("hud-tijd");
   var voortgangVak = document.getElementById("hud-voortgang");
   var melding = document.getElementById("hud-melding");
+  var geluidVak = document.getElementById("hud-geluid");
   var klaar = false;
 
   function klok(ms) {
@@ -48,22 +49,62 @@
 
   var hoogste = leesHoogste();
 
-  function toonVoortgang() {
-    if (voortgangVak) {
-      voortgangVak.innerHTML = "Gehaald <b>" + (hoogste + 1) + "</b> van " + aantalMissies();
-    }
+  // Sterren (0-3) en de beste score per missie. Eén sleutel, zodat er maar één keer
+  // iets naar de opslag geschreven hoeft te worden.
+  var SLEUTEL_UITS = "tammi.uitslagen";
+  function leesUitslagen() {
+    try {
+      var ruw = window.localStorage.getItem(SLEUTEL_UITS);
+      var uit = ruw ? JSON.parse(ruw) : {};
+      return (uit && typeof uit === "object") ? uit : {};
+    } catch (e) { return {}; }
+  }
+  var uitslagen = leesUitslagen();
+  function bewaarUitslagen() {
+    try { window.localStorage.setItem(SLEUTEL_UITS, JSON.stringify(uitslagen)); } catch (e) { /* geen opslag: geen ramp */ }
+  }
+  function uitslagVan(i) {
+    var u = uitslagen[String(i)];
+    return (Object.prototype.toString.call(u) === "[object Array]" && u.length === 2) ? u : [0, 0];
   }
 
-  // Het spel vraagt hier of een missie open is, en meldt hier een gehaalde missie.
+  function toonVoortgang() {
+    if (!voortgangVak) return;
+    voortgangVak.innerHTML = "<b>" + (hoogste + 1) + "</b>/" + aantalMissies()
+      + "  .  \u2605 <b>" + sterrenTelling() + "</b>";
+  }
+  function sterrenTelling() {
+    var som = 0;
+    for (var k in uitslagen) {
+      if (Object.prototype.hasOwnProperty.call(uitslagen, k)) som += uitslagVan(k)[0];
+    }
+    return som;
+  }
+
+  // Het spel vraagt hier of een missie open is, meldt hier een gehaalde missie en
+  // haalt hier de sterren en de beste score op.
   window.TammiVoortgang = {
     hoogste: hoogste,
     open: function (i) { return REGELS.open(i, hoogste); },
-    gehaald: function (i) {
+    sterren: function (missie, rest) {
+      return REGELS.sterren ? REGELS.sterren(missie, rest) : 0;
+    },
+    sterrenVan: function (i) { return uitslagVan(i)[0] | 0; },
+    besteScoreVan: function (i) { return uitslagVan(i)[1] | 0; },
+    sterrenTotaal: sterrenTelling,
+    gehaald: function (i, sterren, score) {
       var nieuw = REGELS.haalOmhoog(hoogste, i);
       if (nieuw !== hoogste) {
         hoogste = nieuw;
         window.TammiVoortgang.hoogste = hoogste;
         bewaarHoogste(hoogste);
+      }
+      var oud = uitslagVan(i);
+      var s = Math.max(oud[0] | 0, sterren | 0);
+      var sc = Math.max(oud[1] | 0, score | 0);
+      if (s !== (oud[0] | 0) || sc !== (oud[1] | 0)) {
+        uitslagen[String(i)] = [s, sc];
+        bewaarUitslagen();
       }
       toonVoortgang();
     },
@@ -161,6 +202,33 @@
       if (teller > 120) console.warn("TAMMI_TRAAG beelden niet binnen dertig seconden klaar");
     }
   }, 250);
+
+  // ---------------------------------------------------------------- geluid
+  // Geluid en trillen aan of uit, en dat onthouden.
+  var SLEUTEL_GELUID = "tammi.geluid";
+  var geluidAan = (function () {
+    try { return window.localStorage.getItem(SLEUTEL_GELUID) !== "uit"; } catch (e) { return true; }
+  })();
+  function toonGeluid() {
+    if (!geluidVak) return;
+    var titel = geluidAan ? "Geluid en trillen uit" : "Geluid en trillen aan";
+    geluidVak.classList.toggle("stil", !geluidAan);
+    geluidVak.title = titel;
+    geluidVak.setAttribute("aria-label", titel);
+  }
+  if (window.TammiGeluid) window.TammiGeluid.zetAan(geluidAan);
+  toonGeluid();
+  if (geluidVak) {
+    geluidVak.addEventListener("click", function () {
+      geluidAan = !geluidAan;
+      try { window.localStorage.setItem(SLEUTEL_GELUID, geluidAan ? "aan" : "uit"); } catch (e) { /* niets */ }
+      if (window.TammiGeluid) {
+        window.TammiGeluid.zetAan(geluidAan);
+        if (geluidAan) window.TammiGeluid.speel("tik");
+      }
+      toonGeluid();
+    });
+  }
 
   // ---------------------------------------------------------------- knoppen
   document.getElementById("hud-opnieuw").addEventListener("click", function () {

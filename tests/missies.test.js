@@ -14,6 +14,7 @@ const PAGINA = fs.readFileSync(path.join(WORTEL, "index.html"), "utf8");
 const BEELDEN = fs.readFileSync(path.join(WORTEL, "beelden.js"), "utf8");
 const SCHIL = fs.readFileSync(path.join(WORTEL, "tammi-schil.js"), "utf8");
 const REGELS = require(path.join(WORTEL, "voortgang.js"));
+const GELUID = require(path.join(WORTEL, "geluid.js"));
 
 const HOOGTE = {
   "boom-loof": 232, "boom-den": 252, "strunk": 64, "rots": 52,
@@ -204,7 +205,7 @@ test("per hoofdstuk is te zien hoeveel er gehaald is", () => {
 
 test("het menu sluit dichte missies echt af", () => {
   assert.ok(SPEL.includes("function missieOpen"), "het spel hoort te vragen welke missie open is");
-  assert.ok(SPEL.includes("VOORTGANG.gehaald(T.mi)"), "een gehaalde missie hoort aan de schil gemeld te worden");
+  assert.ok(SPEL.includes("VOORTGANG.gehaald(T.mi,"), "een gehaalde missie hoort aan de schil gemeld te worden, met sterren en score");
   assert.ok(SPEL.includes('if (T.stand === "missies")'), "het missiescherm hoort er te zijn");
   assert.ok(SPEL.includes("tekenSlot"), "dichte missies horen een slotje te krijgen");
   assert.ok(SPEL.includes("tekenVink"), "gehaalde missies horen een vinkje te krijgen");
@@ -218,4 +219,65 @@ test("de schil bewaart de voortgang, niet de laatst gekozen missie", () => {
   assert.ok(SCHIL.includes("tammi.hoogste-missie"), "de schil hoort de voortgang te bewaren");
   assert.ok(!SCHIL.includes("tammi.laatste-missie"), "de oude sleutel hoort weg te zijn");
   assert.ok(!SCHIL.includes("leesBewaard"), "de oude herstelcode hoort weg te zijn");
+});
+
+test("de sterren zijn voor elke missie eerlijk te halen", () => {
+  const { MISSIES } = leesMissies();
+  MISSIES.forEach((m) => {
+    const waar = `missie ${m.naam}`;
+    const nodig = REGELS.par(m);
+    // Je moet altijd binnen de tijd kunnen halen: de par-tijd ligt onder de klok.
+    assert.ok(nodig < m.tijd * 0.85,
+      `${waar}: par ${Math.round(nodig)} s past niet binnen ${m.tijd} s`);
+    // Met de volle tijd over zijn de drie sterren niet haalbaar (dan was er geen
+    // uitdaging); met nul tijd over is het er precies één.
+    assert.strictEqual(REGELS.sterren(m, 0), 1, `${waar}: een trage ronde hoort 1 ster te zijn`);
+    assert.ok(REGELS.sterren(m, m.tijd - nodig * 0.7) >= 2,
+      `${waar}: op schema horen er minstens twee sterren te zijn`);
+    assert.strictEqual(REGELS.sterren(m, m.tijd - nodig * 0.6), 3,
+      `${waar}: ruim sneller dan nodig hoort drie sterren te zijn`);
+  });
+});
+
+test("sterren gaan nooit achteruit als je meer tijd overhoudt", () => {
+  const { MISSIES } = leesMissies();
+  for (const m of [MISSIES[0], MISSIES[249], MISSIES[499]]) {
+    let vorige = 0;
+    for (let rest = 0; rest <= m.tijd; rest += 2) {
+      const nu = REGELS.sterren(m, rest);
+      assert.ok(nu >= vorige, `meer tijd over mag nooit minder sterren geven (${m.naam}, ${rest} s)`);
+      assert.ok(nu >= 1 && nu <= 3, `sterren horen tussen 1 en 3 te liggen, niet ${nu}`);
+      vorige = nu;
+    }
+  }
+});
+
+test("elke geluidssoort die het spel vraagt bestaat ook echt", () => {
+  const gevraagd = [...SPEL.matchAll(/klinkt\("([a-z]+)"\)/g)].map((m) => m[1]);
+  assert.ok(gevraagd.length >= 5, "het spel hoort op de belangrijke momenten geluid te maken");
+  for (const soort of new Set(gevraagd)) {
+    assert.ok(GELUID.soorten.includes(soort),
+      `spel.js vraagt om geluid "${soort}", maar dat staat niet in geluid.js`);
+    assert.ok(GELUID.TRILLEN[soort] !== undefined,
+      `"${soort}" hoort ook een trilpatroon te hebben`);
+  }
+  // En andersom: geen klank in de tabel die niemand gebruikt.
+  for (const soort of GELUID.soorten) {
+    assert.ok(gevraagd.includes(soort),
+      `geluid.js heeft een klank "${soort}" die het spel nooit vraagt`);
+    assert.ok(GELUID.KLANKEN[soort].tonen.length > 0 && GELUID.KLANKEN[soort].duur > 0,
+      `klank "${soort}" heeft geen tonen of duur`);
+  }
+});
+
+test("geluid en trillen zijn uit te zetten en te onthouden", () => {
+  assert.ok(PAGINA.includes('id="hud-geluid"'), "de pagina hoort een geluidsknop te hebben");
+  assert.ok(SCHIL.includes("tammi.geluid"), "de schil hoort de keuze te bewaren");
+  assert.ok(SCHIL.includes("zetAan"), "de schil hoort geluid aan of uit te zetten");
+});
+
+test("de app mag trillen", () => {
+  const manifest = fs.readFileSync(path.join(WORTEL, "app/src/main/AndroidManifest.xml"), "utf8");
+  assert.ok(manifest.includes('android.permission.VIBRATE'), "zonder dit recht trilt de app niet");
+  assert.ok(!manifest.includes('android.permission.INTERNET'), "het spel heeft geen internet nodig");
 });

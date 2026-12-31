@@ -201,6 +201,9 @@
   // Zonder schil — zoals op de spelpagina van de speelhal — staat alles open en is
   // er nog niets gehaald.
   var VOORTGANG = window.TammiVoortgang || null;
+  // Geluid en trillen komen van de schil; zonder schil is het stil.
+  var GELUID = window.TammiGeluid || null;
+  function klinkt(soort) { if (GELUID) GELUID.speel(soort); }
   function missieOpen(i) { return VOORTGANG ? !!VOORTGANG.open(i) : true; }
   function hoogsteGehaald() {
     if (!VOORTGANG) return -1;
@@ -213,6 +216,23 @@
     var h = hoogsteGehaald(), eerste = hs * PER_HOOFDSTUK;
     if (h < eerste) return 0;
     return Math.min(PER_HOOFDSTUK, h - eerste + 1);
+  }
+  // Sterren en beste score per missie komen van de schil.
+  function sterrenVan(i) {
+    if (!VOORTGANG || !VOORTGANG.sterrenVan) return 0;
+    return VOORTGANG.sterrenVan(i) | 0;
+  }
+  function besteScoreVan(i) {
+    if (!VOORTGANG || !VOORTGANG.besteScoreVan) return 0;
+    return VOORTGANG.besteScoreVan(i) | 0;
+  }
+  function sterrenVoor(missie, rest) {
+    if (!VOORTGANG || !VOORTGANG.sterren) return 0;
+    return VOORTGANG.sterren(missie, rest) | 0;
+  }
+  function sterrenTotaal() {
+    if (!VOORTGANG || !VOORTGANG.sterrenTotaal) return 0;
+    return VOORTGANG.sterrenTotaal() | 0;
   }
 
   // ---------------------------------------------------------------- toestand
@@ -371,6 +391,7 @@
     T.lagen.sort(function (a, b4) { return a.y - b4.y; });
 
     T.stand = "spelen";
+    klinkt("blaf");
     Speelhal.bezig(0);
   }
 
@@ -984,17 +1005,48 @@
     s.lineTo(x + maat * 0.34, y - maat * 0.28);
     s.stroke();
   }
+  function sterVorm(x, y, maat) {
+    s.beginPath();
+    for (var i = 0; i < 10; i++) {
+      var hoek = -Math.PI / 2 + i * Math.PI / 5;
+      var r = (i % 2 === 0) ? maat : maat * 0.46;
+      var px = x + Math.cos(hoek) * r, py = y + Math.sin(hoek) * r;
+      if (i === 0) s.moveTo(px, py); else s.lineTo(px, py);
+    }
+    s.closePath();
+  }
+  // aantal sterren naast elkaar, waarvan de eerste "gehad" gevuld zijn.
+  function tekenSterren(mx, my, gehad, maat) {
+    var gat = maat * 2.4;
+    var begin = mx - gat;
+    for (var i = 0; i < 3; i++) {
+      var x = begin + i * gat;
+      sterVorm(x, my, maat);
+      if (i < gehad) {
+        s.fillStyle = "#e9a93c"; s.fill();
+        s.strokeStyle = "rgba(140,95,10,0.6)"; s.lineWidth = 1; s.stroke();
+      } else {
+        s.fillStyle = "rgba(120,132,118,0.32)"; s.fill();
+      }
+    }
+  }
+  function getalKort(n) {
+    if (n >= 1000) return (Math.round(n / 100) / 10).toFixed(1).replace(".", ",") + "k";
+    return String(n);
+  }
 
   // Deze twee worden ook vanaf het toetsenbord en vanaf een tik aangeroepen.
   function openHoofdstuk(hs) {
     if (hs < 0 || hs >= HOOFDSTUKKEN.length) return;
-    if (!missieOpen(hs * PER_HOOFDSTUK)) return;      // nog dicht
+    if (!missieOpen(hs * PER_HOOFDSTUK)) { klinkt("tik"); return; }   // nog dicht
+    klinkt("tik");
     T.kiesHoofdstuk = hs;
     T.cursor = Math.max(0, Math.min(PER_HOOFDSTUK - 1, volgendeMissie() - hs * PER_HOOFDSTUK));
     T.stand = "missies";
   }
   function kiesMissie(k) {
     var mi = T.kiesHoofdstuk * PER_HOOFDSTUK + k;
+    klinkt("tik");
     if (!missieOpen(mi)) return;                      // nog dicht
     T.gekozen = mi;
     begin();
@@ -1007,7 +1059,7 @@
   function tekenStart() {
     var gehaald = hoogsteGehaald() + 1;
     menuKop("Tammi op missie", VOORTGANG
-      ? gehaald + " van " + MISSIES.length + " missies gehaald"
+      ? gehaald + " van " + MISSIES.length + " missies  .  " + sterrenTotaal() + " sterren"
       : "Kies een hoofdstuk om te spelen");
     knopVlak(verderKnop(), "#2e6b2a", "#fff", VOORTGANG
       ? "Verder spelen: missie " + (volgendeMissie() + 1)
@@ -1077,8 +1129,13 @@
       return;
     }
     if (gedaan) {
-      tekenVink(mx, my - 3, maat * 0.5, "#2e6b2a");
-      tekst(String(mi + 1), mx, t.y + t.h - 8, 11, "#4c6a47", 600, "center");
+      var gehaaldSterren = sterrenVan(mi);
+      var beste = besteScoreVan(mi);
+      tekst(String(mi + 1), mx, t.y + maat * 0.30, Math.min(13, maat * 0.22), "#20401f", 700, "center");
+      tekenSterren(mx, t.y + maat * 0.66, gehaaldSterren, Math.max(5, maat * 0.13));
+      if (beste > 0 && t.h > 56) {
+        tekst(getalKort(beste), mx, t.y + t.h - 6, 9, "#5a7755", 600, "center");
+      }
     } else {
       tekst(String(mi + 1), mx, my + maat * 0.18, Math.min(26, maat * 0.46), "#20401f", 800, "center");
     }
@@ -1087,13 +1144,18 @@
   function tekenGehaald() {
     s.fillStyle = "rgba(14,26,14,0.55)"; s.fillRect(0, 0, DB, DH);
     s.fillStyle = "#f2f6ea";
-    rond(DB / 2, DH / 2 - 10, 250, 120, 16); s.fill();
+    rond(DB / 2, DH / 2 - 10, 250, 132, 16); s.fill();
     var laatste = T.mi >= MISSIES.length - 1;
-    tekst(laatste ? "Alle missies gehaald!" : "Missie gehaald!", DB / 2, DH / 2 - 56, 30, "#20401f", 800, "center");
-    tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 - 18, 18, "#3c5a37", 600, "center");
+    tekst(laatste ? "Alle missies gehaald!" : "Missie gehaald!", DB / 2, DH / 2 - 68, 30, "#20401f", 800, "center");
+    // de sterren voor deze missie
+    var sterren = sterrenVoor(MISSIES[T.mi], T.tijd);
+    if (sterren > 0) tekenSterren(DB / 2, DH / 2 - 34, sterren, 13);
+    tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 + 2, 18, "#3c5a37", 600, "center");
+    var beste = Math.max(besteScoreVan(T.mi), T.score);
+    if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 + 24, 12, "#5a7755", 600, "center");
     s.fillStyle = "#2e6b2a";
-    rond(DB / 2, DH / 2 + 52, 130, 24, 13); s.fill();
-    tekst(laatste ? "Afronden" : "Volgende missie", DB / 2, DH / 2 + 60, 18, "#fff", 700, "center");
+    rond(DB / 2, DH / 2 + 62, 140, 24, 13); s.fill();
+    tekst(laatste ? "Afronden" : "Volgende missie", DB / 2, DH / 2 + 70, 18, "#fff", 700, "center");
   }
 
   function tekenAfgelopen() {
@@ -1188,6 +1250,7 @@
     if (T.tijd <= 0) {
       T.tijd = 0;
       T.stand = "afgelopen";
+      klinkt("afgelopen");
       Speelhal.klaar({ score: T.totaal + T.score, tijdMs: 0, zetten: T.gedaan, gewonnen: false, detail: "Tijd om in " + MISSIES[T.mi].naam });
       return;
     }
@@ -1209,8 +1272,10 @@
             r: tussen(Math.random, 1.6, 3.6), k: kies(Math.random, ["132,96,52", "158,118,68", "110,80,44"]), leven: 1 });
         }
         doel.gat = Math.min(1, doel.gat + dt * 0.85);
+        if (t.graaf >= 0.5 && t.graaf < 0.5 + dt * 0.85 * 2) klinkt("graven");
         if (t.graaf >= 1) {
           doel.op = true;
+          klinkt("vondst");
           T.gedaan++;
           var punten = 100 + Math.round(T.tijd);
           T.score += punten;
@@ -1227,8 +1292,10 @@
             var rest = Math.round(T.tijd);
             T.score += rest * 2;
             T.stand = "gehaald";
-            // Deze missie is gehaald: de volgende gaat open.
-            if (VOORTGANG) VOORTGANG.gehaald(T.mi);
+            klinkt("gehaald");
+            // Deze missie is gehaald: de volgende gaat open, en sterren en score
+            // worden onthouden.
+            if (VOORTGANG) VOORTGANG.gehaald(T.mi, sterrenVoor(MISSIES[T.mi], T.tijd), T.score);
             if (T.mi >= MISSIES.length - 1) {
               T.totaal += T.score;
               Speelhal.klaar({ score: T.totaal, tijdMs: 0, zetten: 0, gewonnen: true,

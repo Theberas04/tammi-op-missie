@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-500%20in%2020%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.1.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.2.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -16,7 +16,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.1.0.apk` van de
+Download `Tammi-op-missie-Android-1.2.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -33,11 +33,17 @@ hoofdstuk, dan de missie.
 
 **De levels zitten op slot.** Alleen missie 1 is open; elke missie die je haalt
 zet de volgende open. Op de hoofdstuktegel zie je hoeveel van de 25 je al gehaald
-hebt, en in het missiescherm staat een vinkje bij wat klaar is en een slotje bij
-wat nog dicht zit. Je voortgang wordt bewaard, dus de app gaat verder waar je
-gebleven was.
+hebt, en in het missiescherm staat een gouden sterrenrij bij wat klaar is, een
+groene rand bij wat je nu kunt spelen, en een slotje bij wat nog dicht zit. Je
+voortgang, je sterren en je beste score worden bewaard, dus de app gaat verder
+waar je gebleven was.
 
 ![De missies van een hoofdstuk](docs/missies.png)
+
+**Sterren.** Elke gehaalde missie levert één tot drie sterren op, naar hoe snel je
+was: drie als je ruim een derde sneller klaar was dan nodig, twee als je op schema
+zat, één als je het haalde maar langzaam. Dat werkt voor alle 500 missies hetzelfde,
+dus een ster uit hoofdstuk 1 is net zoveel waard als een ster uit hoofdstuk 20.
 
 | | missie 1 | missie 250 | missie 500 |
 |---|---|---|---|
@@ -63,6 +69,9 @@ wijst de dichtstbijzijnde schat aan.
 * In het menu tik je een hoofdstuk aan en daarna een open missie; met "< terug"
   ga je een scherm terug.
 * Met een toetsenbord: pijltjes kiezen, Enter openen of starten, Escape terug.
+* **Geluid en trillen** zitten standaard aan en zijn met één knop in de kop uit te
+  zetten; die keuze wordt onthouden. Trillen gebeurt bij het graven, bij een vondst,
+  bij een missie die je haalt en als de tijd om is.
 
 ## Voortgang
 
@@ -114,6 +123,11 @@ op een echte emulator die foto's maakt en het logboek op een crash natrekt.
   loopsnelheid, graaftijd en de gemiddelde afstand tussen twee punten);
 * de slotregels: alleen missie 1 open, precies één verder na een gehaalde missie,
   nooit achteruit, en onzin (een negatief of geen getal) valt dicht;
+* de sterren: voor elke van de 500 missies is de par-tijd haalbaar binnen de klok,
+  drie sterren zijn overal te halen, en meer tijd over kan nooit minder sterren
+  geven;
+* geluid: elke klank die het spel vraagt bestaat in `geluid.js`, heeft een
+  trilpatroon, en er staat geen klank in de tabel die niemand gebruikt;
 * het spel gebruikt geen `localStorage`, `fetch` of `alert` — de schil eromheen
   wel, en dat mag;
 * de pagina laadt zijn onderdelen in de juiste volgorde en de bundel is compleet;
