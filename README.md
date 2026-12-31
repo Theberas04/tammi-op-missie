@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-500%20in%2020%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.0.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.0.1-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -16,7 +16,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.0.0.apk` van de
+Download `Tammi-op-missie-Android-1.0.1.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -51,6 +51,19 @@ wijst de dichtstbijzijnde schat aan.
 * **SNUFFEL** (rechtsonder) om geursporen te zien — hoe warmer, hoe dichterbij.
 * **GRAAF** om een schat op te graven.
 * Op het startscherm tik je links of rechts van de balk om een missie te kiezen.
+
+## Voor de telefoon
+
+* **Scherp beeld**: het spel tekent op de pixeldichtheid van het scherm (tot 2×),
+  in plaats van op een vaste maat die op een telefoon zacht en wazig wordt.
+* **Slanke kop**: op een smal scherm verdwijnen de uitleg en het tijdsvakje, zodat
+  het speelveld het hele scherm vult (kop 139 px in plaats van 213 px).
+* **Duimknoppen**: SNUFFEL en GRAAF zijn op een aanraakscherm groot genoeg voor een
+  duim en staan in een zachte donkere voet onderaan. De hint "Sleep om te lopen"
+  staat ernaast in plaats van eronder, zodat niets over elkaar heen valt.
+* **Portret**: het spel staat vast in portret. In landschap paste het startscherm
+  niet, doordat het spel met een minimumdoekhoogte van 360 px rekent en de kop de
+  rest van het scherm opeiste.
 
 ## Zelf bouwen
 

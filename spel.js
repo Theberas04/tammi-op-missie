@@ -9,23 +9,44 @@
   // Door data-eigen-stijl te zetten op #vlak slaat stijl.js dit spel over.
   if (vlak) vlak.setAttribute("data-eigen-stijl", "");
 
+  // Op een telefoon zijn de toetsenbordhints zinloos; dan tonen we wat je met je
+  // vinger doet. Dezelfde code draait ook op de spelpagina van de speelhal.
+  var AANRAAK = (function () {
+    try { return window.matchMedia("(pointer: coarse)").matches || ("ontouchstart" in window) === true; }
+    catch (e) { return "ontouchstart" in window; }
+  })();
+
   // Het spel past zich aan het scherm aan: op een telefoon tekenen we op een
   // kleiner doek, zodat de teksten en knoppen groot genoeg blijven om te lezen.
   // De schil laat een vast vak over; daarbinnen maken we het doek zo groot
-  // mogelijk, zodat de teksten op ware grootte leesbaar blijven.
+  // mogelijk, zodat de teksten op ware grootte leesbaar blijven. Op een
+  // aanraakscherm mag het doek het hele scherm vullen.
+  var HOOGTEPLAFOND = AANRAAK ? 820 : 620;
   var vakB = Math.round(vlak.clientWidth || window.innerWidth || 960);
   var vakH = Math.round(vlak.clientHeight || 620);
   var DB = Math.max(300, Math.min(1000, vakB - 16));
-  var DH = Math.max(360, Math.min(620, vakH - 16));
+  var DH = Math.max(360, Math.min(HOOGTEPLAFOND, vakH - 16));
 
   var doek = document.createElement("canvas");
-  doek.width = DB;
-  doek.height = DH;
+  // Teken op de echte pixeldichtheid van het scherm. Zonder dit is het spel op
+  // een telefoon (pixeldichtheid 2 of 3) zacht en wazig. We toppen het aantal
+  // beeldpunten, zodat een groot scherm niet onnodig zwaar wordt.
+  var DPR = Math.min(2, window.devicePixelRatio || 1);
+  var BUDGET = 1600000;
+  if (DB * DH * DPR * DPR > BUDGET) DPR = Math.sqrt(BUDGET / (DB * DH));
+  doek.width = Math.round(DB * DPR);
+  doek.height = Math.round(DH * DPR);
+  doek.style.width = DB + "px";
+  doek.style.height = DH + "px";
+  // De schil schaalt het doek in volledig scherm; die heeft de logische maat nodig.
+  doek.dataset.logischBreed = String(DB);
+  doek.dataset.logischHoog = String(DH);
   doek.style.touchAction = "none";
   doek.style.display = "block";
   vlak.innerHTML = "";
   vlak.appendChild(doek);
   var s = doek.getContext("2d");
+  s.setTransform(DPR, 0, 0, DPR, 0, 0);
 
   // ---------------------------------------------------------------- beelden
   // Het spel gebruikt beelden in 3D-filmpjesstijl, zoals de voorbeeldfoto's. Ze
@@ -141,13 +162,6 @@
     s.fillStyle = kleur; s.fillText(t, x, y);
   }
   function afstand(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
-
-  var AANRAAK = (function () {
-    // Op een telefoon zijn de toetsenbordhints zinloos; dan tonen we wat je met
-    // je vinger doet. Dezelfde code draait ook op de spelpagina van de speelhal.
-    try { return window.matchMedia("(pointer: coarse)").matches || ("ontouchstart" in window) === true; }
-    catch (e) { return "ontouchstart" in window; }
-  })();
 
   // ---------------------------------------------------------------- missies
   // 500 missies in 20 hoofdstukken van 25. Elk hoofdstuk begint rustig en wordt
@@ -586,7 +600,7 @@
 
   // ---------------------------------------------------------------- tekenen
   function teken() {
-    s.setTransform(1, 0, 0, 1, 0, 0);
+    s.setTransform(DPR, 0, 0, DPR, 0, 0);
     s.clearRect(0, 0, DB, DH);
 
     if (T.stand === "start") { tekenStart(); return; }
@@ -773,10 +787,17 @@
       s.restore();
     }
 
-    // hint onderaan (alleen als er ruimte voor is)
-    if (DH >= 430) tekstPassend(AANRAAK
-      ? "Sleep met je vinger om te lopen  .  SNUFFEL  .  GRAAF"
-      : "Pijltjes of WASD lopen  .  Shift snuffelen  .  E graven", DB / 2, DH - 6, 13, "rgba(240,246,232,0.85)", 500, DB - 16);
+    // hint onderaan
+    if (AANRAAK) {
+      // De knoppen staan rechtsonder; de hint staat gecentreerd in de vrije
+      // ruimte links ernaast (tekstPassend zet de tekst altijd gecentreerd).
+      var ruimteLinks = knopGraaf.x - knopGraaf.r - 24;
+      if (ruimteLinks > 110) {
+        tekstPassend("Sleep om te lopen", ruimteLinks / 2 + 6, DH - 14, 13, "rgba(240,246,232,0.92)", 600, ruimteLinks - 14);
+      }
+    } else if (DH >= 430) {
+      tekstPassend("Pijltjes of WASD lopen  .  Shift snuffelen  .  E graven", DB / 2, DH - 6, 13, "rgba(240,246,232,0.85)", 500, DB - 16);
+    }
 
     // Mayra's aanwijzer: een gouden pijl naar de dichtstbijzijnde schat
     if (T.hint > 0) {
@@ -804,35 +825,49 @@
     tekenKnoppen();
   }
 
-  var KR = DH < 440 ? 32 : 42;                 // knoppen kleiner op een kort doek
-  var knopSnuffel = { x: DB - 16 - KR, y: DH - 16 - KR, r: KR };
-  var knopGraaf = { x: Math.round(DB - 30 - KR * 3.1), y: Math.round(DH - 16 - KR * 0.86), r: Math.round(KR * 0.84) };
+  // Op een telefoon zijn deze twee knoppen de hele bediening, dus daar maken we
+  // ze groot genoeg voor een duim. Op de computer zijn het hulpknopjes naast het
+  // toetsenbord en blijven ze klein.
+  var KR = AANRAAK
+    ? (DH < 460 ? 38 : Math.min(48, Math.round(DB * 0.12)))
+    : (DH < 440 ? 32 : 42);
+  var knopSnuffel = { x: DB - 14 - KR, y: DH - 14 - KR, r: KR };
+  var knopGraaf = { x: Math.round(DB - 26 - KR * 3.05), y: Math.round(DH - 14 - KR * 0.86), r: Math.round(KR * 0.86) };
   function tekenKnoppen() {
+    // Zachte donkere voet onderaan, zodat de knoppen en de hint leesbaar blijven
+    // op een lichte bodem.
+    var voet = s.createLinearGradient(0, DH - 130, 0, DH);
+    voet.addColorStop(0, "rgba(8,16,8,0)");
+    voet.addColorStop(1, "rgba(8,16,6,0.45)");
+    s.fillStyle = voet;
+    s.fillRect(0, DH - 130, DB, 130);
+
     for (var i = 0; i < 2; i++) {
       var k = i === 0 ? knopSnuffel : knopGraaf;
+      var f = k.r / 42;                        // het teken groeit mee met de knop
       var aan = (i === 0 && T.tammi.snuffel) || (i === 1 && T.tammi.graaf > 0);
-      s.fillStyle = aan ? "rgba(127,209,79,0.95)" : "rgba(18,24,16,0.6)";
+      s.fillStyle = aan ? "rgba(127,209,79,0.95)" : "rgba(18,24,16,0.62)";
       s.beginPath(); s.arc(k.x, k.y, k.r, 0, 7); s.fill();
       s.strokeStyle = "rgba(240,246,232,0.75)"; s.lineWidth = 2.5;
       s.beginPath(); s.arc(k.x, k.y, k.r, 0, 7); s.stroke();
       // klein teken boven het woord
-      s.strokeStyle = "#fff"; s.lineWidth = 2; s.lineCap = "round";
+      s.strokeStyle = "#fff"; s.lineWidth = 2 * f; s.lineCap = "round";
       if (i === 0) {
         // geurspoortjes die van de neus af waaien
         for (var g2 = -1; g2 <= 1; g2++) {
           s.beginPath();
-          s.moveTo(k.x - 4, k.y - 12 + g2 * 3);
-          s.quadraticCurveTo(k.x + 2, k.y - 15 + g2 * 3, k.x + 7, k.y - 12 + g2 * 3);
+          s.moveTo(k.x - 4 * f, k.y - 12 * f + g2 * 3 * f);
+          s.quadraticCurveTo(k.x + 2 * f, k.y - 15 * f + g2 * 3 * f, k.x + 7 * f, k.y - 12 * f + g2 * 3 * f);
           s.stroke();
         }
-        stip(k.x - 6, k.y - 5, 2.2, "#fff");
+        stip(k.x - 6 * f, k.y - 5 * f, 2.2 * f, "#fff");
       } else {
         // schepje
-        s.beginPath(); s.moveTo(k.x, k.y - 19); s.lineTo(k.x, k.y - 6); s.stroke();
-        s.beginPath(); s.moveTo(k.x - 6, k.y - 5); s.lineTo(k.x + 6, k.y - 5); s.stroke();
-        s.beginPath(); s.moveTo(k.x - 5, k.y - 19); s.lineTo(k.x + 5, k.y - 19); s.stroke();
+        s.beginPath(); s.moveTo(k.x, k.y - 19 * f); s.lineTo(k.x, k.y - 6 * f); s.stroke();
+        s.beginPath(); s.moveTo(k.x - 6 * f, k.y - 5 * f); s.lineTo(k.x + 6 * f, k.y - 5 * f); s.stroke();
+        s.beginPath(); s.moveTo(k.x - 5 * f, k.y - 19 * f); s.lineTo(k.x + 5 * f, k.y - 19 * f); s.stroke();
       }
-      tekst(i === 0 ? "SNUFFEL" : "GRAAF", k.x, k.y + 18, 13, "#fff", 700, "center");
+      tekst(i === 0 ? "SNUFFEL" : "GRAAF", k.x, k.y + 18 * f, Math.max(11, Math.round(13 * f)), "#fff", 700, "center");
     }
     // stuurbesturing links (alleen zichtbaar tekenen als gebruikt)
     if (T.stuur && T.stuur.aan) {
@@ -940,7 +975,7 @@
     var dt = Math.min(0.05, (nu - laatste) / 1000 || 0);
     laatste = nu;
     if (!klaarMetLaden) {
-      s.setTransform(1, 0, 0, 1, 0, 0);
+      s.setTransform(DPR, 0, 0, DPR, 0, 0);
       s.clearRect(0, 0, DB, DH);
       var lb = s.createLinearGradient(0, 0, 0, DH);
       lb.addColorStop(0, "#eaf6e2"); lb.addColorStop(1, "#cfe6c3");

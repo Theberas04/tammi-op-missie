@@ -134,3 +134,27 @@ test("de beeldbundel is compleet", () => {
     assert.ok(BEELDEN.includes(`"${naam}": "data:image/`), `${naam} is geen data-URI in beelden.js`);
   }
 });
+
+test("het spel tekent op de pixeldichtheid van het scherm", () => {
+  assert.ok(SPEL.includes("devicePixelRatio"),
+    "het spel hoort op de pixeldichtheid van het scherm te tekenen, anders wordt het op een telefoon wazig");
+  const hersets = SPEL.match(/s\.setTransform\([^)]*\)/g) || [];
+  assert.ok(hersets.length >= 2, "het spel hoort de transform bij elke tekening te zetten");
+  for (const regel of hersets) {
+    assert.ok(!/setTransform\(1,\s*0,\s*0,\s*1/.test(regel),
+      `deze regel zet de transform terug op 1x en maakt het beeld op een telefoon wazig: ${regel}`);
+  }
+  assert.ok(SPEL.includes("doek.dataset.logischBreed") && SPEL.includes("doek.dataset.logischHoog"),
+    "het spel hoort de logische maat aan de schil mee te geven (nodig voor volledig scherm)");
+  assert.ok(PAGINA.includes("tammi-schil.js"), "de schil hoort bij de pagina te zitten");
+});
+
+test("de knoppen zijn op een aanraakscherm groot genoeg voor een duim", () => {
+  const i = SPEL.indexOf("var KR = AANRAAK");
+  assert.ok(i > 0, "de knopgrootte hoort van AANRAAK af te hangen");
+  const blok = SPEL.slice(i, i + 240);
+  assert.ok(/Math\.min\(48/.test(blok),
+    "de aanraakknoppen horen groter te zijn dan de knoppen op de computer (48 in plaats van 42)");
+  assert.ok(SPEL.includes("Sleep om te lopen"),
+    "op een telefoon hoort er een hint bij de knoppen te staan");
+});

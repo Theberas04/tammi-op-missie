@@ -91,10 +91,26 @@ canvas {
 /* ---------- de spellen zelf in dezelfde stijl ---------- */
 /* Het doek van een spel: een scherm in een houten lijst met goudbeslag. */
 #vlak canvas {
-  border-radius: 18px;
-  border: 3px solid #d9b66a;
+  border-radius: 22px;
+  border: 1px solid rgba(255, 210, 122, .3);
   background: linear-gradient(180deg, #fffdf6, #f3e6c9);
-  box-shadow: 0 18px 34px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .45);
+  box-shadow: 0 22px 48px rgba(0, 0, 0, .55);
+}
+
+/* ---------- telefoon: een slanke kop, zodat het spel het scherm vult ---------- */
+@media (max-width: 620px) {
+  .kopspel { padding: .45rem .6rem .5rem; }
+  .spelkop-boven { gap: .45rem; }
+  .kopspel h1 { font-size: 1rem; }
+  .spel-icoon { width: 1.65rem; height: 1.65rem; font-size: .9rem; }
+  .kopspel .uitleg { display: none; }
+  .hud { gap: .35rem; font-size: .8rem; }
+  .hud .vak { padding: .24rem .6rem; font-size: .68rem; gap: .3rem; letter-spacing: .03em; }
+  .hud .vak b { font-size: .88rem; }
+  .hud button { padding: .38rem .8rem; font-size: .82rem; border-radius: 10px; }
+  .hud .vak-tijd { display: none; }
+  .vlak { padding: .3rem; }
+  #vlak canvas { border-radius: 16px; }
 }
 /* Het bord waar de stukken op liggen: room met een gouden rand en diepte. */
 #vlak .grid, #vlak .bord {

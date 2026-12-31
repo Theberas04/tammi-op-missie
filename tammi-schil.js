@@ -140,8 +140,11 @@
     if (!canvas) return;
     if (!inVolledigScherm()) { canvas.style.transform = ""; return; }
     var kop = document.querySelector(".kopspel");
-    var schaal = Math.min(window.innerWidth / canvas.width,
-                          (window.innerHeight - (kop ? kop.offsetHeight : 0)) / canvas.height);
+    // Het doek is op pixeldichtheid getekend, dus we schalen op de logische maat.
+    var lb = Number(canvas.dataset.logischBreed) || canvas.width;
+    var lh = Number(canvas.dataset.logischHoog) || canvas.height;
+    var schaal = Math.min(window.innerWidth / lb,
+                          (window.innerHeight - (kop ? kop.offsetHeight : 0)) / lh);
     canvas.style.transform = "scale(" + schaal + ")";
   }
   if (!volledigVak || inApp || !document.documentElement.requestFullscreen) {
