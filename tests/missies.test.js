@@ -12,6 +12,8 @@ const WORTEL = path.join(__dirname, "..");
 const SPEL = fs.readFileSync(path.join(WORTEL, "spel.js"), "utf8");
 const PAGINA = fs.readFileSync(path.join(WORTEL, "index.html"), "utf8");
 const BEELDEN = fs.readFileSync(path.join(WORTEL, "beelden.js"), "utf8");
+const SCHIL = fs.readFileSync(path.join(WORTEL, "tammi-schil.js"), "utf8");
+const REGELS = require(path.join(WORTEL, "voortgang.js"));
 
 const HOOGTE = {
   "boom-loof": 232, "boom-den": 252, "strunk": 64, "rots": 52,
@@ -157,4 +159,63 @@ test("de knoppen zijn op een aanraakscherm groot genoeg voor een duim", () => {
     "de aanraakknoppen horen groter te zijn dan de knoppen op de computer (48 in plaats van 42)");
   assert.ok(SPEL.includes("Sleep om te lopen"),
     "op een telefoon hoort er een hint bij de knoppen te staan");
+});
+
+test("levels zitten dicht tot je ze gehaald hebt", () => {
+  // Nog niets gehaald: alleen missie 1 is open.
+  assert.strictEqual(REGELS.open(0, -1), true);
+  assert.strictEqual(REGELS.open(1, -1), false);
+  assert.strictEqual(REGELS.open(250, -1), false);
+  assert.strictEqual(REGELS.open(499, -1), false);
+  // Missie 1 gehaald: missie 2 komt erbij, 3 nog niet.
+  assert.strictEqual(REGELS.open(1, 0), true);
+  assert.strictEqual(REGELS.open(2, 0), false);
+  // Precies over de hoofdstukgrens heen.
+  assert.strictEqual(REGELS.open(25, 24), true);
+  assert.strictEqual(REGELS.open(26, 24), false);
+  // Alles gehaald: alles open.
+  assert.strictEqual(REGELS.open(499, 499), true);
+  // Onzin valt dicht.
+  assert.strictEqual(REGELS.open(-1, 10), false);
+  assert.strictEqual(REGELS.open("3", 10), false);
+  assert.strictEqual(REGELS.open(undefined, 10), false);
+});
+
+test("de voortgang gaat nooit omlaag", () => {
+  assert.strictEqual(REGELS.haalOmhoog(-1, 0), 0);
+  assert.strictEqual(REGELS.haalOmhoog(7, 3), 7);
+  assert.strictEqual(REGELS.haalOmhoog(-1, -1), -1);
+  assert.strictEqual(REGELS.haalOmhoog(undefined, 4), 4);
+  assert.strictEqual(REGELS.haalOmhoog(4, undefined), 4);
+});
+
+test("per hoofdstuk is te zien hoeveel er gehaald is", () => {
+  assert.strictEqual(REGELS.gehaaldInHoofdstuk(0, -1, 25), 0);
+  assert.strictEqual(REGELS.gehaaldInHoofdstuk(0, 24, 25), 25);
+  assert.strictEqual(REGELS.gehaaldInHoofdstuk(1, 24, 25), 0);
+  assert.strictEqual(REGELS.gehaaldInHoofdstuk(1, 25, 25), 1);
+  assert.strictEqual(REGELS.gehaaldInHoofdstuk(19, 499, 25), 25);
+  assert.strictEqual(REGELS.hoofdstukOpen(1, 24, 25), true);
+  assert.strictEqual(REGELS.hoofdstukOpen(2, 24, 25), false);
+  assert.strictEqual(REGELS.volgendeOpen(24, 500), 25);
+  assert.strictEqual(REGELS.volgendeOpen(-1, 500), 0);
+  assert.strictEqual(REGELS.volgendeOpen(499, 500), 499);
+});
+
+test("het menu sluit dichte missies echt af", () => {
+  assert.ok(SPEL.includes("function missieOpen"), "het spel hoort te vragen welke missie open is");
+  assert.ok(SPEL.includes("VOORTGANG.gehaald(T.mi)"), "een gehaalde missie hoort aan de schil gemeld te worden");
+  assert.ok(SPEL.includes('if (T.stand === "missies")'), "het missiescherm hoort er te zijn");
+  assert.ok(SPEL.includes("tekenSlot"), "dichte missies horen een slotje te krijgen");
+  assert.ok(SPEL.includes("tekenVink"), "gehaalde missies horen een vinkje te krijgen");
+  // Het oude keuzebalkje met pijltjes hoort weg te zijn.
+  assert.ok(!SPEL.includes("kiesStap"), "de oude missiekeuze hoort vervangen te zijn door het menu");
+  assert.ok(!SPEL.includes("kiesHoogte"), "de oude keuzebalk hoort weg te zijn");
+});
+
+test("de schil bewaart de voortgang, niet de laatst gekozen missie", () => {
+  assert.ok(SCHIL.includes("TammiVoortgangRegels"), "de schil hoort de regels uit voortgang.js te gebruiken");
+  assert.ok(SCHIL.includes("tammi.hoogste-missie"), "de schil hoort de voortgang te bewaren");
+  assert.ok(!SCHIL.includes("tammi.laatste-missie"), "de oude sleutel hoort weg te zijn");
+  assert.ok(!SCHIL.includes("leesBewaard"), "de oude herstelcode hoort weg te zijn");
 });

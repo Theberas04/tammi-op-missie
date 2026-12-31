@@ -22,24 +22,65 @@
   function getal(n) { return Number(n || 0).toLocaleString("nl-NL"); }
 
   // ---------------------------------------------------------------- voortgang
-  // De missie die je het laatst speelde onthouden we, zodat de app weer opent
-  // waar je gebleven was.
-  var SLEUTEL = "tammi.laatste-missie";
-  function leesBewaard() {
+  // De app onthoudt welke missies je al gehaald hebt. Missie 1 is altijd open en
+  // daarna komt er precies één missie bij: je moet een level halen voor je verder
+  // mag. De regels zelf staan in voortgang.js, zodat ze na te rekenen zijn.
+  var SLEUTEL = "tammi.hoogste-missie";
+  var REGELS = window.TammiVoortgangRegels;
+  if (!REGELS) {
+    REGELS = {
+      open: function (i, hoogste) { return i <= hoogste + 1; },
+      haalOmhoog: function (a, b) { return Math.max(a, b); }
+    };
+  }
+  function leesHoogste() {
     try {
       var n = parseInt(window.localStorage.getItem(SLEUTEL), 10);
-      return isFinite(n) && n >= 0 ? n : 0;
-    } catch (e) { return 0; }
+      return isFinite(n) && n >= -1 ? n : -1;
+    } catch (e) { return -1; }
   }
-  function bewaar(n) {
+  function bewaarHoogste(n) {
     try { window.localStorage.setItem(SLEUTEL, String(n)); } catch (e) { /* geen opslag: geen ramp */ }
   }
+  function aantalMissies() {
+    return (window.TammiOpname && window.TammiOpname.missies) ? window.TammiOpname.missies() : 500;
+  }
+
+  var hoogste = leesHoogste();
+
+  function toonVoortgang() {
+    if (voortgangVak) {
+      voortgangVak.innerHTML = "Gehaald <b>" + (hoogste + 1) + "</b> van " + aantalMissies();
+    }
+  }
+
+  // Het spel vraagt hier of een missie open is, en meldt hier een gehaalde missie.
+  window.TammiVoortgang = {
+    hoogste: hoogste,
+    open: function (i) { return REGELS.open(i, hoogste); },
+    gehaald: function (i) {
+      var nieuw = REGELS.haalOmhoog(hoogste, i);
+      if (nieuw !== hoogste) {
+        hoogste = nieuw;
+        window.TammiVoortgang.hoogste = hoogste;
+        bewaarHoogste(hoogste);
+      }
+      toonVoortgang();
+    },
+    // Alleen voor de rooktest op het toestel: iets openzetten zonder te bewaren.
+    ontsluit: function (i) {
+      if (i > hoogste) {
+        hoogste = i;
+        window.TammiVoortgang.hoogste = hoogste;
+      }
+      toonVoortgang();
+    }
+  };
 
   // ---------------------------------------------------------------- het contract
   window.Speelhal = {
     bezig: function (score) {
       if (scoreVak) scoreVak.textContent = getal(score);
-      if (window.TammiOpname) bewaar(window.TammiOpname.stand().gekozen);
     },
     klaar: function (uitslag) {
       uitslag = uitslag || {};
@@ -50,7 +91,6 @@
           ? "Afgelopen. Druk op Opnieuw."
           : "Gehaald. Druk op Opnieuw.";
       }
-      if (window.TammiOpname) bewaar(window.TammiOpname.stand().gekozen);
     },
     meld: function () { /* de app heeft geen spellenlijst */ },
     isKlaar: function () { return klaar; },
@@ -66,10 +106,8 @@
   var gemeldeMissie = -1;
   setInterval(function () {
     if (!klaar && tijdVak) tijdVak.textContent = klok(Date.now() - beginTijd);
-    if (window.TammiOpname && voortgangVak) {
+    if (window.TammiOpname) {
       var toestand = window.TammiOpname.stand();
-      voortgangVak.innerHTML = "Missie <b>" + (toestand.gekozen + 1)
-        + "</b> van " + window.TammiOpname.missies();
       // Voor de rooktest op het toestel: één regel per missie die echt begint.
       // (De pagina herlaadt niet als alleen het hekje verandert, dus we onthouden
       // per missie of we het al gemeld hebben.)
@@ -90,6 +128,9 @@
     var m = /#(missie|speel)(\d{1,4})/.exec(window.location.hash || "");
     if (!m || !window.TammiOpname) return false;
     var n = Math.max(0, Math.min(window.TammiOpname.missies() - 1, parseInt(m[2], 10) - 1));
+    // De rooktest moet ook een late missie kunnen openen; dat zetten we alleen in
+    // het geheugen open, niet in de opslag.
+    window.TammiVoortgang.ontsluit(n);
     if (m[1] === "speel" && window.TammiOpname.start) window.TammiOpname.start(n);
     else window.TammiOpname.zet(n);
     return true;
@@ -104,7 +145,8 @@
     if (gemeld) return false;
     if (!window.TammiOpname || !window.TammiOpname.klaar || !window.TammiOpname.klaar()) return false;
     gemeld = true;
-    if (!uitHash() && window.TammiOpname.zet) window.TammiOpname.zet(leesBewaard());
+    uitHash();
+    toonVoortgang();
     var beelden = Object.keys(window.TAMMI_BEELDEN || {}).length;
     console.info("TAMMI_KLAAR missies=" + window.TammiOpname.missies()
       + " beelden=" + beelden

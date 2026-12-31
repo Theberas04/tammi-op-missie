@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-500%20in%2020%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.0.1-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.1.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -16,7 +16,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.0.1.apk` van de
+Download `Tammi-op-missie-Android-1.1.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -26,8 +26,18 @@ dus een volgende versie installeert over deze heen zonder je voortgang te wissen
 
 ## De missies
 
-**500 missies in twintig hoofdstukken van 25.** Je kiest zelf een missie op het
-startscherm en de app onthoudt waar je gebleven was.
+**500 missies in twintig hoofdstukken van 25.** Je kiest ze in het menu: eerst het
+hoofdstuk, dan de missie.
+
+![Het menu met de hoofdstukken](docs/startscherm.png)
+
+**De levels zitten op slot.** Alleen missie 1 is open; elke missie die je haalt
+zet de volgende open. Op de hoofdstuktegel zie je hoeveel van de 25 je al gehaald
+hebt, en in het missiescherm staat een vinkje bij wat klaar is en een slotje bij
+wat nog dicht zit. Je voortgang wordt bewaard, dus de app gaat verder waar je
+gebleven was.
+
+![De missies van een hoofdstuk](docs/missies.png)
 
 | | missie 1 | missie 250 | missie 500 |
 |---|---|---|---|
@@ -50,7 +60,23 @@ wijst de dichtstbijzijnde schat aan.
 * **Sleep met je vinger** over het speelveld om te lopen.
 * **SNUFFEL** (rechtsonder) om geursporen te zien — hoe warmer, hoe dichterbij.
 * **GRAAF** om een schat op te graven.
-* Op het startscherm tik je links of rechts van de balk om een missie te kiezen.
+* In het menu tik je een hoofdstuk aan en daarna een open missie; met "< terug"
+  ga je een scherm terug.
+* Met een toetsenbord: pijltjes kiezen, Enter openen of starten, Escape terug.
+
+## Voortgang
+
+De regels staan in `voortgang.js` en zijn met gewone proeven na te rekenen, zonder
+browser of telefoon:
+
+* missie 1 is altijd open;
+* daarna is precies één missie verder open dan de laatste die je haalde;
+* het hoogste gehaalde cijfer gaat nooit omlaag;
+* de voortgang staat in de opslag van de app (`tammi.hoogste-missie`), niet in het
+  spel zelf — het spel vraagt het alleen op.
+
+Op de spelpagina van de Speelhal is er geen voortgangsscherm, dus daar staat alles
+open, precies zoals het daar altijd was.
 
 ## Voor de telefoon
 
@@ -86,6 +112,8 @@ op een echte emulator die foto's maakt en het logboek op een crash natrekt.
 * de missietabel heeft 500 missies in 20 hoofdstukken, de moeilijkheid loopt
   alleen maar op, en **elke missie is binnen de tijd uit te spelen** (op basis van
   loopsnelheid, graaftijd en de gemiddelde afstand tussen twee punten);
+* de slotregels: alleen missie 1 open, precies één verder na een gehaalde missie,
+  nooit achteruit, en onzin (een negatief of geen getal) valt dicht;
 * het spel gebruikt geen `localStorage`, `fetch` of `alert` — de schil eromheen
   wel, en dat mag;
 * de pagina laadt zijn onderdelen in de juiste volgorde en de bundel is compleet;

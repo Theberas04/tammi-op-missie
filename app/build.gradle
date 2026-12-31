@@ -67,7 +67,7 @@ tasks.register('bundelAssets', Exec) {
     commandLine 'bash', 'scripts/bundel-assets.sh'
     inputs.files(fileTree(rootDir) {
         include 'index.html', 'spel.js', 'spel.css', 'beelden.js', 'tammi-schil.js',
-                'manifest.json', 'icon.svg'
+                'voortgang.js', 'manifest.json', 'icon.svg'
     })
     outputs.dir file("${projectDir}/src/main/assets")
 }
