@@ -87,6 +87,98 @@
     return (dag | 0) !== (bewaard | 0);
   }
 
+  // ---------------------------------------------------------------- de dagreeks
+  // Speel je de dagelijkse missie op zeven dagen achter elkaar, dan loopt de reeks
+  // mee en verdien je de sterrenvacht. Sla je een dag over, dan breekt de reeks.
+  var REEKS_VOOR_VACHT = 7;
+
+  function reeksBijwerken(reeks, laatsteDag, vandaag) {
+    var r = Math.max(0, reeks | 0);
+    var l = (typeof laatsteDag === "number" && laatsteDag >= 0) ? laatsteDag : -1;
+    if (vandaag <= l) return { reeks: Math.max(1, r), verlengd: false };
+    if (vandaag === l + 1) return { reeks: r + 1, verlengd: true };
+    return { reeks: 1, verlengd: true };
+  }
+
+  // Wat je reeks nu is: een gemiste dag breekt hem ook als je niets doet.
+  function reeksNu(reeks, laatsteDag, vandaag) {
+    var r = Math.max(0, reeks | 0);
+    var l = (typeof laatsteDag === "number" && laatsteDag >= 0) ? laatsteDag : -1;
+    if (l < 0) return 0;
+    if (vandaag <= l) return Math.max(1, r);
+    if (vandaag === l + 1) return r;
+    return 0;
+  }
+
+  // ---------------------------------------------------------------- de medaillemuur
+  // Elke medaille is een grens die je met de stand van dit moment haalt. De stand
+  // wordt door de schil opgebouwd; hier staan alleen de grenzen, zodat een gewone
+  // proef kan natrekken dat de ene medaille niet eerder valt dan de andere.
+  var MEDAILLES = [
+    { naam: "eerste-schat", titel: "Eerste schat", uitleg: "haal 1 missie",
+      haal: function (s) { return s.missies >= 1; } },
+    { naam: "tien-missies", titel: "Op dreef", uitleg: "haal 10 missies",
+      haal: function (s) { return s.missies >= 10; } },
+    { naam: "vijftig-missies", titel: "Doorzetter", uitleg: "haal 50 missies",
+      haal: function (s) { return s.missies >= 50; } },
+    { naam: "honderd-missies", titel: "Honderd", uitleg: "haal 100 missies",
+      haal: function (s) { return s.missies >= 100; } },
+    { naam: "duizend-schatten", titel: "Schatgraver", uitleg: "1000 schatten",
+      haal: function (s) { return s.schatten >= 1000; } },
+    { naam: "honderd-sterren", titel: "Sterrenzoeker", uitleg: "100 sterren",
+      haal: function (s) { return s.sterren >= 100; } },
+    { naam: "vijfhonderd-sterren", titel: "Sterrenhemel", uitleg: "500 sterren",
+      haal: function (s) { return s.sterren >= 500; } },
+    { naam: "vijftig-keer-drie", titel: "Perfect", uitleg: "50 keer 3 sterren",
+      haal: function (s) { return s.drieSterren >= 50; } },
+    { naam: "tien-bazen", titel: "Bazenjager", uitleg: "10 bazen verslaan",
+      haal: function (s) { return s.bazen >= 10; } },
+    { naam: "duizend-munten", titel: "Rijk", uitleg: "1000 munten",
+      haal: function (s) { return s.munten >= 1000; } },
+    { naam: "klapper", titel: "Klapper", uitleg: "5000 punten",
+      haal: function (s) { return s.beste >= 5000; } },
+    { naam: "maand-reeks", titel: "Een maand", uitleg: "30 dagen op rij",
+      haal: function (s) { return s.besteReeks >= 30; } },
+    { naam: "tien-dagmissies", titel: "Dagelijkse klant", uitleg: "10 dagmissies",
+      haal: function (s) { return s.dagmissies >= 10; } },
+    { naam: "kast-vol", titel: "Kleermaker", uitleg: "4 vachten",
+      haal: function (s) { return s.vachten >= 4; } },
+    // De sterrenvacht hangt aan de reeks van zeven dagen. Hij valt ook als de reeks
+    // ooit zeven dagen was: dan heb je de vacht immers verdiend.
+    { naam: "sterrenvacht", titel: "Sterrenvacht", uitleg: "7 dagen op rij",
+      haal: function (s) { return !!s.sterrenvacht || s.besteReeks >= REEKS_VOOR_VACHT; } },
+    { naam: "alle-bazen", titel: "Onverschrokken", uitleg: "elke baas",
+      haal: function (s) { return s.bazen > 0 && s.bazen >= Math.ceil(s.aantal / 25); } },
+    { naam: "meester", titel: "Tammi's meester", uitleg: "elke missie",
+      haal: function (s) { return s.aantal > 0 && s.missies >= s.aantal; } }
+  ];
+
+  // Welke medailles horen bij deze stand? "nieuw" staat op de medailles die er nog
+  // niet waren, zodat het spel er een klank en een melding bij kan geven.
+  function medailles(stand, vorige) {
+    var s = stand || {};
+    var gehad = (Object.prototype.toString.call(vorige) === "[object Array]") ? vorige : [];
+    var uit = [];
+    for (var i = 0; i < MEDAILLES.length; i++) {
+      var m = MEDAILLES[i];
+      var gehaald = false;
+      try { gehaald = !!m.haal(s); } catch (e) { gehaald = false; }
+      uit.push({
+        naam: m.naam, titel: m.titel, uitleg: m.uitleg,
+        gehaald: gehaald,
+        nieuw: gehaald && gehad.indexOf(m.naam) < 0
+      });
+    }
+    return uit;
+  }
+
+  function namenVanMedailles(lijst) {
+    var uit = [];
+    var l = (Object.prototype.toString.call(lijst) === "[object Array]") ? lijst : [];
+    for (var i = 0; i < l.length; i++) if (l[i] && l[i].gehaald) uit.push(l[i].naam);
+    return uit;
+  }
+
   // Hoeveel munten een missie oplevert, inclusief de dagelijkse verdubbeling.
   function beloning(schatten, groteSchatten, sterren, dubbel) {
     var s = Math.max(0, schatten | 0), g = Math.max(0, groteSchatten | 0), k = Math.max(0, sterren | 0);
@@ -105,7 +197,13 @@
     dagNummer: dagNummer,
     dagMissie: dagMissie,
     dagDubbel: dagDubbel,
-    beloning: beloning
+    beloning: beloning,
+    REEKS_VOOR_VACHT: REEKS_VOOR_VACHT,
+    reeksBijwerken: reeksBijwerken,
+    reeksNu: reeksNu,
+    MEDAILLES: MEDAILLES,
+    medailles: medailles,
+    namenVanMedailles: namenVanMedailles
   };
 
   if (typeof window !== "undefined") window.TammiVoortgangRegels = regels;

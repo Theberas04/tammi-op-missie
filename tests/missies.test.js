@@ -288,6 +288,120 @@ test("geluid en trillen zijn uit te zetten en te onthouden", () => {
   assert.ok(SCHIL.includes("zetAan"), "de schil hoort geluid aan of uit te zetten");
 });
 
+test("het deuntje van elk hoofdstuk is te spelen en verschilt van het vorige", () => {
+  const { HOOFDSTUKKEN } = leesMissies();
+  const gezien = new Set();
+  for (let hs = 0; hs < HOOFDSTUKKEN.length; hs++) {
+    const m = GELUID.melodieVoor(hs);
+    assert.ok(m.noten.length >= 5, `hoofdstuk ${hs + 1}: te weinig noten voor een deuntje`);
+    for (const noot of m.noten) {
+      assert.ok(noot > 60 && noot < 1200, `hoofdstuk ${hs + 1}: noot ${noot} klinkt niet`);
+      // Elke noot moet in de pentatonische ladder passen; anders klinkt het vals.
+      const hoort = GELUID.LADDER.map((st) => Math.round(m.grond * Math.pow(2, st / 12) * 100) / 100);
+      assert.ok(hoort.some((h) => Math.abs(h - noot) < 0.05),
+        `hoofdstuk ${hs + 1}: noot ${noot} valt buiten de ladder`);
+    }
+    assert.ok(m.noot > 0.15 && m.noot < 1, `hoofdstuk ${hs + 1}: het tempo klopt niet`);
+    assert.ok(m.volume > 0 && m.volume <= 0.08,
+      `hoofdstuk ${hs + 1}: het deuntje hoort zachter te zijn dan de klanken`);
+    gezien.add(m.noten.join(","));
+  }
+  assert.strictEqual(gezien.size, HOOFDSTUKKEN.length,
+    "elk hoofdstuk hoort zijn eigen deuntje te hebben");
+});
+
+test("het scherm blijft aan tijdens een missie en niet daarbuiten", () => {
+  assert.ok(SCHIL.includes("TammiScherm"), "de schil hoort de app om het scherm te vragen");
+  assert.ok(SPEL.includes("TammiScherm.aan(true)") || SPEL.includes("TammiScherm.aan(true);"),
+    "bij het beginnen van een missie hoort het scherm aan te blijven");
+  assert.ok(SPEL.includes("eindeMissie"), "bij het einde van een missie hoort het scherm weer los te mogen");
+  const java = fs.readFileSync(path.join(WORTEL, "app/src/main/java/nl/werdens/tammi/MainActivity.java"), "utf8");
+  assert.ok(java.includes("FLAG_KEEP_SCREEN_ON"), "de app hoort het scherm te kunnen aanhouden");
+  assert.ok(java.includes('"TammiApp"'), "de app hoort een brug voor het scherm te hebben");
+});
+
+test("de dagreeks loopt door en breekt bij een gemiste dag", () => {
+  // Zeven dagen achter elkaar: de reeks telt op tot zeven.
+  let reeks = 0, dag = -1;
+  for (let d = 100; d < 107; d++) {
+    const uit = REGELS.reeksBijwerken(reeks, dag, d);
+    reeks = uit.reeks; dag = d;
+    assert.ok(uit.verlengd, `dag ${d - 99} hoort de reeks te verlengen`);
+  }
+  assert.strictEqual(reeks, 7, "zeven dagen achter elkaar hoort reeks 7 te zijn");
+  assert.strictEqual(REGELS.REEKS_VOOR_VACHT, 7, "de sterrenvacht hoort bij zeven dagen");
+  assert.strictEqual(REGELS.reeksNu(reeks, dag, 106), 7, "op dezelfde dag blijft de reeks staan");
+  assert.strictEqual(REGELS.reeksNu(reeks, dag, 107), 7, "de dag erna is de reeks nog intact");
+  assert.strictEqual(REGELS.reeksNu(reeks, dag, 108), 0, "een gemiste dag breekt de reeks");
+  // En daarna begint hij weer bij één.
+  assert.strictEqual(REGELS.reeksBijwerken(7, dag, 108).reeks, 1, "na een gemiste dag begint de reeks bij één");
+  // Nog een keer dezelfde dag spelend lost niets op.
+  const nog = REGELS.reeksBijwerken(7, 106, 106);
+  assert.strictEqual(nog.reeks, 7, "twee keer op één dag verlengt de reeks niet");
+  assert.strictEqual(nog.verlengd, false, "twee keer op één dag is geen verlenging");
+  // Nooit gespeeld: geen reeks.
+  assert.strictEqual(REGELS.reeksNu(0, -1, 100), 0, "zonder dagmissie is er geen reeks");
+});
+
+test("de medaillemuur valt niet stil om", () => {
+  const leeg = REGELS.medailles({}, []);
+  assert.ok(leeg.length >= 12, "er horen genoeg medailles te zijn om voor te spelen");
+  const namen = leeg.map((m) => m.naam);
+  assert.strictEqual(new Set(namen).size, namen.length, "medailles horen een eigen naam te hebben");
+  for (const m of leeg) {
+    assert.ok(m.titel && m.uitleg, `medaille ${m.naam} mist een titel of uitleg`);
+    assert.strictEqual(m.gehaald, false, `medaille ${m.naam} hoort nog niet gehaald te zijn`);
+  }
+  // Een grote stand haalt alles, een kleine bijna niets.
+  const groot = { aantal: 750, missies: 750, sterren: 2250, drieSterren: 750, bazen: 30,
+    beste: 99999, schatten: 99999, munten: 99999, reeks: 40, besteReeks: 40,
+    dagmissies: 99, vachten: 9, sterrenvacht: true };
+  const alles = REGELS.medailles(groot, []);
+  for (const m of alles) assert.ok(m.gehaald, `medaille ${m.naam} hoort bij een volle stand gehaald te zijn`);
+  // Wat je eenmaal hebt, raak je niet kwijt: een grotere stand haalt alles wat een
+  // kleinere stand haalde.
+  const klein = { aantal: 750, missies: 3, sterren: 4, drieSterren: 0, bazen: 0, beste: 900,
+    schatten: 12, munten: 40, reeks: 1, besteReeks: 1, dagmissies: 1, vachten: 1, sterrenvacht: false };
+  const wein = REGELS.medailles(klein, []).filter((m) => m.gehaald).map((m) => m.naam);
+  for (const naam of wein) {
+    assert.ok(alles.find((m) => m.naam === naam).gehaald, `${naam} mag niet verdwijnen bij een volle stand`);
+  }
+  // De sterrenvacht hangt aan de reeks van zeven dagen.
+  const bijna = REGELS.medailles({ ...klein, besteReeks: 6, reeks: 6 }, []);
+  assert.ok(!bijna.find((m) => m.naam === "sterrenvacht").gehaald, "zes dagen is nog geen sterrenvacht");
+  const wel = REGELS.medailles({ ...klein, besteReeks: 7, reeks: 7 }, []);
+  assert.ok(wel.find((m) => m.naam === "sterrenvacht").gehaald, "zeven dagen hoort de sterrenvacht te geven");
+  // En de "nieuw"-vlag gaat alleen af voor wat er nog niet was.
+  const eerste = REGELS.medailles(klein, []);
+  const nieuw = eerste.filter((m) => m.nieuw).map((m) => m.naam);
+  const tweede = REGELS.medailles(klein, nieuw);
+  assert.strictEqual(tweede.filter((m) => m.nieuw).length, 0, "een medaille hoort maar één keer nieuw te zijn");
+  assert.deepStrictEqual(REGELS.namenVanMedailles(eerste).sort(), nieuw.sort(),
+    "de namen van de gehaalde medailles horen bij de nieuw-vlag te passen");
+});
+
+test("de schil kent de reeks en de medailles echt", () => {
+  assert.ok(SCHIL.includes("reeksBijwerken"), "de schil hoort de reeks bij te werken");
+  assert.ok(SCHIL.includes("sterrenvacht"), "de schil hoort de sterrenvacht uit te delen");
+  assert.ok(SCHIL.includes("tammi.medailles"), "de schil hoort te onthouden welke medailles je hebt");
+  assert.ok(SCHIL.includes("nieuweMedailles"), "de schil hoort nieuwe medailles te melden");
+  assert.ok(SPEL.includes("medailleKnop"), "het spel hoort een deur naar de medaillemuur te hebben");
+  assert.ok(SPEL.includes("tekenMedailles"), "het spel hoort de medaillemuur te tekenen");
+  assert.ok(SPEL.includes('klinkt("medaille")'), "een nieuwe medaille hoort een eigen klank te hebben");
+  assert.ok(SPEL.includes('klinkt("reeks")'), "een langere reeks hoort een eigen klank te hebben");
+  assert.ok(SPEL.includes('klinkt("record")'), "een nieuw record hoort een eigen klank te hebben");
+  assert.ok(SPEL.includes('klinkt("munt")'), "munten horen een eigen klank te hebben");
+  assert.ok(SPEL.includes('klinkt("baas")'), "een baasmissie hoort zich aan te kondigen");
+});
+
+test("missies zijn terug te vinden: sterren per missie en een hoofdstuk verder", () => {
+  assert.ok(SPEL.includes("sterrenInHoofdstuk"), "het missiescherm hoort te laten zien hoeveel sterren er nog zijn");
+  assert.ok(SPEL.includes("gaHoofdstuk"), "je hoort vanaf het missiescherm een hoofdstuk verder te kunnen");
+  assert.ok(SPEL.includes("missieMetMinstesSterren"), "er hoort een weg te zijn naar de missie met de minste sterren");
+  assert.ok(SPEL.includes("zoekSterren"), "die weg hoort ook echt te werken");
+  assert.ok(SPEL.includes("tekenSterren(mx"), "een gehaalde missie hoort zijn sterren te tonen");
+});
+
 test("de app mag trillen", () => {
   const manifest = fs.readFileSync(path.join(WORTEL, "app/src/main/AndroidManifest.xml"), "utf8");
   assert.ok(manifest.includes('android.permission.VIBRATE'), "zonder dit recht trilt de app niet");
@@ -346,11 +460,21 @@ test("elk hoofdstuk heeft zijn eigen thema en weer", () => {
 test("de kast heeft vachten en spullen met eerlijke prijzen", () => {
   assert.ok(WINKEL.VACHTEN.length >= 5, "er horen meerdere vachten te zijn");
   assert.ok(WINKEL.SPULLEN.length >= 3, "er horen meerdere spullen te zijn");
-  // De eerste vacht is gratis, de rest wordt duurder.
+  // De eerste vacht is gratis, de rest wordt duurder. Een vacht met prijs -1 is
+  // niet te koop: die verdien je (de sterrenvacht komt met een reeks van zeven
+  // dagen), en daarom telt hij niet mee in de prijzenrij.
   assert.strictEqual(WINKEL.VACHTEN[0].prijs, 0, "de eersten vacht hoort gratis te zijn");
-  const prijzen = WINKEL.VACHTEN.map((v) => v.prijs);
+  const teKoop = WINKEL.VACHTEN.filter((v) => WINKEL.teKoop(v));
+  assert.ok(teKoop.length >= 4, "er horen meerdere vachten te koop te zijn");
+  const prijzen = teKoop.map((v) => v.prijs);
   for (let i = 1; i < prijzen.length; i++) {
-    assert.ok(prijzen[i] > prijzen[i - 1], `vacht ${i + 1} hoort duurder te zijn dan vacht ${i}`);
+    assert.ok(prijzen[i] > prijzen[i - 1], `vacht ${teKoop[i].naam} hoort duurder te zijn dan ${teKoop[i - 1].naam}`);
+  }
+  // Wat niet te koop is, is met geen berg munten te kopen.
+  const nietTeKoop = WINKEL.VACHTEN.filter((v) => !WINKEL.teKoop(v) && v.prijs !== 0);
+  assert.ok(nietTeKoop.length >= 1, "de sterrenvacht hoort niet te koop te zijn");
+  for (const v of nietTeKoop) {
+    assert.ok(!WINKEL.kanKopen(99999999, v.prijs), `vacht ${v.naam} mag niet te koop zijn`);
   }
   const namen = WINKEL.VACHTEN.map((v) => v.naam);
   assert.strictEqual(new Set(namen).size, namen.length, "vachten horen een eigen naam te hebben");

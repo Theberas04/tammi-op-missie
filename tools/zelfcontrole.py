@@ -162,7 +162,30 @@ def main():
         meld(valt_om([PY, "scripts/check_logcat.py", crash]),
              "check_logcat.py valt om bij een crash")
 
-    # 8. De bundelstap levert alle bestanden die de pagina vraagt.
+    # 8. Elk beeld in de bundel is schoon: geen roze rand meer langs een steen of
+    #    een struik. En die controle valt echt om: we stoppen met opzet een roze
+    #    rand in de echte bundel en eisen dat hij dan rood wordt.
+    meld(not valt_om([PY, "tools/check_beelden.py"]),
+         "check_beelden.py keurt de ingebakken beelden goed")
+    with tempfile.TemporaryDirectory() as tijdelijk:
+        png = Path(tijdelijk) / "roze.png"
+        webp = Path(tijdelijk) / "roze.webp"
+        # Een nepsteen: een roze blok met een doorzichtige rand eromheen.
+        rij = b"\x00\x00\x00\x00" * 4 + b"\xe0\x60\xc0\xff" * 24 + b"\x00\x00\x00\x00" * 4
+        write_png(png, 32, 32, [rij for _ in range(32)])
+        subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", str(png), "-c:v", "libwebp",
+                        "-pix_fmt", "yuva444p", "-quality", "95", str(webp)], check=True)
+        import base64 as b64
+        roze = b64.b64encode(webp.read_bytes()).decode()
+        echt = (ROOT / "beelden.js").read_text(encoding="utf-8")
+        nep = Path(tijdelijk) / "beelden.js"
+        nep.write_text(re.sub(r'("rots":\s*")[^"]+(")',
+                              lambda m: m.group(1) + "data:image/webp;base64," + roze + m.group(2),
+                              echt, count=1), encoding="utf-8")
+        meld(valt_om([PY, "tools/check_beelden.py", str(nep)]),
+             "check_beelden.py valt om op een beeld met een roze rand")
+
+    # 9. De bundelstap levert alle bestanden die de pagina vraagt.
     uit = draai(["bash", "scripts/bundel-assets.sh"])
     meld(uit.returncode == 0, "scripts/bundel-assets.sh bundelt alle bestanden uit index.html")
     if uit.returncode != 0:

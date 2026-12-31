@@ -7,13 +7,17 @@
   "use strict";
 
   // kleur en sterkte bepalen de tint die over het bont van Tammi valt.
+  // Een prijs van -1 betekent: niet te koop. Zo'n vacht verdien je (de sterrenvacht
+  // krijg je met een reeks van zeven dagen), en hij staat dus wel in de kast maar
+  // je kunt er niet voor betalen.
   var VACHTEN = [
     { naam: "wild", titel: "Wild", prijs: 0, kleur: "255,255,255", sterkte: 0 },
     { naam: "goud", titel: "Goud", prijs: 60, kleur: "255,196,80", sterkte: 0.42 },
     { naam: "sneeuw", titel: "Sneeuw", prijs: 120, kleur: "238,246,255", sterkte: 0.55 },
     { naam: "schaduw", titel: "Schaduw", prijs: 200, kleur: "70,80,92", sterkte: 0.45 },
     { naam: "bos", titel: "Bosgroen", prijs: 320, kleur: "108,190,110", sterkte: 0.40 },
-    { naam: "zonsondergang", titel: "Zonsondergang", prijs: 500, kleur: "255,142,92", sterkte: 0.42 }
+    { naam: "zonsondergang", titel: "Zonsondergang", prijs: 500, kleur: "255,142,92", sterkte: 0.42 },
+    { naam: "sterrenvacht", titel: "Sterrenvacht", prijs: -1, kleur: "150,205,255", sterkte: 0.62 }
   ];
 
   var SPULLEN = [
@@ -37,8 +41,13 @@
 
   // Hoeveel munten een gehaalde missie oplevert staat in voortgang.js, bij de
   // andere spelregels, zodat er maar één plek is waar dat bedrag vandaan komt.
+  function teKoop(vacht) {
+    return !!vacht && (vacht.prijs | 0) >= 0 && vacht.prijs > 0;
+  }
   function kanKopen(munten, prijs) {
-    return (munten | 0) >= (prijs | 0);
+    var p = prijs | 0;
+    if (p < 0) return false;           // niet te koop: die verdien je
+    return (munten | 0) >= p;
   }
 
   var api = {
@@ -47,6 +56,7 @@
     MAX_SPULLEN: MAX_SPULLEN,
     vindVacht: vindVacht,
     vindSpul: vindSpul,
+    teKoop: teKoop,
     kanKopen: kanKopen
   };
 

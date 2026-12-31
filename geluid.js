@@ -5,6 +5,9 @@
 // staat los van het afspelen, zodat een gewone proef kan natrekken dat elke soort
 // die het spel vraagt ook echt bestaat — en dat er geen soort in de tabel staat die
 // niemand gebruikt.
+//
+// Elk hoofdstuk heeft daarnaast zijn eigen deuntje. Dat wordt noot voor noot
+// ingepland zodra de missie begint en weer stilgezet als de missie klaar is.
 (function () {
   "use strict";
 
@@ -15,22 +18,64 @@
     vondst: { tonen: [660, 990], duur: 0.16, golf: "triangle", volume: 0.16 },
     blaf: { tonen: [340, 190], duur: 0.13, golf: "square", volume: 0.10 },
     gehaald: { tonen: [523, 659, 784, 1047], duur: 0.50, golf: "triangle", volume: 0.16 },
-    afgelopen: { tonen: [330, 262, 196], duur: 0.60, golf: "sine", volume: 0.14 }
+    afgelopen: { tonen: [330, 262, 196], duur: 0.60, golf: "sine", volume: 0.14 },
+    munt: { tonen: [988, 1319], duur: 0.14, golf: "sine", volume: 0.11 },
+    record: { tonen: [784, 988, 1175], duur: 0.44, golf: "triangle", volume: 0.15 },
+    medaille: { tonen: [659, 880, 1109, 1319], duur: 0.60, golf: "sine", volume: 0.14 },
+    reeks: { tonen: [523, 698, 880], duur: 0.40, golf: "triangle", volume: 0.14 },
+    baas: { tonen: [196, 165, 147], duur: 0.42, golf: "sawtooth", volume: 0.12 }
   };
 
-  // Hoe lang het toestel trilt, per soort (milliseconden, of een patroon).
+  // Hoe het toestel trilt, per soort (milliseconden, of een patroon van aan/uit).
+  // Elk moment heeft zo zijn eigen ritme: een vondst is twee korte tikjes, een
+  // medaille een kort roffeltje, een wolf een diepe dreun.
   var TRILLEN = {
-    tik: 12,
-    graven: 8,
-    vondst: 35,
-    blaf: 20,
-    gehaald: [40, 60, 40, 60, 90],
-    afgelopen: [140, 80, 140]
+    tik: 10,
+    graven: 6,
+    vondst: [16, 28, 24],
+    blaf: [34, 44, 34],
+    gehaald: [28, 46, 28, 46, 80],
+    afgelopen: [120, 70, 120],
+    munt: [12, 34, 12],
+    record: [36, 54, 36, 54, 110],
+    medaille: [46, 38, 46, 38, 46, 38, 90],
+    reeks: [24, 34, 24, 34, 48],
+    baas: [64, 48, 64]
   };
 
-  var aan = true;
+  // ------------------------------------------------------------ deuntje per hoofdstuk
+  // Vijf noten uit een pentatonische ladder: die klinkt nooit vals, ook niet als je
+  // hem oneindig laat rondlopen. De grondtoon stijgt per vijf hoofdstukken en de
+  // golfvorm wisselt mee, zodat het mosbos anders klinkt dan het moeras.
+  var LADDER = [0, 2, 4, 7, 9, 12, 9, 7];
+  var GRONDTONEN = [196.00, 220.00, 233.08, 261.63, 293.66, 311.13];
+  var GOLVEN = ["triangle", "sine", "triangle", "sine", "square"];
+  var NOOT = 0.34;          // seconden per noot
+
+  function melodieVoor(hoofdstuk) {
+    var hs = Math.max(0, Math.floor(Number(hoofdstuk) || 0));
+    var trap = Math.floor(hs / 5);
+    var grond = GRONDTONEN[trap % GRONDTONEN.length];
+    var golf = GOLVEN[trap % GOLVEN.length];
+    // Elke trap begint twee noten verder in de ladder, zodat opeenvolgende
+    // hoofdstukken niet exact hetzelfde deuntje krijgen.
+    var begin = hs % LADDER.length;
+    var noten = [];
+    for (var i = 0; i < LADDER.length; i++) {
+      var stap = LADDER[(begin + i) % LADDER.length];
+      noten.push(Math.round(grond * Math.pow(2, stap / 12) * 100) / 100);
+    }
+    return { noten: noten, golf: golf, noot: NOOT, volume: 0.045, grond: grond };
+  }
+
+  var aan = true;              // al het geluid en trillen
+  var muziek = true;           // alleen het deuntje
   var ctx = null;
   var wakkerGemaakt = false;
+  var muziekTikker = null;     // setInterval die de noten inpland
+  var muziekKring = null;      // huidige melodie
+  var muziekPlek = 0;
+  var muziekHoofdstuk = -1;
 
   function context() {
     if (ctx) return ctx;
@@ -60,6 +105,20 @@
     return false;
   }
 
+  function toon(c, freq, golf, volume, t0, lengte) {
+    var osc = c.createOscillator();
+    var versterker = c.createGain();
+    osc.type = golf;
+    osc.frequency.setValueAtTime(freq, t0);
+    versterker.gain.setValueAtTime(0.0001, t0);
+    versterker.gain.exponentialRampToValueAtTime(volume, t0 + 0.012);
+    versterker.gain.exponentialRampToValueAtTime(0.0001, t0 + lengte);
+    osc.connect(versterker);
+    versterker.connect(c.destination);
+    osc.start(t0);
+    osc.stop(t0 + lengte + 0.02);
+  }
+
   function speel(soort) {
     tril(soort);
     if (!aan || !wakkerGemaakt) return false;
@@ -71,21 +130,56 @@
     var per = klank.duur / klank.tonen.length;
     for (var i = 0; i < klank.tonen.length; i++) {
       var t0 = begin + i * per;
-      var osc = c.createOscillator();
-      var versterker = c.createGain();
-      osc.type = klank.golf;
-      osc.frequency.setValueAtTime(klank.tonen[i], t0);
+      var freq = klank.tonen[i];
       if (klank.tonen.length > 1 && i === klank.tonen.length - 1) {
-        osc.frequency.exponentialRampToValueAtTime(Math.max(40, klank.tonen[i] * 0.6), t0 + per);
+        var osc = c.createOscillator();
+        var versterker = c.createGain();
+        osc.type = klank.golf;
+        osc.frequency.setValueAtTime(freq, t0);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(40, freq * 0.6), t0 + per);
+        versterker.gain.setValueAtTime(0.0001, t0);
+        versterker.gain.exponentialRampToValueAtTime(klank.volume, t0 + 0.012);
+        versterker.gain.exponentialRampToValueAtTime(0.0001, t0 + per);
+        osc.connect(versterker);
+        versterker.connect(c.destination);
+        osc.start(t0);
+        osc.stop(t0 + per + 0.02);
+      } else {
+        toon(c, freq, klank.golf, klank.volume, t0, per);
       }
-      versterker.gain.setValueAtTime(0.0001, t0);
-      versterker.gain.exponentialRampToValueAtTime(klank.volume, t0 + 0.012);
-      versterker.gain.exponentialRampToValueAtTime(0.0001, t0 + per);
-      osc.connect(versterker);
-      versterker.connect(c.destination);
-      osc.start(t0);
-      osc.stop(t0 + per + 0.02);
     }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- het deuntje
+  function speelNootNui() {
+    if (!aan || !muziek || !muziekKring) return false;
+    var c = context();
+    if (!c || !wakkerGemaakt) return false;
+    var noot = muziekKring.noten[muziekPlek % muziekKring.noten.length];
+    muziekPlek++;
+    toon(c, noot, muziekKring.golf, muziekKring.volume, c.currentTime + 0.02, muziekKring.noot * 0.92);
+    return true;
+  }
+
+  function startMelodie(hoofdstuk) {
+    stopMelodie();
+    var hs = Math.max(0, Math.floor(Number(hoofdstuk) || 0));
+    muziekHoofdstuk = hs;
+    muziekKring = melodieVoor(hs);
+    muziekPlek = 0;
+    if (!aan || !muziek || !window.setInterval) return false;
+    speelNootNui();
+    muziekTikker = window.setInterval(speelNootNui, Math.round(muziekKring.noot * 1000));
+    return true;
+  }
+
+  function stopMelodie() {
+    if (muziekTikker && window.clearInterval) window.clearInterval(muziekTikker);
+    muziekTikker = null;
+    muziekKring = null;
+    muziekPlek = 0;
+    muziekHoofdstuk = -1;
     return true;
   }
 
@@ -95,9 +189,17 @@
       speel: speel,
       tril: tril,
       wakker: wakker,
-      zetAan: function (waarde) { aan = !!waarde; return aan; },
+      zetAan: function (waarde) { aan = !!waarde; if (!aan) stopMelodie(); return aan; },
       isAan: function () { return aan; },
-      soorten: function () { return Object.keys(KLANKEN); }
+      soorten: function () { return Object.keys(KLANKEN); },
+      // Het deuntje van het hoofdstuk waar je in speelt.
+      zetMuziek: function (waarde) { muziek = !!waarde; if (!muziek) stopMelodie(); return muziek; },
+      isMuziek: function () { return muziek; },
+      melodie: melodieVoor,
+      startMelodie: startMelodie,
+      stopMelodie: stopMelodie,
+      speeltMuziek: function () { return !!muziekTikker; },
+      muziekHoofdstuk: function () { return muziekHoofdstuk; }
     };
 
     // Zodra de speler iets aanraakt mag er geluid zijn.
@@ -108,6 +210,13 @@
 
   // Voor de proeven, zonder browser.
   if (typeof module !== "undefined" && module.exports) {
-    module.exports = { KLANKEN: KLANKEN, TRILLEN: TRILLEN, soorten: Object.keys(KLANKEN) };
+    module.exports = {
+      KLANKEN: KLANKEN,
+      TRILLEN: TRILLEN,
+      soorten: Object.keys(KLANKEN),
+      melodieVoor: melodieVoor,
+      LADDER: LADDER,
+      GRONDTONEN: GRONDTONEN
+    };
   }
 })();

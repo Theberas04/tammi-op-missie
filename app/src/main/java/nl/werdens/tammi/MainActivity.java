@@ -9,7 +9,9 @@ import android.os.Bundle;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.webkit.ConsoleMessage;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
 import android.webkit.WebResourceResponse;
@@ -38,6 +40,29 @@ public class MainActivity extends Activity {
 
     private WebView webView;
     private WebViewAssetLoader assetLoader;
+    /** Of het spel gevraagd heeft het scherm aan te houden. */
+    private boolean schermGewenst = false;
+
+    /**
+     * De brug waar het spel om vraagt: zolang een missie loopt hoort het scherm aan
+     * te blijven, want een missie duurt minuten en de telefoon mag niet midden in het
+     * graven in slaap vallen. Buiten een missie mag hij gewoon uitvallen.
+     */
+    private class SchermBrug {
+        @JavascriptInterface
+        public void schermAan(final boolean aan) {
+            runOnUiThread(() -> zetSchermFlag(aan));
+        }
+    }
+
+    private void zetSchermFlag(boolean aan) {
+        schermGewenst = aan;
+        if (aan) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        } else {
+            getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -54,6 +79,7 @@ public class MainActivity extends Activity {
         webView.getSettings().setDomStorageEnabled(true);
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         webView.setBackgroundColor(0xFF173228);
+        webView.addJavascriptInterface(new SchermBrug(), "TammiApp");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -144,6 +170,23 @@ public class MainActivity extends Activity {
             return BASIS;
         }
         return BASIS + diep;
+    }
+
+    @Override
+    protected void onPause() {
+        // Op de achtergrond hoort het scherm niet aan te blijven; het spel pauzeert
+        // daar toch al.
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        super.onPause();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        // Terug in het spel: als er nog een missie liep, blijft het scherm weer aan.
+        if (schermGewenst) {
+            getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
     }
 
     @Override

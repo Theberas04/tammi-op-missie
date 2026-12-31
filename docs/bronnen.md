@@ -15,9 +15,18 @@ voortgang (welke missies gehaald zijn, sterren, beste score, munten, de gekozen
 vacht, de spullen in je zak, de dagelijkse missie en een missie die nog bezig is).
 
 `voortgang.js`, `winkel.js` en `geluid.js` zijn er voor deze app bijgekomen: de
-spelregels voor slot, sterren en de dagelijkse missie, de prijzen in de kast, en de
-klanken en trilpatronen. Ze staan los van het spel zodat ze met gewone proeven na te
-rekenen zijn.
+spelregels voor slot, sterren, de dagelijkse missie, de reeks en de medailles, de
+prijzen in de kast, en de klanken, deuntjes en trilpatronen. Ze staan los van het spel
+zodat ze met gewone proeven na te rekenen zijn.
+
+**De beelden zijn opnieuw gemaakt.** De generator liet langs elke rand een roze gloed
+staan en onder de stenen zelfs een paarse strook; dat was op een telefoon duidelijk te
+zien. De generator haalt die gloed er nu uit (het overschot van rood en blauw boven
+groen gaat eraf), vult de doorzichtige rand met de kleur van het onderwerp zelf — anders
+mengt het verkleinen de achtergrond alsnog door de rand — en schrijft de beelden met
+volle kleurinformatie in plaats van de halve. `tools/check_beelden.py` in de app
+rekent na dat er geen roze randpixels meer langs een rand staan; de paarse schat is
+daar als enige van uitgezonderd, want die is zelf paars.
 
 ## De beelden
 

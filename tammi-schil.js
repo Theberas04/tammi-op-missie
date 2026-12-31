@@ -44,7 +44,7 @@
     try { window.localStorage.setItem(SLEUTEL, String(n)); } catch (e) { /* geen opslag: geen ramp */ }
   }
   function aantalMissies() {
-    return (window.TammiOpname && window.TammiOpname.missies) ? window.TammiOpname.missies() : 500;
+    return (window.TammiOpname && window.TammiOpname.missies) ? window.TammiOpname.missies() : 750;
   }
 
   var hoogste = leesHoogste();
@@ -148,6 +148,91 @@
 
   function bewaarMunten() { schrijf(S_MUNTEN, String(munten)); }
 
+  // ------------------------------------------------- de dagreeks en de medailles
+  // De reeks loopt mee zolang je de dagelijkse missie elke dag speelt. De stand
+  // hieronder is wat de medaillemuur te zien krijgt; de grenzen zelf staan in
+  // voortgang.js, zodat een gewone proef ze kan narekenen.
+  var S_REEKS = "tammi.reeks", S_REEKSDAG = "tammi.reeksdag", S_BESTEREeks = "tammi.bestereeks",
+    S_SCHATTEN = "tammi.schatten", S_DAGMISSIES = "tammi.dagmissies",
+    S_MEDAILLES = "tammi.medailles", S_STERRENVACHT = "tammi.sterrenvacht", S_MUZIEK = "tammi.muziek";
+
+  var reeksBewaard = leesGetal(S_REEKS, 0);
+  var reeksDagBewaard = leesGetal(S_REEKSDAG, -1);
+  var besteReeks = leesGetal(S_BESTEREeks, 0);
+  var schatTeller = leesGetal(S_SCHATTEN, 0);
+  var dagTeller = leesGetal(S_DAGMISSIES, 0);
+  var medailleGehad = leesLijst(S_MEDAILLES, []);
+  var sterrenvachtGehad = leesGetal(S_STERRENVACHT, 0) === 1;
+
+  // Hoeveel de reeks nu is: een gemiste dag breekt hem ook als je niets doet.
+  function reeksNu() {
+    if (!REGELS || !REGELS.reeksNu) return reeksBewaard;
+    return REGELS.reeksNu(reeksBewaard, reeksDagBewaard, dagNummer);
+  }
+
+  function telSchatten(n) {
+    var bij = Math.max(0, n | 0);
+    if (!bij) return schatTeller;
+    schatTeller += bij;
+    schrijf(S_SCHATTEN, String(schatTeller));
+    return schatTeller;
+  }
+
+  // De stand van dit moment, voor de medaillemuur.
+  function stand() {
+    var i, k, u;
+    var sterren = 0, drie = 0, bazen = 0, beste = 0;
+    for (k in uitslagen) {
+      if (!Object.prototype.hasOwnProperty.call(uitslagen, k)) continue;
+      u = uitslagVan(k);
+      sterren += u[0] | 0;
+      if ((u[0] | 0) >= 3) drie++;
+      if ((parseInt(k, 10) % 25) === 24) bazen++;
+      if ((u[1] | 0) > beste) beste = u[1] | 0;
+    }
+    return {
+      aantal: aantalMissies(),
+      missies: hoogste + 1,
+      sterren: sterren,
+      drieSterren: drie,
+      bazen: bazen,
+      beste: beste,
+      schatten: schatTeller,
+      munten: munten,
+      reeks: reeksNu(),
+      besteReeks: Math.max(besteReeks, reeksNu()),
+      dagmissies: dagTeller,
+      vachten: vachten.length,
+      sterrenvacht: sterrenvachtGehad
+    };
+  }
+
+  function medailleLijst() {
+    if (!REGELS || !REGELS.medailles) return [];
+    return REGELS.medailles(stand(), medailleGehad);
+  }
+
+  // Medailles die er sinds de vorige keer bij kwamen. Ze worden hier meteen
+  // onthouden, zodat dezelfde medaille maar één keer gevierd wordt.
+  var nogTeVieren = [];
+  function verversMedailles() {
+    var lijst = medailleLijst(), nieuw = [], i;
+    for (i = 0; i < lijst.length; i++) {
+      if (lijst[i].nieuw) { nieuw.push(lijst[i]); medailleGehad.push(lijst[i].naam); }
+    }
+    if (nieuw.length) {
+      schrijf(S_MEDAILLES, JSON.stringify(medailleGehad));
+      for (i = 0; i < nieuw.length; i++) nogTeVieren.push(nieuw[i]);
+    }
+    return nieuw;
+  }
+
+  function nieuweMedailles() {
+    var uit = nogTeVieren.slice();
+    nogTeVieren = [];
+    return uit;
+  }
+
   // Het spel vraagt hier of een missie open is, meldt hier een gehaalde missie en
   // haalt hier de sterren, de munten en de vacht op.
   window.TammiVoortgang = {
@@ -164,18 +249,65 @@
     // Een gehaalde missie betaalt uit; de dagelijkse missie verdubbelt.
     beloon: function (schatten, groteSchatten, sterren, dubbel) {
       var bij = REGELS.beloning ? REGELS.beloning(schatten, groteSchatten, sterren, !!dubbel) : 0;
+      telSchatten(schatten);
       if (bij > 0) { munten += bij; bewaarMunten(); toonVoortgang(); }
+      verversMedailles();
       return bij;
     },
     // De dagelijkse missie.
     dagVandaag: function () {
       return REGELS.dagDubbel ? REGELS.dagDubbel(dagNummer, dagBewaard) : false;
     },
+    // De dagmissie is gehaald: de reeks loopt door en bij zeven dagen krijg je de
+    // sterrenvacht. Geeft terug wat er vandaag gebeurde, zodat het spel het kan
+    // vieren.
     dagGehaald: function () {
+      if (REGELS.dagDubbel && !REGELS.dagDubbel(dagNummer, dagBewaard)) {
+        return { reeks: reeksNu(), verlengd: false, vacht: false };
+      }
       dagBewaard = dagNummer;
       schrijf(S_DAG, String(dagBewaard));
-      return dagBewaard;
+      dagTeller++;
+      schrijf(S_DAGMISSIES, String(dagTeller));
+      var uitkomst = REGELS.reeksBijwerken
+        ? REGELS.reeksBijwerken(reeksBewaard, reeksDagBewaard, dagNummer)
+        : { reeks: reeksBewaard + 1, verlengd: true };
+      reeksBewaard = uitkomst.reeks;
+      reeksDagBewaard = dagNummer;
+      schrijf(S_REEKS, String(reeksBewaard));
+      schrijf(S_REEKSDAG, String(reeksDagBewaard));
+      if (reeksBewaard > besteReeks) {
+        besteReeks = reeksBewaard;
+        schrijf(S_BESTEREeks, String(besteReeks));
+      }
+      // Zeven dagen op rij: de sterrenvacht erbij.
+      var vachtNieuw = false;
+      if (reeksBewaard >= (REGELS.REEKS_VOOR_VACHT || 7) && !sterrenvachtGehad) {
+        sterrenvachtGehad = true;
+        schrijf(S_STERRENVACHT, "1");
+        if (vachten.indexOf("sterrenvacht") < 0) {
+          vachten.push("sterrenvacht");
+          schrijf(S_VACHTEN, JSON.stringify(vachten));
+        }
+        vachtNieuw = true;
+      }
+      verversMedailles();
+      toonVoortgang();
+      return { reeks: reeksBewaard, verlengd: !!uitkomst.verlengd, vacht: vachtNieuw };
     },
+    // De reeks van dit moment, voor het startscherm.
+    reeks: function () { return reeksNu(); },
+    dagmissies: function () { return dagTeller; },
+    // De medaillemuur.
+    medailleLijst: function () { return medailleLijst(); },
+    medaillesGehaald: function () {
+      var lijst = medailleLijst(), n = 0;
+      for (var i = 0; i < lijst.length; i++) if (lijst[i].gehaald) n++;
+      return n;
+    },
+    medaillesTotaal: function () { return (REGELS.MEDAILLES || []).length; },
+    nieuweMedailles: nieuweMedailles,
+    stand: stand,
     // Een missie die nog bezig is.
     bezig: function () { return bezigSnap; },
     bewaarBezig: function (snap) {
@@ -351,6 +483,34 @@
   }
   if (window.TammiGeluid) window.TammiGeluid.zetAan(geluidAan);
   toonGeluid();
+
+  // Het deuntje van het hoofdstuk staat los van de klanken en het trillen: je kunt
+  // de hond willen horen zonder muziek. De keuze wordt onthouden.
+  var SLEUTEL_MUZIEK = "tammi.muziek";
+  var muziekAan = (function () {
+    try { return window.localStorage.getItem(SLEUTEL_MUZIEK) !== "uit"; } catch (e) { return true; }
+  })();
+  if (window.TammiGeluid && window.TammiGeluid.zetMuziek) window.TammiGeluid.zetMuziek(muziekAan);
+  window.TammiVoortgang.muziekAan = function () { return muziekAan; };
+  window.TammiVoortgang.zetMuziek = function (waarde) {
+    muziekAan = !!waarde;
+    try { window.localStorage.setItem(SLEUTEL_MUZIEK, muziekAan ? "aan" : "uit"); } catch (e) { /* niets */ }
+    if (window.TammiGeluid && window.TammiGeluid.zetMuziek) window.TammiGeluid.zetMuziek(muziekAan);
+    return muziekAan;
+  };
+
+  // Het scherm mag aanblijven zolang je speelt: een missie duurt minuten en de
+  // telefoon hoort niet midden in het graven in slaap te vallen. Buiten een missie
+  // mag hij gewoon uitvallen.
+  window.TammiScherm = {
+    aan: function (waarde) {
+      try {
+        if (window.TammiApp && window.TammiApp.schermAan) return window.TammiApp.schermAan(!!waarde);
+      } catch (e) { /* geen app om dit aan te vragen */ }
+      return false;
+    }
+  };
+
   if (geluidVak) {
     geluidVak.addEventListener("click", function () {
       geluidAan = !geluidAan;

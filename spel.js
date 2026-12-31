@@ -346,7 +346,13 @@
       if (k === "arrowright" || k === "d") { menuStap(1); return; }
       if (k === "arrowup" || k === "w") { menuStap(-5); return; }
       if (k === "arrowdown" || k === "s") { menuStap(5); return; }
+      if (k === "[" || k === ",") { gaHoofdstuk(-1); return; }
+      if (k === "]" || k === ".") { gaHoofdstuk(1); return; }
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+    }
+    if (T.stand === "medailles") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+      if (k === "enter" || e.key === " ") { zoekSterren(); return; }
     }
     if (T.stand === "kast") {
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
@@ -783,6 +789,7 @@
 
     if (T.stand === "start") { tekenStart(); return; }
     if (T.stand === "missies") { tekenMissies(); return; }
+    if (T.stand === "medailles") { tekenMedailles(); return; }
     if (T.stand === "kast") { tekenKast(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
@@ -1361,17 +1368,24 @@
 
   function tekenStart() {
     var gehaald = hoogsteGehaald() + 1;
-    menuKop("Tammi op missie", VOORTGANG
+    var onder = VOORTGANG
       ? gehaald + " van " + MISSIES.length + " missies  .  " + sterrenTotaal() + " sterren"
-      : "Kies een hoofdstuk om te spelen", T.cursor);
+      : "Kies een hoofdstuk om te spelen";
+    // De dagreeks: hoeveel dagen je de dagmissie al achter elkaar speelt. Bij zeven
+    // dagen hoort de sterrenvacht.
+    var reeks = (VOORTGANG && VOORTGANG.reeks) ? VOORTGANG.reeks() : 0;
+    var nodig = (REGELS && REGELS.REEKS_VOOR_VACHT) || 7;
+    if (reeks > 0) onder += "  .  reeks " + reeks + (reeks >= nodig ? " \u2713" : "/" + nodig);
+    menuKop("Tammi op missie", onder, T.cursor);
     var knoppen = startKnoppen();
     knopVlak(knoppen.verder, "#2e6b2a", "#fff", VOORTGANG
       ? (T.bewaard ? "Doorgaan: missie " + (T.bewaard.i + 1) : "Verder: missie " + (volgendeMissie() + 1))
       : "Begin bij missie 1");
     if (VOORTGANG && knoppen.dag) {
       var dagKlaar = !kanDag();
+      var dagLabel = dagKlaar ? "Dag \u2713" : (reeks > 1 ? "Dag \u00b7 " + reeks : "Dag");
       knopVlak(knoppen.dag, dagKlaar ? "rgba(255,255,255,0.75)" : "#e9a93c",
-        dagKlaar ? "#7a8a76" : "#2a2119", dagKlaar ? "Dag \u2713" : "Dag");
+        dagKlaar ? "#7a8a76" : "#2a2119", dagLabel);
     }
     if (VOORTGANG && knoppen.kast) {
       knopVlak(knoppen.kast, "rgba(255,255,255,0.9)", "#2e6b2a", "Kast \u00b7 " + muntenVan());
@@ -1379,6 +1393,14 @@
 
     var tegels = hoofdstukTegels();
     for (var i = 0; i < tegels.length; i++) tekenHoofdstukTegel(tegels[i]);
+
+    // De medaillemuur in de hoek, met hoeveel je er al hebt.
+    if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0) {
+      var mk = medailleKnop();
+      tekenMedaille(mk.x + mk.b / 2, mk.y + mk.h / 2, mk.b * 0.46, true);
+      var gehad = VOORTGANG.medaillesGehaald ? VOORTGANG.medaillesGehaald() : 0;
+      tekst(gehad + "/" + VOORTGANG.medaillesTotaal(), mk.x + mk.b / 2, mk.y + mk.h + 10, 10, "#3c5a37", 700, "center");
+    }
 
     tekstPassend(AANRAAK ? "tik een hoofdstuk aan" : "pijltjes kiezen, Enter openen",
       DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
@@ -1412,12 +1434,30 @@
     if (t.h >= 58) tekst(gedaan + "/" + PER_HOOFDSTUK, mx, by - 7, 10, "#5a7755", 600, "center");
   }
 
+  function sterrenInHoofdstuk(hs) {
+    if (!VOORTGANG || !VOORTGANG.sterrenVan) return 0;
+    var som = 0;
+    for (var i = 0; i < PER_HOOFDSTUK; i++) som += VOORTGANG.sterrenVan(hs * PER_HOOFDSTUK + i) | 0;
+    return som;
+  }
+
   function tekenMissies() {
     var hs = T.kiesHoofdstuk;
-    menuKop(HOOFDSTUKKEN[hs], VOORTGANG
-      ? "Hoofdstuk " + (hs + 1) + "  .  " + gehaaldIn(hs) + " van " + PER_HOOFDSTUK + " gehaald"
-      : "Hoofdstuk " + (hs + 1) + "  .  kies een missie", hs);
+    var onder = "Hoofdstuk " + (hs + 1);
+    if (VOORTGANG) {
+      onder += "  .  " + gehaaldIn(hs) + " van " + PER_HOOFDSTUK + " gehaald";
+      // Zoveel sterren kun je in dit hoofdstuk nog halen; dat is precies waar je
+      // een oude missie voor terugzoekt.
+      var nog = PER_HOOFDSTUK * 3 - sterrenInHoofdstuk(hs);
+      if (nog > 0) onder += "  .  nog " + nog + " sterren";
+    } else {
+      onder += "  .  kies een missie";
+    }
+    menuKop(HOOFDSTUKKEN[hs], onder, hs);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var hk = hoofdstukKnoppen();
+    knopVlak(hk.vorige, "rgba(255,255,255,0.88)", "#2e6b2a", "< vorige");
+    knopVlak(hk.volgende, "rgba(255,255,255,0.88)", "#2e6b2a", "volgende >");
 
     var tegels = missieTegels();
     for (var i = 0; i < tegels.length; i++) tekenMissieTegel(tegels[i], hs);
@@ -1463,6 +1503,114 @@
   }
 
   // ---------------------------------------------------------------- de kast
+  // ---------------------------------------------------------------- de medaillemuur
+  // De knop zit in de hoek van het startscherm: daar is op elk scherm ruimte voor,
+  // ook op een klein toestel, zonder dat het rooster moet wijken.
+  function medailleKnop() {
+    var maat = Math.max(30, Math.round(Math.min(DB, DH) * 0.085));
+    return { x: DB - Math.max(10, Math.round(DB * 0.035)) - maat,
+      y: Math.round(DH * 0.085) - maat / 2, b: maat, h: maat };
+  }
+  function medailleTegels() {
+    var aantal = (VOORTGANG && VOORTGANG.medaillesTotaal) ? VOORTGANG.medaillesTotaal() : 0;
+    if (!aantal) return [];
+    return raster(aantal, 3, Math.round(DH * 0.215), Math.round(DH * 0.93));
+  }
+  function medailleLijst() {
+    return (VOORTGANG && VOORTGANG.medailleLijst) ? VOORTGANG.medailleLijst() : [];
+  }
+  // Een medaille is een schijf met een ster erin: goud als je hem gehaald hebt,
+  // grauw als hij nog op je wacht.
+  function tekenMedaille(x, y, maat, gehaald) {
+    s.beginPath();
+    s.arc(x, y, maat, 0, Math.PI * 2);
+    s.fillStyle = gehaald ? "#e9a93c" : "rgba(126,138,124,0.34)";
+    s.fill();
+    s.strokeStyle = gehaald ? "#a8761a" : "rgba(96,108,94,0.5)";
+    s.lineWidth = Math.max(1.5, maat * 0.13);
+    s.stroke();
+    s.beginPath();
+    s.arc(x, y, maat * 0.68, 0, Math.PI * 2);
+    s.strokeStyle = gehaald ? "rgba(168,118,26,0.55)" : "rgba(96,108,94,0.35)";
+    s.lineWidth = Math.max(1, maat * 0.07);
+    s.stroke();
+    sterVorm(x, y + maat * 0.06, maat * 0.52);
+    s.fillStyle = gehaald ? "rgba(255,248,222,0.95)" : "rgba(240,244,236,0.4)";
+    s.fill();
+  }
+  // Vanaf de medaillemuur meteen naar een missie waar nog sterren te halen zijn.
+  function sterrenJachtKnop() {
+    return { x: DB - 14 - 104, y: rasterBoven() - 38, b: 104, h: 32 };
+  }
+  function zoekSterren() {
+    var i = missieMetMinstesSterren();
+    if (i < 0) { klinkt("tik"); return; }
+    klinkt("tik");
+    T.kiesHoofdstuk = Math.floor(i / PER_HOOFDSTUK);
+    T.cursor = i - T.kiesHoofdstuk * PER_HOOFDSTUK;
+    T.gekozen = i;
+    begin();
+  }
+
+  function tekenMedailles() {
+    var lijst = medailleLijst();
+    var gehaald = 0;
+    for (var i = 0; i < lijst.length; i++) if (lijst[i].gehaald) gehaald++;
+    menuKop("Tammi's medailles", gehaald + " van " + lijst.length + " gehaald", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    if (missieMetMinstesSterren() >= 0) {
+      knopVlak(sterrenJachtKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "sterren zoeken");
+    }
+
+    var tegels = medailleTegels();
+    for (var j = 0; j < tegels.length && j < lijst.length; j++) {
+      var t = tegels[j], m = lijst[j];
+      var mx = t.x + t.b / 2;
+      var maat = Math.min(t.b * 0.30, t.h * 0.26, 22);
+      tekenMedaille(mx, t.y + maat + 6, maat, m.gehaald);
+      tekstPassend(m.titel, mx, t.y + maat * 2 + 20, Math.min(11, maat * 0.62),
+        m.gehaald ? "#20401f" : "#5c6a58", m.gehaald ? 700 : 500, t.b - 4);
+      if (t.h > 78) {
+        tekstPassend(m.uitleg, mx, t.y + maat * 2 + 34, 9, "#5a7755", 500, t.b - 4);
+      }
+    }
+
+    tekstPassend(AANRAAK ? "speel door om ze allemaal te halen" : "Escape gaat terug",
+      DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
+  }
+
+  // Op het missiescherm kun je meteen een hoofdstuk verder of terug, zodat je een
+  // oude missie kunt terugvinden zonder eerst naar het begin te gaan.
+  function hoofdstukKnoppen() {
+    var y = rasterBoven() - 38;
+    var b = 74, h = 32;
+    var rechts = DB - 14;
+    return {
+      vorige: { x: rechts - 2 * b - 4, y: y, b: b, h: h },
+      volgende: { x: rechts - b, y: y, b: b, h: h }
+    };
+  }
+  function gaHoofdstuk(stap) {
+    var hs = T.kiesHoofdstuk + stap;
+    if (hs < 0 || hs >= HOOFDSTUKKEN.length || !missieOpen(hs * PER_HOOFDSTUK)) { klinkt("tik"); return; }
+    klinkt("tik");
+    T.kiesHoofdstuk = hs;
+    T.cursor = Math.max(0, Math.min(PER_HOOFDSTUK - 1, volgendeMissie() - hs * PER_HOOFDSTUK));
+  }
+
+  // De missie met de minste sterren die je al gehaald hebt: daar valt nog wat te
+  // winnen. Zo hoef je niet zelf door alle hoofdstukken te zoeken.
+  function missieMetMinstesSterren() {
+    if (!VOORTGANG || !VOORTGANG.sterrenVan) return -1;
+    var hoogste = hoogsteGehaald(), beste = 4, keuze = -1;
+    for (var i = 0; i <= hoogste && i < MISSIES.length; i++) {
+      var st = VOORTGANG.sterrenVan(i) | 0;
+      if (st < beste) { beste = st; keuze = i; }
+      if (st === 0) break;              // eentje zonder sterren is altijd goed
+    }
+    return keuze;
+  }
+
   function kastVachtTegels() {
     return raster(vachtenLijst().length, 3, Math.round(DH * 0.25), Math.round(DH * 0.58));
   }
@@ -1498,7 +1646,8 @@
       if (!v) continue;
       var bezit = heb.indexOf(v.naam) >= 0;
       var isGekozen = (v.naam === gekozen);
-      var kan = bezit || v.prijs <= muntenVan();
+      var teKoop = !WINKEL || !WINKEL.teKoop || WINKEL.teKoop(v);
+      var kan = bezit || (teKoop && v.prijs <= muntenVan());
       tegelVlak(t, bezit ? "rgba(255,255,255,0.94)" : "rgba(246,248,242,0.86)",
         isGekozen ? "#e9a93c" : (kan ? "rgba(52,90,44,0.45)" : "rgba(120,128,116,0.45)"));
       var mx = t.x + t.b / 2;
@@ -1509,8 +1658,11 @@
         s.drawImage(portret, mx - pb / 2, t.y + 10, pb, ph);
       }
       tekstPassend(v.titel, mx, t.y + t.h * 0.70, 12, "#20401f", 700, t.b - 8);
-      tekstPassend(isGekozen ? "gedragen" : (bezit ? "kies deze" : v.prijs + " munten"),
-        mx, t.y + t.h - 8, 11, isGekozen ? "#8a6a12" : "#4c6a47", 600, t.b - 8);
+      // Een vacht die je niet kunt kopen vertelt hoe je hem verdient.
+      var prijsTekst = isGekozen ? "gedragen"
+        : (bezit ? "kies deze" : (teKoop ? v.prijs + " munten" : "reeks van 7 dagen"));
+      tekstPassend(prijsTekst, mx, t.y + t.h - 8, 11,
+        isGekozen ? "#8a6a12" : (bezit ? "#2e6b2a" : (teKoop ? "#4c6a47" : "#8a6a12")), 600, t.b - 8);
     }
 
     var spullen = spullenLijst();
@@ -1537,25 +1689,35 @@
   function tekenGehaald() {
     s.fillStyle = "rgba(14,26,14,0.55)"; s.fillRect(0, 0, DB, DH);
     s.fillStyle = "#f2f6ea";
-    rond(DB / 2, DH / 2 - 10, 250, 132, 16); s.fill();
+    rond(DB / 2, DH / 2 - 6, 125, 104, 16); s.fill();
     var laatste = T.mi >= MISSIES.length - 1;
-    tekst(laatste ? "Alle missies gehaald!" : "Missie gehaald!", DB / 2, DH / 2 - 68, 30, "#20401f", 800, "center");
+    tekst(laatste ? "Alle missies gehaald!" : "Missie gehaald!", DB / 2, DH / 2 - 80, 28, "#20401f", 800, "center");
     // de sterren voor deze missie
     var sterren = sterrenVoor(MISSIES[T.mi], T.tijd);
-    if (sterren > 0) tekenSterren(DB / 2, DH / 2 - 34, sterren, 13);
-    tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 + 2, 18, "#3c5a37", 600, "center");
+    if (sterren > 0) tekenSterren(DB / 2, DH / 2 - 44, sterren, 13);
+    tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 - 12, 17, "#3c5a37", 600, "center");
     var beste = Math.max(besteScoreVan(T.mi), T.score);
-    if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 + 24, 12, "#5a7755", 600, "center");
-    if (T.verdient > 0) tekst("+" + T.verdient + " munten", DB / 2, DH / 2 + 43, 14, "#a8761c", 800, "center");
+    if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 + 10, 12, "#5a7755", 600, "center");
+    if (T.verdient > 0) tekst("+" + T.verdient + " munten", DB / 2, DH / 2 + 30, 14, "#a8761c", 800, "center");
+    // Wat er deze missie bijzonders gebeurde: een record, de reeks, een medaille.
+    var nieuw = (T.nieuweMedailles || []).slice(0, 2);
+    var extra = [];
+    if (T.record) extra.push("nieuw record");
+    if (T.reeks && T.reeks.verlengd) extra.push("reeks " + T.reeks.reeks + " dagen");
+    if (T.reeks && T.reeks.vacht) extra.push("sterrenvacht verdiend");
+    for (var nm = 0; nm < nieuw.length; nm++) extra.push("medaille: " + nieuw[nm].titel);
+    if (extra.length) {
+      tekstPassend(extra.join("  .  "), DB / 2, DH / 2 + 52, 12, "#8a6a12", 700, 232);
+    }
     s.fillStyle = "#2e6b2a";
-    rond(DB / 2, DH / 2 + 62, 140, 24, 13); s.fill();
-    tekst(laatste ? "Afronden" : "Volgende missie", DB / 2, DH / 2 + 70, 18, "#fff", 700, "center");
+    rond(DB / 2, DH / 2 + 78, 140, 24, 13); s.fill();
+    tekst(laatste ? "Afronden" : "Volgende missie", DB / 2, DH / 2 + 86, 18, "#fff", 700, "center");
   }
 
   function tekenAfgelopen() {
     s.fillStyle = "rgba(40,14,14,0.55)"; s.fillRect(0, 0, DB, DH);
     s.fillStyle = "#f6eeea";
-    rond(DB / 2, DH / 2 - 10, 250, 110, 16); s.fill();
+    rond(DB / 2, DH / 2 - 10, 125, 92, 16); s.fill();
     tekst("De tijd is om", DB / 2, DH / 2 - 52, 30, "#7a2020", 800, "center");
     tekst("Je vond " + T.gedaan + " van de " + MISSIES[T.mi].schatten + " schatten.", DB / 2, DH / 2 - 14, 18, "#5b3a3a", 600, "center");
     s.fillStyle = "#8c2f2f";
@@ -1565,18 +1727,23 @@
 
   // ---------------------------------------------------------------- pauze
   function pauzeDoorgaanKnop() {
-    return { x: DB / 2, y: DH / 2 + 20, b: Math.min(200, DB - 60), h: 34 };
+    return { x: DB / 2, y: DH / 2 + 2, b: Math.min(200, DB - 60), h: 32 };
   }
   function pauzeMenuKnop() {
-    return { x: DB / 2, y: DH / 2 + 66, b: Math.min(200, DB - 60), h: 28 };
+    return { x: DB / 2, y: DH / 2 + 40, b: Math.min(200, DB - 60), h: 26 };
+  }
+  // Het deuntje van het hoofdstuk is apart uit te zetten: je kunt de hond willen
+  // horen zonder muziek eronder.
+  function pauzeMuziekKnop() {
+    return { x: DB / 2, y: DH / 2 + 72, b: Math.min(200, DB - 60), h: 26 };
   }
   function tekenPauze() {
     s.fillStyle = "rgba(10,16,10,0.58)";
     s.fillRect(0, 0, DB, DH);
     s.fillStyle = "#f2f6ea";
-    rond(DB / 2, DH / 2, Math.min(280, DB - 24), 150, 18); s.fill();
-    tekst("Gepauzeerd", DB / 2, DH / 2 - 44, 28, "#20401f", 800, "center");
-    tekst("De klok staat stil", DB / 2, DH / 2 - 18, 14, "#3c5a37", 500, "center");
+    rond(DB / 2, DH / 2, Math.min(140, (DB - 24) / 2), 92, 18); s.fill();
+    tekst("Gepauzeerd", DB / 2, DH / 2 - 56, 26, "#20401f", 800, "center");
+    tekst("De klok staat stil", DB / 2, DH / 2 - 32, 14, "#3c5a37", 500, "center");
     var d = pauzeDoorgaanKnop();
     s.fillStyle = "#2e6b2a";
     rond(d.x, d.y, d.b / 2, d.h / 2, 14); s.fill();
@@ -1585,7 +1752,11 @@
     s.fillStyle = "rgba(52,90,44,0.12)";
     rond(m2.x, m2.y, m2.b / 2, m2.h / 2, 12); s.fill();
     tekst("Naar het menu", m2.x, m2.y + 5, 14, "#2e6b2a", 600, "center");
-    tekst("Je missie wordt bewaard", DB / 2, DH / 2 + 100, 12, "#5a7755", 500, "center");
+    var mz = pauzeMuziekKnop();
+    var muziek = muziekAan();
+    s.fillStyle = "rgba(52,90,44,0.12)";
+    rond(mz.x, mz.y, mz.b / 2, mz.h / 2, 12); s.fill();
+    tekst(muziek ? "Muziek uit" : "Muziek aan", mz.x, mz.y + 5, 14, "#2e6b2a", 600, "center");
   }
   function inKnop(knop, p) {
     return p.x >= knop.x - knop.b / 2 && p.x <= knop.x + knop.b / 2 &&
@@ -1676,6 +1847,7 @@
       T.tijd = 0;
       T.stand = "afgelopen";
       klinkt("afgelopen");
+      eindeMissie();
       Speelhal.klaar({ score: T.totaal + T.score, tijdMs: 0, zetten: T.gedaan, gewonnen: false, detail: "Tijd om in " + MISSIES[T.mi].naam });
       return;
     }
@@ -1720,18 +1892,28 @@
             T.score += rest * 2;
             T.stand = "gehaald";
             klinkt("gehaald");
+            eindeMissie();
             // Deze missie is gehaald: de volgende gaat open, en sterren, score en
             // munten worden onthouden.
             var gehaaldSterren = sterrenVoor(MISSIES[T.mi], T.tijd);
             T.verdient = 0;
+            T.nieuweMedailles = [];
+            T.reeks = null;
+            var besteVoor = VOORTGANG && VOORTGANG.besteScoreVan ? VOORTGANG.besteScoreVan(T.mi) : 0;
             if (VOORTGANG) {
               VOORTGANG.gehaald(T.mi, gehaaldSterren, T.score);
               if (VOORTGANG.beloon) {
                 var groteSchatten = MISSIES[T.mi].baas ? T.gedaan : 0;
                 T.verdient = VOORTGANG.beloon(T.gedaan, groteSchatten, gehaaldSterren, !!T.dag);
               }
-              if (T.dag && VOORTGANG.dagGehaald) VOORTGANG.dagGehaald();
+              if (T.dag && VOORTGANG.dagGehaald) T.reeks = VOORTGANG.dagGehaald();
+              if (VOORTGANG.nieuweMedailles) T.nieuweMedailles = VOORTGANG.nieuweMedailles();
             }
+            // Elk hoogtepunt heeft zijn eigen klank en zijn eigen trilling.
+            if (T.verdient > 0) klinkt("munt");
+            if (besteVoor > 0 && T.score > besteVoor) { T.record = true; klinkt("record"); }
+            if (T.reeks && T.reeks.verlengd) klinkt("reeks");
+            if (T.nieuweMedailles.length) klinkt("medaille");
             if (T.mi >= MISSIES.length - 1) {
               T.totaal += T.score;
               Speelhal.klaar({ score: T.totaal, tijdMs: 0, zetten: 0, gewonnen: true,
@@ -1826,10 +2008,23 @@
   function knopGeraakt(k, p) { return afstand(k.x, k.y, p.x, p.y) < k.r + 12; }
   // Gepauzeerd: alleen de twee knoppen van het pauzescherm doen iets.
   function pauzeAanraak(p) {
+    if (inKnop(pauzeDoorgaanKnop(), p)) {
+      T.gepauzeerd = false;
+      klinkt("tik");
+      return true;
+    }
+    if (inKnop(pauzeMuziekKnop(), p)) {
+      if (VOORTGANG && VOORTGANG.zetMuziek) VOORTGANG.zetMuziek(!muziekAan());
+      // Meteen horen wat je gekozen hebt.
+      if (muziekAan() && GELUID && GELUID.startMelodie) GELUID.startMelodie(Math.floor(T.mi / PER_HOOFDSTUK));
+      klinkt("tik");
+      return true;
+    }
     if (inKnop(pauzeMenuKnop(), p)) {
       bewaarBezig();
       T.gepauzeerd = false;
       T.stand = "start";
+      eindeMissie();
       klinkt("tik");
       return true;
     }
@@ -1855,10 +2050,17 @@
       if (inTegel(knoppen.verder, p)) { startVolgende(); return; }
       if (knoppen.dag && inTegel(knoppen.dag, p)) { startDag(); return; }
       if (VOORTGANG && knoppen.kast && inTegel(knoppen.kast, p)) { klinkt("tik"); T.stand = "kast"; return; }
+      if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0 &&
+          inTegel(medailleKnop(), p)) { klinkt("tik"); T.stand = "medailles"; return; }
       var ht = hoofdstukTegels();
       for (var i = 0; i < ht.length; i++) {
         if (inTegel(ht[i], p)) { openHoofdstuk(ht[i].i); return; }
       }
+      return;
+    }
+    if (T.stand === "medailles") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      if (missieMetMinstesSterren() >= 0 && inTegel(sterrenJachtKnop(), p)) { zoekSterren(); return; }
       return;
     }
     if (T.stand === "kast") {
@@ -1875,6 +2077,9 @@
     }
     if (T.stand === "missies") {
       if (inTegel(terugKnop(), p)) { T.stand = "start"; return; }
+      var hk = hoofdstukKnoppen();
+      if (inTegel(hk.vorige, p)) { gaHoofdstuk(-1); return; }
+      if (inTegel(hk.volgende, p)) { gaHoofdstuk(1); return; }
       var mt = missieTegels();
       for (var j = 0; j < mt.length; j++) {
         if (inTegel(mt[j], p)) { kiesMissie(mt[j].i); return; }
@@ -1907,6 +2112,21 @@
   doek.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   // ---------------------------------------------------------------- start/verder
+  // Terwijl je speelt blijft het scherm aan en loopt het deuntje van dit hoofdstuk.
+  // Buiten een missie gaat het deuntje uit en mag het scherm gewoon uitvallen.
+  function muziekAan() {
+    return !!(VOORTGANG && VOORTGANG.muziekAan && VOORTGANG.muziekAan());
+  }
+  function beginMissie() {
+    if (window.TammiScherm) window.TammiScherm.aan(true);
+    if (GELUID && GELUID.startMelodie && muziekAan()) {
+      GELUID.startMelodie(Math.floor(T.mi / PER_HOOFDSTUK));
+    }
+  }
+  function eindeMissie() {
+    if (GELUID && GELUID.stopMelodie) GELUID.stopMelodie();
+    if (window.TammiScherm) window.TammiScherm.aan(false);
+  }
   function begin() {
     if (!klaarMetLaden) return;
     T.score = 0; T.totaal = 0;
@@ -1914,6 +2134,10 @@
     if (VOORTGANG && VOORTGANG.wisBezig) VOORTGANG.wisBezig();
     T.bewaard = null;
     maakMissie(T.gekozen);
+    // De baas van een hoofdstuk kondigt zich aan, zodat je weet dat er iets staat
+    // te gebeuren.
+    if (MISSIES[T.mi] && MISSIES[T.mi].baas) klinkt("baas");
+    beginMissie();
   }
   function volgende() {
     if (T.mi >= MISSIES.length - 1) { window.spelOpnieuw(); return; }
@@ -1928,8 +2152,10 @@
   window.spelOpnieuw = function () {
     T.score = 0; T.totaal = 0;
     T.stand = "start";
+    T.gepauzeerd = false;
     T.cursor = Math.floor(volgendeMissie() / PER_HOOFDSTUK);
     laatste = 0;
+    eindeMissie();
   };
 
   // Alleen voor het maken van beeldmateriaal (opnamen en schermafbeeldingen):
@@ -1952,6 +2178,7 @@
         missie: REGELS.dagMissie(REGELS.dagNummer(Date.now()), hoogsteGehaald(), MISSIES.length) };
     },
     menu: function () { return { stand: T.stand, cursor: T.cursor, hoofdstuk: T.kiesHoofdstuk }; },
+    naar: function (stand) { T.stand = stand; return T.stand; },
     zet: function (n) { T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0)); },
     start: function (n) {
       if (typeof n === "number") T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0));

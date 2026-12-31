@@ -3,13 +3,13 @@
 ![Missies](https://img.shields.io/badge/missies-750%20in%2030%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.5.1-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.6.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
 Snuffel naar geursporen en graaf alle schatten op voordat de tijd om is. 750 missies
-in dertig hoofdstukken, met sterren, munten, vachten voor Tammi en spullen voor
-onderweg.
+in dertig hoofdstukken, met sterren, munten, vachten voor Tammi, spullen voor
+onderweg, een medaillemuur en een dagelijkse missie met een reeks.
 
 ![Het startscherm](docs/startscherm.png)
 
@@ -18,7 +18,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.5.1.apk` van de
+Download `Tammi-op-missie-Android-1.6.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -71,8 +71,11 @@ vanaf missie 150 met je mee en wijst de dichtstbijzijnde schat aan.
   ga je een scherm terug.
 * Met een toetsenbord: pijltjes kiezen, Enter openen of starten, Escape terug.
 * **Geluid en trillen** zitten standaard aan en zijn met één knop in de kop uit te
-  zetten; die keuze wordt onthouden. Trillen gebeurt bij het graven, bij een vondst,
-  bij een missie die je haalt en als de tijd om is.
+  zetten; die keuze wordt onthouden. Elk moment heeft zijn eigen klank **en zijn
+  eigen trilling**: graven is een kort tikje, een vondst twee korte tikjes, een wolf
+  een diepe dreun, een gehaalde missie een oplopend roffeltje, een nieuwe medaille
+  een langer ritme. Het deuntje van het hoofdstuk staat daar los van en is in het
+  pauzescherm apart uit te zetten.
 
 ## Thema's en bazen
 
@@ -101,7 +104,9 @@ knop **"Kast"**, en daar geef je het uit.
 
 **Vachten.** Zes vachten om Tammi mee te verkleden: Wild (gratis), Goud, Sneeuw,
 Schaduw, Bosgroen en Zonsondergang. De gekozen vacht wordt over het bont van Tammi
-heen gelegd en is meteen te zien, ook in de missie.
+heen gelegd en is meteen te zien, ook in de missie. De zevende — de **Sterrenvacht**
+— is niet te koop: die verdien je met een reeks van zeven dagen (zie hieronder). In
+de kast staat dan ook "reeks van 7 dagen" in plaats van een prijs.
 
 **Spullen** voor onderweg, te koop per stuk:
 
@@ -136,6 +141,40 @@ dat je gewoon verder speelt, begint de missie wel weer vers.
 hebt, en toont daarna een vinkje. Welke missie het is hangt alleen van de datum af,
 dus hij is voor iedereen dezelfde en precies na te rekenen. Hij staat nooit boven je
 eigen voortgang, dus je slaat nooit een level over.
+
+## De dagelijkse reeks en de medaillemuur
+
+**De reeks.** Speel je de dagmissie elke dag, dan loopt er een **reeks** mee. Op het
+startscherm staat hij in de kop ("reeks 5/7") en op de Dag-knop ("Dag · 5"). Bij
+**zeven dagen achter elkaar** verdien je de **Sterrenvacht**. Sla je een dag over,
+dan begint de reeks weer bij één. Hij is met gewone proeven na te rekenen: dezelfde
+dag nog een keer spelen verlengt niets, de dag erna loopt hij door, en één dag
+missen breekt hem.
+
+**De medaillemuur.** Achter de medailleknop rechtsboven zit een muur met zeventien
+**medailles**, elk met een eigen grens: het aantal missies, opgegraven schatten,
+sterren, drie-sterrenmissies, verslagen bazen, munten, je beste score, de reeks, het
+aantal dagmissies, je vachten — en uiteindelijk elke missie van het bos. Gehaald is
+goud, nog niet gehaald is grauw. Je krijgt er een klank en een melding bij, en op het
+scherm na een gehaalde missie staat wat er die keer bijzonders gebeurde (een nieuw
+record, de reeks, een medaille). Met de knop **"sterren zoeken"** spring je meteen
+naar de missie met de minste sterren, zodat je die derde ster kunt gaan halen.
+
+![De medaillemuur](docs/medailles.png)
+
+## Geluid per hoofdstuk, en het scherm blijft aan
+
+**Elk hoofdstuk heeft zijn eigen deuntje.** Vijf noten uit een pentatonische ladder
+— die klinkt nooit vals, ook niet als hij eindeloos rondloopt. De grondtoon stijgt
+per vijf hoofdstukken en de klankkleur wisselt mee, zodat het mosbos anders klinkt
+dan het moeras of de rotsen. Er zit geen enkel geluidsbestand in de app: alles wordt
+door de browser zelf gemaakt, dus de app blijft volledig offline. Het deuntje speelt
+alleen tijdens een missie en is in het pauzescherm met één knop uit te zetten.
+
+**Het scherm blijft aan tijdens een missie.** Een missie duurt minuten en je telefoon
+hoort niet midden in het graven in slaap te vallen. Zodra een missie begint vraagt de
+app Android het scherm aan te houden, en zodra hij klaar of afgelopen is mag het weer
+uit. Ga je met de app naar de achtergrond, dan gaat het scherm gewoon uit.
 
 ## Voortgang
 
@@ -227,6 +266,33 @@ op een echte emulator die foto's maakt en het logboek op een crash natrekt.
   spelcode (`AANTAL_MISSIES = 750`);
 * op de emulator meldt de app zelf `TAMMI_KLAAR missies=750 beelden=16`, begint
   missie 3 en missie 750 echt, en staat er geen crash in het logboek.
+
+**Op een missiescherm zie je wat er nog te halen valt.** Boven de tegels staat
+hoeveel missies van dat hoofdstuk gehaald zijn en **hoeveel sterren er nog in zitten**
+("nog 27 sterren"), en met **"< vorige"** en **"volgende >"** blader je meteen door
+naar een ander hoofdstuk — je hoeft niet eerst helemaal terug naar het begin.
+
+## De beelden
+
+De zestien sprites komen uit een beeldmodel en zijn daarna vrijgemaakt van hun
+achtergrond, verkleind en als WebP in de bundel gezet (één `beelden.js`, geen losse
+bestanden). Die bewerking had één lelijke fout: langs de randen bleef een **roze
+gloed** staan, en onder de stenen liep zelfs een **paarse strook** mee — precies te
+zien op een telefoon. De generator haalt die gloed er nu uit (het overschot aan rood
+en blauw boven groen gaat eraf), vult de doorzichtige rand met de kleur van het
+onderwerp zelf zodat het verkleinen niets roze meer kan mengen, en zet de beelden met
+volle kleurinformatie (4:4:4) in plaats van de halve die daar normaal voor gebruikt
+wordt.
+
+| voor | na |
+|---|---|
+| ![Steen met paarse rand](docs/stenen-voor-na.png) | |
+
+De app rekent dit na met `tools/check_beelden.py`: het pakt de beelden uit de bundel
+en telt roze randpixels langs de doorzichtige rand. Eén beeld is expres uitgezonderd —
+de **paarse schat** is zelf paars, dus daar horen zulke pixels. Die controle valt ook
+echt om: de zelfcontrole stopt met opzet een roze rand in de echte bundel en eist dat
+hij dan rood wordt.
 
 ## Herkomst
 
