@@ -24,7 +24,7 @@ grep -oE '(src|href)="[^"]+"' index.html | sed -E 's/.*="([^"]+)"$/\1/' | while 
     cp "$bestand" "$DOEL/"
 done
 
-for bestand in index.html voortgang.js geluid.js tammi-schil.js beelden.js spel.js spel.css manifest.json icon.svg; do
+for bestand in index.html voortgang.js winkel.js geluid.js tammi-schil.js beelden.js spel.js spel.css manifest.json icon.svg; do
     if [ ! -s "$DOEL/$bestand" ]; then
         echo "FOUT: $bestand is niet in de bundel terechtgekomen"
         exit 1

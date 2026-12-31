@@ -15,6 +15,7 @@ const BEELDEN = fs.readFileSync(path.join(WORTEL, "beelden.js"), "utf8");
 const SCHIL = fs.readFileSync(path.join(WORTEL, "tammi-schil.js"), "utf8");
 const REGELS = require(path.join(WORTEL, "voortgang.js"));
 const GELUID = require(path.join(WORTEL, "geluid.js"));
+const WINKEL = require(path.join(WORTEL, "winkel.js"));
 
 const HOOGTE = {
   "boom-loof": 232, "boom-den": 252, "strunk": 64, "rots": 52,
@@ -340,4 +341,59 @@ test("elk hoofdstuk heeft zijn eigen thema en weer", () => {
     "de hoofdstukmenukleuren lijken te veel op elkaar");
   assert.ok(SPEL.includes("themaNu()"), "het spel hoort het thema van het hoofdstuk te gebruiken");
   assert.ok(SPEL.includes("globalCompositeOperation"), "de kleurtoon hoort echt over de wereld te vallen");
+});
+
+test("de kast heeft vachten en spullen met eerlijke prijzen", () => {
+  assert.ok(WINKEL.VACHTEN.length >= 5, "er horen meerdere vachten te zijn");
+  assert.ok(WINKEL.SPULLEN.length >= 3, "er horen meerdere spullen te zijn");
+  // De eerste vacht is gratis, de rest wordt duurder.
+  assert.strictEqual(WINKEL.VACHTEN[0].prijs, 0, "de eersten vacht hoort gratis te zijn");
+  const prijzen = WINKEL.VACHTEN.map((v) => v.prijs);
+  for (let i = 1; i < prijzen.length; i++) {
+    assert.ok(prijzen[i] > prijzen[i - 1], `vacht ${i + 1} hoort duurder te zijn dan vacht ${i}`);
+  }
+  const namen = WINKEL.VACHTEN.map((v) => v.naam);
+  assert.strictEqual(new Set(namen).size, namen.length, "vachten horen een eigen naam te hebben");
+  for (const v of WINKEL.VACHTEN) {
+    if (v.prijs === 0) continue;
+    assert.ok(/^\d+,\d+,\d+$/.test(v.kleur), `vacht ${v.naam} heeft geen geldige kleur`);
+    assert.ok(v.sterkte > 0 && v.sterkte <= 0.7, `vacht ${v.naam}: sterkte ${v.sterkte} valt buiten de band`);
+  }
+  for (const s of WINKEL.SPULLEN) {
+    assert.ok(s.prijs > 0 && s.titel && s.uitleg, `spul ${s.naam} mist een prijs, titel of uitleg`);
+  }
+  assert.strictEqual(WINKEL.vindVacht("bestaat-niet").naam, "wild", "een onbekende vacht valt terug op wild");
+  assert.strictEqual(WINKEL.vindSpul("bestaat-niet"), null);
+});
+
+test("munten komen eerlijk binnen en zijn eerlijk te besteden", () => {
+  // Een missie met 10 schatten en 2 sterren levert 20 + 5 + 10 = 35 munten op.
+  assert.strictEqual(WINKEL.beloning(10, 0, 2), 35);
+  // Alles nul valt niet onder nul.
+  assert.strictEqual(WINKEL.beloning(0, 0, 0), 5);
+  assert.strictEqual(WINKEL.beloning(-5, -5, -5), 5);
+  // Een baas met grote schatten levert duidelijk meer op.
+  assert.ok(WINKEL.beloning(15, 15, 3) > WINKEL.beloning(15, 0, 3) * 2,
+    "grote schatten horen veel meer munten op te leveren");
+  assert.ok(WINKEL.kanKopen(30, 30), "precies genoeg is genoeg");
+  assert.ok(!WINKEL.kanKopen(29, 30), "te weinig is te weinig");
+});
+
+test("het spel gebruikt de kast en de spullen echt", () => {
+  assert.ok(SPEL.includes("function tekenKast"), "de kast hoort een eigen scherm te hebben");
+  assert.ok(SPEL.includes("vachtBeeld"), "Tammi hoort de gekozen vacht te dragen");
+  assert.ok(SPEL.includes("source-atop"), "de vacht hoort als laag over het bont te vallen");
+  assert.ok(SPEL.includes("function gebruikSpul"), "spullen horen gebruikt te kunnen worden");
+  assert.ok(SPEL.includes("T.voorraad"), "het spel hoort te weten wat je in je zak hebt");
+  assert.ok(SPEL.includes("WINKEL.beloning"), "een gehaalde missie hoort munten op te leveren");
+  assert.ok(!SPEL.includes("localStorage"), "het spel zelf blijft vrij van opslag");
+});
+
+test("de schil bewaart munten, vachten en spullen", () => {
+  for (const sleutel of ["tammi.munten", "tammi.vacht", "tammi.vachten", "tammi.spullen"]) {
+    assert.ok(SCHIL.includes(sleutel), `de schil hoort ${sleutel} te bewaren`);
+  }
+  for (const fn of ["munten", "beloon", "vacht", "vachten", "voorraad", "koopVacht", "kiesVacht", "koopSpul", "gebruikSpul"]) {
+    assert.ok(SCHIL.includes(fn + ":"), `de schil hoort ${fn} aan te bieden`);
+  }
 });

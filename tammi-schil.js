@@ -81,8 +81,57 @@
     return som;
   }
 
+  // ---------------------------------------------------------------- de kast
+  // Munten, de gekozen vacht en de spullen die je in je zak hebt.
+  var WINKEL = window.TammiWinkel;
+  var S_MUNTEN = "tammi.munten", S_VACHT = "tammi.vacht", S_VACHTEN = "tammi.vachten", S_SPULLEN = "tammi.spullen";
+
+  function leesGetal(sleutel, standaard) {
+    try {
+      var n = parseInt(window.localStorage.getItem(sleutel), 10);
+      return isFinite(n) && n >= 0 ? n : standaard;
+    } catch (e) { return standaard; }
+  }
+  function leesLijst(sleutel, standaard) {
+    try {
+      var ruw = window.localStorage.getItem(sleutel);
+      var uit = ruw ? JSON.parse(ruw) : null;
+      return (Object.prototype.toString.call(uit) === "[object Array]") ? uit : standaard;
+    } catch (e) { return standaard; }
+  }
+  function leesVoorraad() {
+    try {
+      var ruw = window.localStorage.getItem(S_SPULLEN);
+      var uit = ruw ? JSON.parse(ruw) : null;
+      if (!uit || typeof uit !== "object") return {};
+      var schoon = {};
+      for (var k in uit) {
+        if (Object.prototype.hasOwnProperty.call(uit, k) && typeof uit[k] === "number" && uit[k] > 0) {
+          schoon[k] = Math.min(99, uit[k] | 0);
+        }
+      }
+      return schoon;
+    } catch (e) { return {}; }
+  }
+  function schrijf(sleutel, waarde) {
+    try { window.localStorage.setItem(sleutel, waarde); } catch (e) { /* geen opslag: geen ramp */ }
+  }
+
+  var munten = leesGetal(S_MUNTEN, 0);
+  var vachten = leesLijst(S_VACHTEN, ["wild"]);
+  if (vachten.indexOf("wild") < 0) vachten.unshift("wild");
+  var vacht = window.localStorage ? (function () {
+    try {
+      var v = window.localStorage.getItem(S_VACHT);
+      return (v && vachten.indexOf(v) >= 0) ? v : "wild";
+    } catch (e) { return "wild"; }
+  })() : "wild";
+  var voorraad = leesVoorraad();
+
+  function bewaarMunten() { schrijf(S_MUNTEN, String(munten)); }
+
   // Het spel vraagt hier of een missie open is, meldt hier een gehaalde missie en
-  // haalt hier de sterren en de beste score op.
+  // haalt hier de sterren, de munten en de vacht op.
   window.TammiVoortgang = {
     hoogste: hoogste,
     open: function (i) { return REGELS.open(i, hoogste); },
@@ -92,6 +141,55 @@
     sterrenVan: function (i) { return uitslagVan(i)[0] | 0; },
     besteScoreVan: function (i) { return uitslagVan(i)[1] | 0; },
     sterrenTotaal: sterrenTelling,
+    // munten en de kast
+    munten: function () { return munten; },
+    beloon: function (n) {
+      var bij = Math.max(0, n | 0);
+      if (bij > 0) { munten += bij; bewaarMunten(); toonVoortgang(); }
+      return munten;
+    },
+    vacht: function () { return vacht; },
+    vachten: function () { return vachten.slice(); },
+    voorraad: function () {
+      var kopie = {};
+      for (var k in voorraad) if (Object.prototype.hasOwnProperty.call(voorraad, k)) kopie[k] = voorraad[k];
+      return kopie;
+    },
+    koopVacht: function (naam) {
+      var v = WINKEL ? WINKEL.vindVacht(naam) : null;
+      if (!v || vachten.indexOf(v.naam) >= 0 || !WINKEL.kanKopen(munten, v.prijs)) return false;
+      munten -= v.prijs;
+      vachten.push(v.naam);
+      bewaarMunten();
+      schrijf(S_VACHTEN, JSON.stringify(vachten));
+      toonVoortgang();
+      return true;
+    },
+    kiesVacht: function (naam) {
+      if (vachten.indexOf(naam) < 0) return false;
+      vacht = naam;
+      schrijf(S_VACHT, naam);
+      return true;
+    },
+    koopSpul: function (naam) {
+      var s = WINKEL ? WINKEL.vindSpul(naam) : null;
+      if (!s || !WINKEL.kanKopen(munten, s.prijs)) return false;
+      var heb = voorraad[naam] | 0;
+      if (heb >= WINKEL.MAX_SPULLEN) return false;
+      munten -= s.prijs;
+      voorraad[naam] = heb + 1;
+      bewaarMunten();
+      schrijf(S_SPULLEN, JSON.stringify(voorraad));
+      toonVoortgang();
+      return true;
+    },
+    gebruikSpul: function (naam) {
+      var heb = voorraad[naam] | 0;
+      if (heb <= 0) return false;
+      voorraad[naam] = heb - 1;
+      schrijf(S_SPULLEN, JSON.stringify(voorraad));
+      return true;
+    },
     gehaald: function (i, sterren, score) {
       var nieuw = REGELS.haalOmhoog(hoogste, i);
       if (nieuw !== hoogste) {

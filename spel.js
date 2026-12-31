@@ -298,7 +298,13 @@
     meisje: null,          // Mayra, als ze in deze missie meeloopt
     hint: 0,               // seconden dat Mayra de weg wijst
     schud: 0,
-    tint: 0                // knippertijd na een vondst
+    tint: 0,               // knippertijd na een vondst
+    voorraad: {},          // de spullen die je voor deze missie in je zak hebt
+    kaars: 0,              // seconden dat alle schatten oplichten
+    schop: 0,              // seconden dat graven dubbel zo snel gaat
+    melding: "",           // kort berichtje onderin beeld
+    meldingTijd: 0,
+    verdient: 0            // munten die deze missie opleverde
   };
 
   var toetsen = {};
@@ -323,6 +329,15 @@
       if (k === "arrowdown" || k === "s") { menuStap(5); return; }
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
     }
+    if (T.stand === "kast") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+    }
+    if (T.stand === "spelen" && (k === "1" || k === "2" || k === "3")) {
+      // Met 1, 2 en 3 gebruik je de spullen die je bij je hebt.
+      var knopjes = spulKnoppen();
+      var nummer = parseInt(k, 10) - 1;
+      if (knopjes[nummer]) { gebruikSpul(knopjes[nummer].naam); return; }
+    }
     if (e.key === " " || e.key === "Enter") {
       if (T.stand === "start") { openHoofdstuk(T.cursor); return; }
       if (T.stand === "missies") { kiesMissie(T.cursor); return; }
@@ -330,6 +345,40 @@
     }
   });
   document.addEventListener("keyup", function (e) { toetsen[e.key.toLowerCase()] = false; });
+
+  // ---------------------------------------------------------------- de kast
+  // Munten, vachten en spullen. De gegevens staan in winkel.js, de schil bewaart
+  // wat je hebt, en hier wordt het getekend en gebruikt.
+  var WINKEL = window.TammiWinkel || null;
+  function muntenVan() { return (VOORTGANG && VOORTGANG.munten) ? VOORTGANG.munten() | 0 : 0; }
+  function vachtNaam() { return (VOORTGANG && VOORTGANG.vacht) ? VOORTGANG.vacht() : "wild"; }
+  function vachtLijst() { return (VOORTGANG && VOORTGANG.vachten) ? VOORTGANG.vachten() : ["wild"]; }
+  function voorraadVan() { return (VOORTGANG && VOORTGANG.voorraad) ? VOORTGANG.voorraad() : {}; }
+  function spullenLijst() { return WINKEL ? WINKEL.SPULLEN : []; }
+  function vachtenLijst() { return WINKEL ? WINKEL.VACHTEN : []; }
+
+  var vachtCache = {};
+  // Een vacht is een gekleurde laag over het bont van Tammi. We maken die laag één
+  // keer per vacht en per beeld, en bewaren hem.
+  function vachtBeeld(sleutel, naam) {
+    var welke = naam || vachtNaam();
+    var bron = BEELDEN[sleutel];
+    if (!WINKEL || !bron) return bron;
+    var vacht = WINKEL.vindVacht(welke);
+    if (!vacht || !vacht.sterkte) return bron;
+    var id = welke + "|" + sleutel;
+    if (vachtCache[id]) return vachtCache[id];
+    if (!bron.width) return bron;
+    var doek2 = document.createElement("canvas");
+    doek2.width = bron.width; doek2.height = bron.height;
+    var c2 = doek2.getContext("2d");
+    c2.drawImage(bron, 0, 0);
+    c2.globalCompositeOperation = "source-atop";
+    c2.fillStyle = "rgba(" + vacht.kleur + "," + vacht.sterkte + ")";
+    c2.fillRect(0, 0, doek2.width, doek2.height);
+    vachtCache[id] = doek2;
+    return doek2;
+  }
 
   // ---------------------------------------------------------------- de wereld
   function maakMissie(i) {
@@ -345,6 +394,8 @@
     T.tammi.hoek = 0; T.tammi.kijk = 1; T.tammi.loop = 0; T.tammi.vaart = 0; T.tammi.graaf = 0;
     T.cam.x = T.tammi.x - DB / 2; T.cam.y = T.tammi.y - DH / 2;
     T.schud = 0; T.tint = 0;
+    T.voorraad = voorraadVan();
+    T.kaars = 0; T.schop = 0; T.melding = ""; T.meldingTijd = 0;
 
     var r = rnd(1000 + i * 977);
 
@@ -569,7 +620,7 @@
   var TAMMI_HOOG = 82;                     // hoe hoog Tammi in de wereld is
 
   function tammiBeeld() {
-    return T.tammi.snuffel ? BEELDEN["tammi-snuffel"] : BEELDEN["tammi-loop"];
+    return T.tammi.snuffel ? vachtBeeld("tammi-snuffel") : vachtBeeld("tammi-loop");
   }
 
   function tekenTammi() {
@@ -712,6 +763,7 @@
 
     if (T.stand === "start") { tekenStart(); return; }
     if (T.stand === "missies") { tekenMissies(); return; }
+    if (T.stand === "kast") { tekenKast(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
     var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
@@ -745,6 +797,20 @@
         s.strokeStyle = "rgba(255,236,180," + (0.25 + sterkte * 0.5).toFixed(3) + ")";
         s.lineWidth = 2;
         s.beginPath(); s.arc(dichtst.x, dichtst.y, 22 + Math.sin(T.tammi.loop * 3) * 4, 0, 7); s.stroke();
+      }
+    }
+
+    // geurkaars: alle schatten lichten op, ook ver weg
+    if (T.kaars > 0) {
+      for (var kz = 0; kz < T.schatten.length; kz++) {
+        var SZ = T.schatten[kz];
+        if (SZ.op) continue;
+        var kg = s.createRadialGradient(SZ.x, SZ.y, 0, SZ.x, SZ.y, 46);
+        kg.addColorStop(0, "rgba(255,238,170,0.42)");
+        kg.addColorStop(0.6, "rgba(255,214,120,0.18)");
+        kg.addColorStop(1, "rgba(255,214,120,0)");
+        s.fillStyle = kg;
+        s.beginPath(); s.arc(SZ.x, SZ.y, 46, 0, 7); s.fill();
       }
     }
 
@@ -938,7 +1004,9 @@
       // ruimte links ernaast (tekstPassend zet de tekst altijd gecentreerd).
       var ruimteLinks = knopGraaf.x - knopGraaf.r - 24;
       if (ruimteLinks > 110) {
-        tekstPassend("Sleep om te lopen", ruimteLinks / 2 + 6, DH - 14, 13, "rgba(240,246,232,0.92)", 600, ruimteLinks - 14);
+        // Als je spullen bij je hebt, staan die linksonder; dan gaat de hint erboven.
+        var hintY = spulKnoppen().length > 0 ? DH - 78 : DH - 14;
+        tekstPassend("Sleep om te lopen", ruimteLinks / 2 + 6, hintY, 13, "rgba(240,246,232,0.92)", 600, ruimteLinks - 14);
       }
     } else if (DH >= 430) {
       tekstPassend("Pijltjes of WASD lopen  .  Shift snuffelen  .  E graven", DB / 2, DH - 6, 13, "rgba(240,246,232,0.85)", 500, DB - 16);
@@ -966,8 +1034,16 @@
       }
     }
 
-    // knoppen voor de telefoon
+    // scherm: de knoppen onderaan en de spullen die je bij je hebt
     tekenKnoppen();
+    tekenSpullen();
+    if (T.meldingTijd > 0 && T.melding) {
+      s.globalAlpha = Math.min(1, T.meldingTijd * 1.4);
+      s.fillStyle = "rgba(18,24,16,0.72)";
+      rond(DB / 2, DH * 0.62, Math.min(DB / 2 - 20, 160), 17, 10); s.fill();
+      tekstPassend(T.melding, DB / 2, DH * 0.62 + 5, 14, "#ffe9a8", 700, DB - 50);
+      s.globalAlpha = 1;
+    }
   }
 
   // Op een telefoon zijn deze twee knoppen de hele bediening, dus daar maken we
@@ -1024,6 +1100,47 @@
     }
   }
 
+  // ---------------------------------------------------------------- spullen
+  // De spullen die je in je zak hebt, staan als ronde knoppen linksonder.
+  function spulKnoppen() {
+    var soorten = spullenLijst(), uit = [];
+    var r = Math.max(17, KR * 0.5);
+    var y = DH - 16 - r;
+    for (var i = 0; i < soorten.length; i++) {
+      var s2 = soorten[i];
+      var aantal = T.voorraad[s2.naam] | 0;
+      if (aantal <= 0) continue;
+      uit.push({ naam: s2.naam, titel: s2.titel, aantal: aantal,
+        x: 16 + r + uit.length * (r * 2 + 8), y: y, r: r });
+    }
+    return uit;
+  }
+  function meldKort(tekst) { T.melding = tekst; T.meldingTijd = 2.6; }
+  function gebruikSpul(soort) {
+    if ((T.voorraad[soort] | 0) <= 0) return false;
+    if (VOORTGANG && VOORTGANG.gebruikSpul && !VOORTGANG.gebruikSpul(soort)) return false;
+    T.voorraad[soort] = (T.voorraad[soort] | 0) - 1;
+    if (soort === "bot") { T.tijd += 30; meldKort("+30 seconden"); }
+    else if (soort === "kaars") { T.kaars = 12; meldKort("Alle schatten lichten op"); }
+    else if (soort === "schop") { T.schop = 20; meldKort("De schop graaft dubbel zo snel"); }
+    klinkt("vondst");
+    return true;
+  }
+  function tekenSpullen() {
+    var spullen = spulKnoppen();
+    for (var i = 0; i < spullen.length; i++) {
+      var k = spullen[i];
+      s.fillStyle = "rgba(18,24,16,0.62)";
+      s.beginPath(); s.arc(k.x, k.y, k.r, 0, 7); s.fill();
+      s.strokeStyle = "rgba(233,169,60,0.9)"; s.lineWidth = 2;
+      s.beginPath(); s.arc(k.x, k.y, k.r, 0, 7); s.stroke();
+      tekst(k.titel.charAt(0), k.x, k.y + k.r * 0.30, Math.max(13, Math.round(k.r * 0.95)), "#ffe9a8", 800, "center");
+      s.fillStyle = "#e9a93c";
+      s.beginPath(); s.arc(k.x + k.r * 0.74, k.y - k.r * 0.74, Math.max(8, k.r * 0.36), 0, 7); s.fill();
+      tekst(String(k.aantal), k.x + k.r * 0.74, k.y - k.r * 0.74 + 4, Math.max(9, Math.round(k.r * 0.4)), "#2a2119", 800, "center");
+    }
+  }
+
   // ---------------------------------------------------------------- het menu
   // Twee schermen: eerst de twintig hoofdstukken, daarna de vijfentwintig missies
   // van het gekozen hoofdstuk. Missies die nog dicht zitten kun je niet aantikken:
@@ -1053,8 +1170,15 @@
     return p.x >= t.x && p.x <= t.x + t.b && p.y >= t.y && p.y <= t.y + t.h;
   }
   function verderKnop() {
-    var b = Math.min(DB - 40, 260);
-    return { x: DB / 2 - b / 2, y: rasterBoven() - 51, b: b, h: 34 };
+    var marge = Math.max(10, Math.round(DB * 0.035));
+    var binnen = DB - 2 * marge - (VOORTGANG ? 8 : 0);
+    return { x: marge, y: rasterBoven() - 51, b: Math.round(binnen * (VOORTGANG ? 0.63 : 1)), h: 34 };
+  }
+  function kastKnop() {
+    var marge = Math.max(10, Math.round(DB * 0.035));
+    var v = verderKnop();
+    var x = v.x + v.b + 8;
+    return { x: x, y: v.y, b: DB - marge - x, h: v.h };
   }
   function terugKnop() { return { x: 14, y: rasterBoven() - 38, b: 92, h: 32 }; }
   function menuAchtergrond(hs) {
@@ -1171,6 +1295,10 @@
     knopVlak(verderKnop(), "#2e6b2a", "#fff", VOORTGANG
       ? "Verder spelen: missie " + (volgendeMissie() + 1)
       : "Begin bij missie 1");
+    if (VOORTGANG) {
+      knopVlak(kastKnop(), "rgba(255,255,255,0.9)", "#2e6b2a",
+        VOORTGANG ? "Kast \u00b7 " + muntenVan() : "Kast");
+    }
 
     var tegels = hoofdstukTegels();
     for (var i = 0; i < tegels.length; i++) tekenHoofdstukTegel(tegels[i]);
@@ -1255,6 +1383,78 @@
     }
   }
 
+  // ---------------------------------------------------------------- de kast
+  function kastVachtTegels() {
+    return raster(vachtenLijst().length, 3, Math.round(DH * 0.25), Math.round(DH * 0.58));
+  }
+  function kastSpulTegels() {
+    return raster(spullenLijst().length, 3, Math.round(DH * 0.71), Math.round(DH * 0.87));
+  }
+  function kiesOfKoopVacht(vacht) {
+    if (!vacht || !VOORTGANG) { klinkt("tik"); return; }
+    if (vachtLijst().indexOf(vacht.naam) >= 0) {
+      VOORTGANG.kiesVacht(vacht.naam);
+      klinkt("tik");
+      return;
+    }
+    klinkt((VOORTGANG.koopVacht && VOORTGANG.koopVacht(vacht.naam)) ? "vondst" : "tik");
+    if (VOORTGANG.kiesVacht) VOORTGANG.kiesVacht(vacht.naam);
+  }
+  function koopSpulBij(naam) {
+    if (!VOORTGANG || !VOORTGANG.koopSpul) { klinkt("tik"); return; }
+    klinkt(VOORTGANG.koopSpul(naam) ? "vondst" : "tik");
+  }
+  function tekenKast() {
+    menuKop("Tammi's kast", muntenVan() + " munten", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    tekstPassend("Vachten", DB / 2, Math.round(DH * 0.215), 13, "#3c5a37", 700, DB - 30);
+    tekstPassend("Spullen", DB / 2, Math.round(DH * 0.675), 13, "#3c5a37", 700, DB - 30);
+
+    var lijst = vachtenLijst();
+    var heb = vachtLijst();
+    var gekozen = vachtNaam();
+    var tegels = kastVachtTegels();
+    for (var i = 0; i < tegels.length; i++) {
+      var t = tegels[i], v = lijst[i];
+      if (!v) continue;
+      var bezit = heb.indexOf(v.naam) >= 0;
+      var isGekozen = (v.naam === gekozen);
+      var kan = bezit || v.prijs <= muntenVan();
+      tegelVlak(t, bezit ? "rgba(255,255,255,0.94)" : "rgba(246,248,242,0.86)",
+        isGekozen ? "#e9a93c" : (kan ? "rgba(52,90,44,0.45)" : "rgba(120,128,116,0.45)"));
+      var mx = t.x + t.b / 2;
+      var portret = vachtBeeld("tammi-front", v.naam);
+      if (portret && portret.width) {
+        var ph = Math.min(t.h * 0.46, 48);
+        var pb = ph * (portret.width / portret.height);
+        s.drawImage(portret, mx - pb / 2, t.y + 10, pb, ph);
+      }
+      tekstPassend(v.titel, mx, t.y + t.h * 0.70, 12, "#20401f", 700, t.b - 8);
+      tekstPassend(isGekozen ? "gedragen" : (bezit ? "kies deze" : v.prijs + " munten"),
+        mx, t.y + t.h - 8, 11, isGekozen ? "#8a6a12" : "#4c6a47", 600, t.b - 8);
+    }
+
+    var spullen = spullenLijst();
+    var voorraad = voorraadVan();
+    var stegels = kastSpulTegels();
+    for (var j = 0; j < stegels.length; j++) {
+      var st = stegels[j], sp = spullen[j];
+      if (!sp) continue;
+      var betaalbaar = sp.prijs <= muntenVan();
+      tegelVlak(st, "rgba(255,255,255,0.94)", betaalbaar ? "rgba(52,90,44,0.45)" : "rgba(120,128,116,0.45)");
+      var sx = st.x + st.b / 2;
+      tekstPassend(sp.titel, sx, st.y + 22, 13, "#20401f", 700, st.b - 8);
+      tekstPassend(sp.uitleg, sx, st.y + 38, 10, "#5a7755", 500, st.b - 8);
+      tekstPassend(sp.prijs + " munten", sx, st.y + 56, 12, betaalbaar ? "#2e6b2a" : "#8a6a12", 700, st.b - 8);
+      if ((voorraad[sp.naam] | 0) > 0) {
+        tekstPassend("in je zak: " + (voorraad[sp.naam] | 0), sx, st.y + st.h - 8, 10, "#8a6a12", 600, st.b - 8);
+      }
+    }
+
+    tekstPassend(AANRAAK ? "tik een vacht of een spul aan" : "tik aan om te kopen; Escape gaat terug",
+      DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
+  }
+
   function tekenGehaald() {
     s.fillStyle = "rgba(14,26,14,0.55)"; s.fillRect(0, 0, DB, DH);
     s.fillStyle = "#f2f6ea";
@@ -1267,6 +1467,7 @@
     tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 + 2, 18, "#3c5a37", 600, "center");
     var beste = Math.max(besteScoreVan(T.mi), T.score);
     if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 + 24, 12, "#5a7755", 600, "center");
+    if (T.verdient > 0) tekst("+" + T.verdient + " munten", DB / 2, DH / 2 + 43, 14, "#a8761c", 800, "center");
     s.fillStyle = "#2e6b2a";
     rond(DB / 2, DH / 2 + 62, 140, 24, 13); s.fill();
     tekst(laatste ? "Afronden" : "Volgende missie", DB / 2, DH / 2 + 70, 18, "#fff", 700, "center");
@@ -1379,8 +1580,8 @@
         if (af < 52 && af < dd) { dd = af; doel = S; }
       }
       if (doel) {
-        // Een grote schat graaft bijna twee keer zo lang.
-        var graafTempo = doel.groot ? 0.47 : 0.85;
+        // Een grote schat graaft bijna twee keer zo lang; met de schop erbij juist snel.
+        var graafTempo = (doel.groot ? 0.47 : 0.85) * (T.schop > 0 ? 2.2 : 1);
         t.graaf += dt * graafTempo;
         if (stappen % 3 === 0) {
           T.kluiten.push({ x: doel.x + tussen(Math.random, -12, 12), y: doel.y + tussen(Math.random, -8, 8),
@@ -1409,9 +1610,18 @@
             T.score += rest * 2;
             T.stand = "gehaald";
             klinkt("gehaald");
-            // Deze missie is gehaald: de volgende gaat open, en sterren en score
-            // worden onthouden.
-            if (VOORTGANG) VOORTGANG.gehaald(T.mi, sterrenVoor(MISSIES[T.mi], T.tijd), T.score);
+            // Deze missie is gehaald: de volgende gaat open, en sterren, score en
+            // munten worden onthouden.
+            var gehaaldSterren = sterrenVoor(MISSIES[T.mi], T.tijd);
+            T.verdient = 0;
+            if (VOORTGANG) {
+              VOORTGANG.gehaald(T.mi, gehaaldSterren, T.score);
+              if (WINKEL && VOORTGANG.beloon) {
+                var groteSchatten = MISSIES[T.mi].baas ? T.gedaan : 0;
+                T.verdient = WINKEL.beloning(T.gedaan, groteSchatten, gehaaldSterren);
+                VOORTGANG.beloon(T.verdient);
+              }
+            }
             if (T.mi >= MISSIES.length - 1) {
               T.totaal += T.score;
               Speelhal.klaar({ score: T.totaal, tijdMs: 0, zetten: 0, gewonnen: true,
@@ -1490,6 +1700,9 @@
       if (MO2.x > DB + 6) MO2.x = -6;
     }
     if (T.hint > 0) T.hint = Math.max(0, T.hint - dt);
+    if (T.kaars > 0) T.kaars = Math.max(0, T.kaars - dt);
+    if (T.schop > 0) T.schop = Math.max(0, T.schop - dt);
+    if (T.meldingTijd > 0) T.meldingTijd = Math.max(0, T.meldingTijd - dt);
     if (T.schud > 0) T.schud = Math.max(0, T.schud - dt * 1.2);
     if (T.tint > 0) T.tint = Math.max(0, T.tint - dt * 1.1);
   }
@@ -1512,9 +1725,22 @@
     }
     if (T.stand === "start") {
       if (inTegel(verderKnop(), p)) { startVolgende(); return; }
+      if (VOORTGANG && inTegel(kastKnop(), p)) { klinkt("tik"); T.stand = "kast"; return; }
       var ht = hoofdstukTegels();
       for (var i = 0; i < ht.length; i++) {
         if (inTegel(ht[i], p)) { openHoofdstuk(ht[i].i); return; }
+      }
+      return;
+    }
+    if (T.stand === "kast") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      var vt = kastVachtTegels();
+      for (var v = 0; v < vt.length; v++) {
+        if (inTegel(vt[v], p)) { kiesOfKoopVacht(vachtenLijst()[v]); return; }
+      }
+      var stt = kastSpulTegels();
+      for (var w = 0; w < stt.length; w++) {
+        if (inTegel(stt[w], p)) { koopSpulBij(spullenLijst()[w].naam); return; }
       }
       return;
     }
@@ -1528,6 +1754,10 @@
     }
     if (T.stand === "gehaald") { volgende(); return; }
     if (T.stand === "afgelopen") { window.spelOpnieuw(); return; }
+    var spulK = spulKnoppen();
+    for (var sk = 0; sk < spulK.length; sk++) {
+      if (knopGeraakt(spulK[sk], p)) { gebruikSpul(spulK[sk].naam); return; }
+    }
     if (knopGeraakt(knopSnuffel, p)) { T.stuur = { aan: false, snuffel: true }; return; }
     if (knopGeraakt(knopGraaf, p)) { T.stuur = { aan: false, graaf: true }; return; }
     T.stuur = { aan: true, bx: p.x, by: p.y, dx: 0, dy: 0, id: e.pointerId };
@@ -1577,6 +1807,7 @@
     missies: function () { return MISSIES.length; },
     klaar: function () { return klaarMetLaden; },
     open: function (i) { return missieOpen(i); },
+    kast: function () { return { munten: muntenVan(), vacht: vachtNaam(), voorraad: voorraadVan(), knoppen: spulKnoppen() }; },
     menu: function () { return { stand: T.stand, cursor: T.cursor, hoofdstuk: T.kiesHoofdstuk }; },
     zet: function (n) { T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0)); },
     start: function (n) {

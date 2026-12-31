@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-500%20in%2020%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.3.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.4.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -16,7 +16,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.3.0.apk` van de
+Download `Tammi-op-missie-Android-1.4.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -90,6 +90,31 @@ draagt de baasmissie een kroontje en een gouden rand.
 
 ![De baas van een hoofdstuk](docs/baas.png)
 
+## Munten, vachten en spullen
+
+Elke gehaalde missie levert **munten** op: twee per schat, tien per grote schat, vijf
+voor het halen zelf en vijf extra per ster. In het menu zie je je spaargeld in de
+knop **"Kast"**, en daar geef je het uit.
+
+![Tammi's kast](docs/kast.png)
+
+**Vachten.** Zes vachten om Tammi mee te verkleden: Wild (gratis), Goud, Sneeuw,
+Schaduw, Bosgroen en Zonsondergang. De gekozen vacht wordt over het bont van Tammi
+heen gelegd en is meteen te zien, ook in de missie.
+
+**Spullen** voor onderweg, te koop per stuk:
+
+| spul | prijs | wat het doet |
+|---|---|---|
+| Bot | 30 | +30 seconden |
+| Geurkaars | 40 | alle schatten lichten op, twaalf seconden lang |
+| Schop | 25 | graven gaat dubbel zo snel |
+
+Wat je in je zak hebt verschijnt tijdens een missie als ronde knoppen linksonder
+(met 1, 2 en 3 op een toetsenbord). Tik ze aan als je ze nodig hebt.
+
+![Spullen in een missie](docs/spullen.png)
+
 ## Voortgang
 
 De regels staan in `voortgang.js` en zijn met gewone proeven na te rekenen, zonder
@@ -149,6 +174,10 @@ op een echte emulator die foto's maakt en het logboek op een crash natrekt.
   weer, en alle vijf de weersoorten komen echt voor;
 * de bazen: precies twintig (elke vijfentwintigste missie), zwaarder dan de missie
   ervoor, en binnen de tijd te halen met drie sterren;
+* de kast: oplopende prijzen, de eerste vacht gratis, geldige kleuren, en munten die
+  eerlijk binnenkomen (een baas met grote schatten levert ruim twee keer zoveel op);
+* het spel gebruikt de kast en de spullen echt, maar blijft zelf vrij van opslag —
+  dat doet de schil;
 * het spel gebruikt geen `localStorage`, `fetch` of `alert` — de schil eromheen
   wel, en dat mag;
 * de pagina laadt zijn onderdelen in de juiste volgorde en de bundel is compleet;
