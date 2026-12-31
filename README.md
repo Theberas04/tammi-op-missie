@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-750%20in%2030%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.6.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.6.1-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -18,7 +18,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.6.0.apk` van de
+Download `Tammi-op-missie-Android-1.6.1.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -293,6 +293,16 @@ en telt roze randpixels langs de doorzichtige rand. Eén beeld is expres uitgezo
 de **paarse schat** is zelf paars, dus daar horen zulke pixels. Die controle valt ook
 echt om: de zelfcontrole stopt met opzet een roze rand in de echte bundel en eist dat
 hij dan rood wordt.
+
+Er zat nog een tweede fout in dezelfde stap, en die was op het scherm nog beter te
+zien: de toets die "roze" herkent sloeg pas aan boven een bepaalde helderheid. Juist
+in de **schaduw** onder een steen is de roze achtergrond donker, dus daar werd hij niet
+herkend en bleef er een **rafelige donkere rand** langs de onderkant staan — het leek
+of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toets op
+"duidelijk roze" langs de rand is strenger geworden (met een losse toets werden er
+happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
+weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
+plaats van dat hij het groen van het bos opneemt.
 
 ## Herkomst
 

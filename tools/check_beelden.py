@@ -20,6 +20,7 @@ import tempfile
 
 PAARS_OVER = 12      # zoveel meer rood en blauw dan groen: roze gloed
 PAARS_MIN = 40       # onder deze waarde is het grijs, geen roze
+PAARS_MAX = 2        # een enkele losse pixel valt niet op; het gaat om randen en stroken
 MIN_DOORZICHTIG = 2  # procent van het beeld dat leeg hoort te zijn
 # Eén beeld is zelf paars: de paarse schat is een paars speeltje, dus langs zijn
 # eigen rand horen paarse pixels te staan. Voor de rest hoort het aantal nul te zijn.
@@ -102,7 +103,7 @@ def keur(naam, soort, inhoud, mapje):
         r, g, b, a = ruw[i], ruw[i + 1], ruw[i + 2], ruw[i + 3]
         if a > 8 and (min(r, b) - g) > PAARS_OVER and min(r, b) > PAARS_MIN:
             paars += 1
-    if paars and naam not in UITZONDERING:
+    if paars > PAARS_MAX and naam not in UITZONDERING:
         return False, "%s: %d paarse randpixels (roze gloed langs de rand)" % (naam, paars)
     if naam != "bodem" and leeg * 100 < totaal * MIN_DOORZICHTIG:
         return False, ("%s: bijna niets van het beeld is doorzichtig (%d%%), "
