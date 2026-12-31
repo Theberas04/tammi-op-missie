@@ -15,13 +15,14 @@ public final class SchermenTest {
     private static int fouten = 0;
 
     public static void main(String[] args) {
-        int hoogste = 500;
+        int hoogste = 750;
 
         Map<String, String> moetKloppen = new LinkedHashMap<>();
         moetKloppen.put("1", "#speel1");
         moetKloppen.put("3", "#speel3");
         moetKloppen.put("150", "#speel150");
         moetKloppen.put("500", "#speel500");
+        moetKloppen.put("750", "#speel750");
         moetKloppen.put(" 12 ", "#speel12");        // spaties eromheen mogen
 
         for (Map.Entry<String, String> paar : moetKloppen.entrySet()) {
@@ -32,7 +33,7 @@ public final class SchermenTest {
         }
 
         String[] moetFalen = {
-            null, "", "   ", "0", "501", "1000", "speel3", "missie3", "#speel3",
+            null, "", "   ", "0", "751", "1000", "speel3", "missie3", "#speel3",
             "-1", "3.5", "3 4", "+3", "abc", "javascript:alert(1)", "０３", "1e2",
         };
         for (String extra : moetFalen) {

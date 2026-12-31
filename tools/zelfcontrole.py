@@ -7,6 +7,7 @@ Een controle die altijd groen is, bewijst niets. Daarom laat dit script elke
 controle ook met opzet op iets slechts los en eist dat hij dan omvalt.
 """
 
+import re
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,8 @@ from pnghulp import ihdr, write_png  # noqa: E402
 
 PROBLEMEN = []
 PY = sys.executable or "python3"
+# De spelcode en de pagina, zodat de controles er iets over kunnen zeggen.
+SPELBRON = (ROOT / "spel.js").read_text()
 
 
 def meld(goed, bericht):
@@ -101,6 +104,18 @@ def main():
     proef = (ROOT / "tests/nl/werdens/tammi/SchermenTest.java").read_text()
     meld('moetKloppen.put("3", "#speel3")' in proef,
          "de proef gebruikt hetzelfde soort waarde als de aanroep (een kaal nummer)")
+    # De missiegrens staat op drie plekken: in de app, in de proef en in de
+    # missietabel. Die liepen eerder uit elkaar: de rooktest vroeg missie 750 aan
+    # terwijl de app bij 500 ophield, waardoor het spel niet eens begon.
+    grens_app = re.search(r"HOOGSTE_MISSIE\s*=\s*(\d+)", hoofd)
+    grens_proef = re.search(r"int\s+hoogste\s*=\s*(\d+)", proef)
+    grens_spel = re.search(r"AANTAL_MISSIES\s*=\s*(\d+)", SPELBRON)
+    if not (grens_app and grens_proef and grens_spel):
+        meld(False, "de missiegrens is niet in alle drie de bestanden te vinden")
+    else:
+        meld(grens_app.group(1) == grens_proef.group(1) == grens_spel.group(1),
+             "de missiegrens in de app, in de proef en in de missietabel lopen gelijk"
+             f" ({grens_app.group(1)} / {grens_proef.group(1)} / {grens_spel.group(1)})")
 
     # 5. De fotocontrole valt om op een egaal vlak; een echte foto keurt hij goed.
     with tempfile.TemporaryDirectory() as tijdelijk:
