@@ -1,0 +1,90 @@
+# Tammi op missie — Android-app
+
+![Missies](https://img.shields.io/badge/missies-500%20in%2020%20hoofdstukken-2f6b3a)
+![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
+![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
+![Versie](https://img.shields.io/badge/versie-1.0.0-1b1f2a)
+![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
+
+Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
+Snuffel naar geursporen en graaf alle schatten op voordat de tijd om is.
+
+![Het startscherm](docs/startscherm.png)
+
+**De app werkt volledig zonder internet.** Er zit geen `INTERNET`-recht in het
+manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
+
+## Installeren
+
+Download `Tammi-op-missie-Android-1.0.0.apk` van de
+[laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
+vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
+normaal voor een APK die niet uit de Play Store komt.
+
+De app is ondertekend met de vaste sleutel (`CN=Thuis`) die al je apps gebruiken,
+dus een volgende versie installeert over deze heen zonder je voortgang te wissen.
+
+## De missies
+
+**500 missies in twintig hoofdstukken van 25.** Je kiest zelf een missie op het
+startscherm en de app onthoudt waar je gebleven was.
+
+| | missie 1 | missie 250 | missie 500 |
+|---|---|---|---|
+| wereld | 1200 × 880 | 2300 × 1700 | 3400 × 2520 |
+| bomen | 13 | 33 | 53 |
+| schatten | 5 | 15 | 25 |
+| tijd | 85 s | 235 s | 385 s |
+
+De eerste tien hoofdstukken (250 missies) zijn precies zoals ze in de Speelhal
+staan; daarna loopt de moeilijkheid door met tien nieuwe hoofdstukken, van
+*De moerasweide* tot *De wolvenheuvel*. Mayra loopt vanaf missie 150 met je mee en
+wijst de dichtstbijzijnde schat aan.
+
+| spelen | een late missie |
+|---|---|
+| ![Spelen](docs/spelen.png) | ![Missie 500](docs/missie-500.png) |
+
+## Besturing op de telefoon
+
+* **Sleep met je vinger** over het speelveld om te lopen.
+* **SNUFFEL** (rechtsonder) om geursporen te zien — hoe warmer, hoe dichterbij.
+* **GRAAF** om een schat op te graven.
+* Op het startscherm tik je links of rechts van de balk om een missie te kiezen.
+
+## Zelf bouwen
+
+Nodig: JDK 17, Android SDK (platform 35, build-tools 35.0.0) en Node 22 voor de
+proeven. De webversie staat in de hoofdmap en wordt in de bundel gezet:
+
+```sh
+bash scripts/bundel-assets.sh          # zet de pagina in app/src/main/assets/
+node --test tests/missies.test.js      # proeven op de missietabel
+python3 tools/zelfcontrole.py          # alle controles, en bewijs dat ze kúnnen falen
+gradle :app:assembleDebug
+```
+
+De pijplijn (`.github/workflows/android-apk.yml`) doet hetzelfde op GitHub: eerst
+de zelfcontrole, dan de ondertekende APK naar de uitgave, en daarna een rooktest
+op een echte emulator die foto's maakt en het logboek op een crash natrekt.
+
+## Wat de pijplijn aantoont
+
+* de missietabel heeft 500 missies in 20 hoofdstukken, de moeilijkheid loopt
+  alleen maar op, en **elke missie is binnen de tijd uit te spelen** (op basis van
+  loopsnelheid, graaftijd en de gemiddelde afstand tussen twee punten);
+* het spel gebruikt geen `localStorage`, `fetch` of `alert` — de schil eromheen
+  wel, en dat mag;
+* de pagina laadt zijn onderdelen in de juiste volgorde en de bundel is compleet;
+* de APK is een geldig pakket, is ondertekend met `CN=Thuis`, en bevat
+  `assets/index.html`, `assets/spel.js`, `assets/beelden.js` en de nieuwste
+  spelcode (`AANTAL_MISSIES = 500`);
+* op de emulator meldt de app zelf `TAMMI_KLAAR missies=500 beelden=16`, begint
+  missie 3 en missie 500 echt, en staat er geen crash in het logboek.
+
+## Herkomst
+
+Het spel, de missietabel en de beelden komen uit de Speelhal
+(`games/tammi-op-missie/`). De beelden zijn met een beeldmodel gemaakt en horen
+bij dit spel; zie [`docs/bronnen.md`](docs/bronnen.md). De app eromheen is van
+Werdens Media. Alle rechten voorbehouden; licenties van derden blijven van hen.

@@ -1,0 +1,23 @@
+# Bouwuitvoer
+app/build/
+build/
+.gradle/
+local.properties
+
+# De bundel wordt bij elke bouw opnieuw uit de bestanden in de hoofdmap gemaakt
+# (scripts/bundel-assets.sh), dus niet in de repo.
+app/src/main/assets/
+
+# De ondertekeningssleutel hoort nooit in de repo (in de bouwpijplijn komt hij
+# uit GitHub-secrets).
+app/release.p12
+*.keystore
+*.jks
+.signing/
+
+# Node
+node_modules/
+
+# Rommel
+*.log
+.DS_Store

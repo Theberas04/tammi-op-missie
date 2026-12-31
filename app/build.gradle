@@ -1,0 +1,75 @@
+plugins { id 'com.android.application' }
+
+// De versie staat in version.txt, zodat de APK en de webversie niet uit elkaar lopen.
+def versieNaam = file("${rootDir}/version.txt").text.trim()
+def versieCode = {
+    def m = (versieNaam =~ /^(\d+)\.(\d+)\.(\d+)$/)
+    if (!m.matches()) throw new GradleException("version.txt moet eruitzien als 1.2.3, niet '${versieNaam}'")
+    (m.group(1) as int) * 10000 + (m.group(2) as int) * 100 + (m.group(3) as int)
+}()
+
+// Ondertekend met de vaste sleutel van de apps (CN=Thuis). In de bouwpijplijn komen
+// de gegevens uit GitHub-secrets; staat de sleutel er niet, dan bouwt Gradle een
+// niet-ondertekende APK in plaats van te falen.
+def sleutelPad = System.getenv('ANDROID_KEYSTORE_PATH') ?: "${rootDir}/app/release.p12"
+def sleutelBestand = file(sleutelPad)
+def heeftSleutel = sleutelBestand.exists() && System.getenv('ANDROID_KEYSTORE_PASSWORD')
+
+android {
+    namespace 'nl.werdens.tammi'
+    compileSdk 35
+
+    defaultConfig {
+        applicationId 'nl.werdens.tammi'
+        minSdk 24
+        targetSdk 34
+        versionCode versieCode
+        versionName versieNaam
+    }
+
+    signingConfigs {
+        release {
+            if (heeftSleutel) {
+                storeFile sleutelBestand
+                storeType 'PKCS12'
+                storePassword System.getenv('ANDROID_KEYSTORE_PASSWORD')
+                keyAlias System.getenv('ANDROID_KEY_ALIAS') ?: 'thuis'
+                keyPassword System.getenv('ANDROID_KEY_PASSWORD') ?: System.getenv('ANDROID_KEYSTORE_PASSWORD')
+            }
+        }
+    }
+
+    buildTypes {
+        release {
+            if (heeftSleutel) signingConfig signingConfigs.release
+            minifyEnabled false
+            shrinkResources false
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+dependencies {
+    implementation 'androidx.webkit:webkit:1.11.0'
+    implementation 'androidx.core:core:1.13.1'
+}
+
+// De webversie eerst in de bundel zetten. Zonder deze stap kan een APK met een
+// oude spelcode gebouwd worden terwijl de proeven op de nieuwe code groen zijn.
+tasks.register('bundelAssets', Exec) {
+    description = 'Zet de webversie in app/src/main/assets/'
+    group = 'build'
+    workingDir rootDir
+    commandLine 'bash', 'scripts/bundel-assets.sh'
+    inputs.files(fileTree(rootDir) {
+        include 'index.html', 'spel.js', 'spel.css', 'beelden.js', 'tammi-schil.js',
+                'manifest.json', 'icon.svg'
+    })
+    outputs.dir file("${projectDir}/src/main/assets")
+}
+
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn 'bundelAssets' }

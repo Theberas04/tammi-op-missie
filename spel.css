@@ -1,0 +1,223 @@
+/* De schil om een spel -- zelfde stijl als de speelhal: bosgroen, room en goud. */
+:root {
+  --nacht-1: #0b1a14; --nacht-2: #143026;
+  --room: #fbf4e6; --room-2: #f3e7cf;
+  --goud: #e9a93c; --goud-2: #ffd27a; --goud-donker: #a86f1c;
+  --blad: #4aa862;
+  --tekst: #2a2119; --muted: #7b6a55; --lijn: #ded0b4; --goed: #3f8f4f;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body {
+  color: var(--tekst);
+  font: 16px/1.45 "Trebuchet MS", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  display: flex; flex-direction: column;
+  background:
+    radial-gradient(760px 300px at 15% -10%, rgba(255, 210, 122, .12), transparent 62%),
+    linear-gradient(180deg, var(--nacht-1), #10251d);
+}
+.kopspel {
+  padding: .7rem clamp(.8rem, 2.5vw, 1.3rem) .6rem;
+  border-bottom: 1px solid rgba(255, 210, 122, .2);
+  background: linear-gradient(180deg, rgba(23, 50, 40, .95), rgba(13, 30, 23, .92));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .38);
+  color: #fdf6e6;
+}
+.spelkop-boven { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
+.kopspel h1 { display: flex; align-items: center; gap: .5rem; margin: 0; font-size: 1.2rem; text-shadow: 0 2px 6px rgba(0, 0, 0, .5); }
+.spel-icoon {
+  display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; font-size: 1.1rem;
+  background: radial-gradient(circle at 34% 26%, #fffdf6, #ecdcbd 70%, #d9c39a);
+  border: 1px solid rgba(120, 90, 30, .35);
+  box-shadow: inset 0 2px 0 #fff, 0 4px 10px rgba(0, 0, 0, .35);
+}
+.spel-terug {
+  margin-left: auto; order: 2; text-decoration: none; font-size: .85rem; font-weight: 700;
+  color: #3a2405; padding: .35rem .75rem; border-radius: 999px; border: 1px solid #b07a1c;
+  background: linear-gradient(180deg, var(--goud-2), var(--goud) 60%, #d29327);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .75), 0 2px 6px rgba(0, 0, 0, .3);
+}
+body.ingebed .spel-terug { display: none; }
+.kopspel .uitleg { margin: .35rem 0 .45rem; color: #c9dccf; font-size: .88rem; }
+.hud { display: flex; align-items: center; gap: .55rem; flex-wrap: wrap; margin: 0; font-size: .9rem; }
+.hud .vak {
+  display: inline-flex; align-items: baseline; gap: .4rem;
+  padding: .3rem .8rem; border-radius: 999px; color: #6f5c40; font-weight: 700; font-size: .8rem;
+  text-transform: uppercase; letter-spacing: .04em;
+  background: linear-gradient(180deg, #fffdf7, var(--room-2));
+  border: 1px solid var(--lijn);
+  box-shadow: inset 0 1px 0 #fff, 0 3px 8px rgba(0, 0, 0, .3);
+}
+.hud .vak b { color: var(--tekst); font-size: 1rem; text-transform: none; letter-spacing: 0; }
+.hud button {
+  font: inherit; font-weight: 700; cursor: pointer; margin-left: auto;
+  padding: .45rem 1rem; border-radius: 12px; border: 1px solid #b07a1c;
+  color: #3a2405; text-shadow: 0 1px 0 rgba(255, 255, 255, .4);
+  background: linear-gradient(180deg, var(--goud-2), var(--goud) 55%, #d29327);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 3px 0 #96660f, 0 8px 16px rgba(0, 0, 0, .3);
+  transition: transform .06s ease, box-shadow .12s ease;
+}
+.hud button:hover { filter: brightness(1.06); }
+.hud button:active { transform: translateY(2px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 1px 0 #96660f; }
+.hud button.zacht {
+  margin-left: 0; color: #fdf6e6; border-color: rgba(255, 255, 255, .22); text-shadow: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, .05));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), 0 2px 0 rgba(0, 0, 0, .3);
+}
+.vlak {
+  flex: 1; display: grid; place-items: center; min-height: 0; overflow: auto;
+  padding: clamp(.5rem, 2vw, 1.2rem);
+}
+canvas {
+  max-width: 100%; background: #fff; border-radius: 16px;
+  border: 1px solid rgba(255, 210, 122, .3);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45);
+}
+.grid { display: grid; gap: .4rem; }
+.knopje {
+  font: inherit; cursor: pointer; padding: .1rem; aspect-ratio: 1;
+  border: 1px solid var(--lijn); border-radius: 12px; color: var(--tekst);
+  background: linear-gradient(180deg, #fffdf8, var(--room-2));
+  box-shadow: inset 0 1px 0 #fff, 0 3px 0 #d5c2a0, 0 6px 12px rgba(0, 0, 0, .25);
+  transition: transform .06s ease, box-shadow .1s ease;
+}
+.knopje:hover { filter: brightness(1.03); }
+.knopje:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #d5c2a0; }
+.knopje.klein { aspect-ratio: auto; padding: .45rem .7rem; }
+.klaar-melding { margin: .35rem 0 0; color: #ffd27a; font-weight: 700; min-height: 1.2em; }
+.klad { color: #c9dccf; font-size: .85rem; text-align: center; }
+.verborgen { display: none !important; }
+
+/* ---------- de spellen zelf in dezelfde stijl ---------- */
+/* Het doek van een spel: een scherm in een houten lijst met goudbeslag. */
+#vlak canvas {
+  border-radius: 18px;
+  border: 3px solid #d9b66a;
+  background: linear-gradient(180deg, #fffdf6, #f3e6c9);
+  box-shadow: 0 18px 34px rgba(0, 0, 0, .45), inset 0 0 0 1px rgba(255, 255, 255, .45);
+}
+/* Het bord waar de stukken op liggen: room met een gouden rand en diepte. */
+#vlak .grid, #vlak .bord {
+  padding: .5rem;
+  border-radius: 18px;
+  border: 1px solid rgba(217, 182, 106, .9);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .55), 0 14px 28px rgba(0, 0, 0, .42);
+}
+/* Knoppen in een spel krijgen hetzelfde vlezige gevoel als de schil. */
+#vlak .knopje, #vlak button {
+  border-radius: 12px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 2px 0 rgba(0, 0, 0, .28), 0 6px 14px rgba(0, 0, 0, .25);
+  transition: transform .06s ease, filter .12s ease;
+}
+#vlak .knopje:active, #vlak button:active { transform: translateY(2px); }
+/* Vierkante blokjes (tegels, kaarten, cellen) van een spel krijgen ook diepte. */
+#vlak .tegel, #vlak .kaart, #vlak .cel, #vlak .vakje, #vlak .blokje {
+  border-radius: 10px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), 0 3px 8px rgba(0, 0, 0, .3);
+}
+/* Volledig scherm: canvas vult het hele scherm */
+body.volledig .kopspel .spelkop-boven { display: none; }
+body.volledig .kopspel .uitleg { display: none; }
+body.volledig .kopspel { padding: .25rem .8rem; }
+body.volledig #vlak {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+}
+/* het canvas wordt geschaald via JS transform:scale(); eigen afmetingen blijven intact */
+
+/* ---------- spellen die de eigenaar zelf maakt met de spellenmaker ---------- */
+#vlak .eigen-vlak { display: grid; gap: .8rem; justify-items: center; width: 100%; max-width: 46rem; }
+#vlak .eigen-paneel {
+  width: 100%; padding: 1rem; border-radius: 18px;
+  border: 1px solid rgba(217, 182, 106, .9); color: var(--tekst);
+  background: linear-gradient(180deg, #fffdf6, var(--room-2));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6), 0 14px 28px rgba(0, 0, 0, .42);
+}
+#vlak .eigen-vraag { margin: 0 0 .9rem; font-size: 1.25rem; font-weight: 700; }
+#vlak .eigen-antwoord {
+  display: block; width: 100%; margin: .35rem 0; padding: .7rem .9rem; text-align: left;
+  font: inherit; font-weight: 700; cursor: pointer; border-radius: 12px; border: 1px solid #b07a1c; color: #3a2405;
+  background: linear-gradient(180deg, var(--goud-2), var(--goud) 55%, #d29327);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), 0 3px 0 #96660f;
+}
+#vlak .eigen-antwoord:hover { filter: brightness(1.05); }
+#vlak .eigen-antwoord.eigen-goed { background: linear-gradient(180deg, #8fdc9b, #4aa862 55%, #3a8a4c); border-color: #2f6b3c; }
+#vlak .eigen-antwoord.eigen-fout { background: linear-gradient(180deg, #f0a09a, #d9645a 55%, #b4453c); border-color: #8d332c; }
+#vlak .eigen-goed { color: #2f6b3c; font-weight: 700; }
+#vlak .eigen-fout { color: #a33a30; font-weight: 700; }
+#vlak .eigen-kaarten { display: grid; gap: .6rem; width: 100%; }
+#vlak .eigen-kaart {
+  aspect-ratio: 1 / 1; display: grid; place-items: center; font-size: 1.6rem; cursor: pointer; user-select: none;
+  border-radius: 14px; border: 1px solid #b07a1c; color: #3a2405;
+  background: linear-gradient(180deg, var(--goud-2), var(--goud) 55%, #d29327);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 4px 10px rgba(0, 0, 0, .3);
+}
+#vlak .eigen-kaart.open { background: linear-gradient(180deg, #fffdf6, var(--room-2)); }
+#vlak .eigen-kaart.weg { visibility: hidden; }
+#vlak .eigen-letters { display: flex; flex-wrap: wrap; gap: .35rem; justify-content: center; margin-top: .8rem; }
+#vlak .eigen-letter {
+  width: 2.4rem; height: 2.6rem; font: inherit; font-weight: 700; cursor: pointer; border-radius: 10px;
+  border: 1px solid #b07a1c; color: #3a2405;
+  background: linear-gradient(180deg, var(--goud-2), var(--goud) 55%, #d29327);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .7), 0 3px 0 #96660f;
+}
+#vlak .eigen-letter.geweest { opacity: .35; }
+#vlak .eigen-woord { display: flex; gap: .4rem; justify-content: center; flex-wrap: wrap; margin: .6rem 0; }
+#vlak .eigen-woord span {
+  display: grid; place-items: center; width: 2.2rem; height: 2.6rem;
+  font-size: 1.3rem; font-weight: 700; border-bottom: 3px solid #b07a1c;
+}
+#vlak .eigen-rooster { display: grid; gap: 2px; width: 100%; max-width: 32rem; margin: 0 auto; }
+#vlak .eigen-cel {
+  aspect-ratio: 1 / 1; display: grid; place-items: center; cursor: pointer; user-select: none;
+  font-weight: 700; font-size: clamp(.7rem, 2.4vw, 1.1rem); border-radius: 6px;
+  border: 1px solid rgba(176, 122, 28, .45); color: var(--tekst);
+  background: linear-gradient(180deg, #fffdf6, var(--room-2));
+}
+#vlak .eigen-cel.vast { background: linear-gradient(180deg, #f0e2c2, #dfcda6); }
+#vlak .eigen-cel.gevonden { background: linear-gradient(180deg, #8fdc9b, #4aa862); }
+#vlak .eigen-cel.rond { background: #e9dcc0; }
+#vlak .eigen-cijfers { display: grid; gap: .35rem; margin-top: .8rem; }
+#vlak .eigen-cijfers button {
+  font: inherit; font-weight: 700; padding: .5rem; cursor: pointer; border-radius: 10px;
+  border: 1px solid #b07a1c; color: #3a2405;
+  background: linear-gradient(180deg, var(--goud-2), var(--goud) 55%, #d29327);
+}
+body.volledig .vlak { padding: 0; }
+
+/* ---------- een verzameling: eerst kiezen, dan spelen ---------- */
+.vlak.bundel-vlak { display: block; padding: 0; place-items: stretch; }
+.bundel { width: 100%; padding: clamp(.6rem, 2vw, 1.1rem); }
+.bundel-balk { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; margin-bottom: .85rem; }
+#bundel-zoek {
+  flex: 1 1 14rem; font: inherit; padding: .6rem 1rem; color: var(--tekst);
+  border: 1px solid var(--lijn); border-radius: 999px;
+  background: linear-gradient(180deg, #fffdf7, var(--room));
+  box-shadow: inset 0 2px 5px rgba(90, 70, 30, .16);
+}
+#bundel-zoek:focus { outline: 0; border-color: var(--goud); box-shadow: inset 0 2px 5px rgba(90, 70, 30, .12), 0 0 0 3px rgba(233, 169, 60, .45); }
+.bundel-rooster { display: grid; gap: .6rem; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); }
+.bundelkaart {
+  display: flex; align-items: center; gap: .6rem; text-align: left; cursor: pointer;
+  padding: .6rem .75rem; border-radius: 14px; border: 1px solid var(--lijn); color: var(--tekst);
+  font: inherit; background: linear-gradient(180deg, #fffdf8, var(--room-2));
+  box-shadow: inset 0 1px 0 #fff, 0 2px 0 #d5c2a0, 0 6px 14px rgba(0, 0, 0, .28);
+  transition: transform .06s ease, box-shadow .12s ease, filter .12s ease;
+}
+.bundelkaart:hover { filter: brightness(1.04); }
+.bundelkaart:active { transform: translateY(2px); box-shadow: inset 0 1px 0 #fff, 0 1px 0 #d5c2a0; }
+.bundelkaart .teken { font-size: 1.4rem; line-height: 1; }
+.bundelkaart strong { display: block; font-size: .95rem; }
+.bundelkaart small { display: block; color: var(--muted); font-size: .78rem; }
+.bundel-spel { display: flex; flex-direction: column; gap: .55rem; width: 100%; height: 100%; padding: clamp(.5rem, 2vw, 1rem); }
+.bundel-kop { display: flex; align-items: center; gap: .7rem; }
+.bundel-kop strong { color: #fdf6e6; text-shadow: 0 2px 5px rgba(0, 0, 0, .5); }
+#bundel-frame {
+  flex: 1; width: 100%; min-height: 55vh; border: 0; border-radius: 14px; background: #fff;
+  box-shadow: 0 16px 34px rgba(0, 0, 0, .45);
+}

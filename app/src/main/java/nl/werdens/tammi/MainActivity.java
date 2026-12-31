@@ -1,0 +1,169 @@
+package nl.werdens.tammi;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.View;
+import android.view.ViewGroup;
+import android.webkit.ConsoleMessage;
+import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.FrameLayout;
+import androidx.annotation.NonNull;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
+import androidx.core.view.WindowInsetsCompat;
+import androidx.webkit.WebViewAssetLoader;
+
+/**
+ * De app om Tammi op missie: één WebView met de spellenbundel erin.
+ *
+ * <p>Er is geen internet nodig: alles (spel, beelden, schil) zit in de APK. De
+ * WebView laadt de bundel via de asset-loader op een https-adres, zodat opslag
+ * (localStorage) blijft werken.
+ */
+public class MainActivity extends Activity {
+    static final String BASIS = "https://appassets.androidplatform.net/assets/index.html";
+    /** Zoveel missies kent het spel; dezelfde grens als in spel.js. */
+    static final int HOOGSTE_MISSIE = 500;
+    private static final String TAG = "TammiApp";
+
+    private WebView webView;
+    private WebViewAssetLoader assetLoader;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        WindowCompat.setDecorFitsSystemWindows(getWindow(), false);
+
+        assetLoader = new WebViewAssetLoader.Builder()
+                .addPathHandler("/assets/", new WebViewAssetLoader.AssetsPathHandler(this))
+                .build();
+
+        webView = new WebView(this);
+        webView.getSettings().setJavaScriptEnabled(true);
+        webView.getSettings().setDomStorageEnabled(true);
+        webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
+        webView.setBackgroundColor(0xFF173228);
+        webView.setWebViewClient(new WebViewClient() {
+            @Override
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+                return assetLoader.shouldInterceptRequest(request.getUrl());
+            }
+
+            @Override
+            public void onPageFinished(WebView view, String url) {
+                Log.i(TAG, "pagina klaar " + url + " titel=" + view.getTitle());
+                view.evaluateJavascript(
+                        "['stand='+(window.TammiOpname?window.TammiOpname.stand().stand:'geen'),"
+                                + "'missies='+(window.TammiOpname?window.TammiOpname.missies():0),"
+                                + "'missie='+(window.TammiOpname?(window.TammiOpname.stand().gekozen+1):0),"
+                                + "'beelden='+Object.keys(window.TAMMI_BEELDEN||{}).length,"
+                                + "'canvas='+document.querySelectorAll('#vlak canvas').length]"
+                                + ".join('|')",
+                        waarde -> Log.i("TammiSmoke", "DOM " + waarde));
+            }
+
+            @Override
+            public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if ("appassets.androidplatform.net".equals(uri.getHost())) return false;
+                return true; // de app heeft geen andere bestemmingen
+            }
+        });
+        webView.setWebChromeClient(new WebChromeClient() {
+            @Override
+            public boolean onConsoleMessage(@NonNull ConsoleMessage bericht) {
+                Log.i("TammiConsole", bericht.messageLevel() + " " + bericht.message());
+                return true;
+            }
+        });
+
+        // De WebView zelf negeert zijn eigen padding, dus de systeembalken komen op
+        // een houder eromheen, niet op de WebView.
+        FrameLayout houder = new FrameLayout(this);
+        houder.setBackgroundColor(0xFF173228);
+        houder.addView(webView, new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        ViewCompat.setOnApplyWindowInsetsListener(houder, (View weergave, WindowInsetsCompat randen) -> {
+            Insets balken = randen.getInsets(WindowInsetsCompat.Type.systemBars()
+                    | WindowInsetsCompat.Type.displayCutout());
+            weergave.setPadding(balken.left, balken.top, balken.right, balken.bottom);
+            return randen;
+        });
+        setContentView(houder);
+        ViewCompat.requestApplyInsets(houder);
+
+        if (savedInstanceState == null) {
+            webView.loadUrl(startAdres(getIntent()));
+        } else {
+            webView.restoreState(savedInstanceState);
+        }
+
+        String versie = "?";
+        try {
+            versie = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+        } catch (PackageManager.NameNotFoundException fout) {
+            Log.w(TAG, "versienaam niet te lezen", fout);
+        }
+        Log.i(TAG, "Tammi gestart versie=" + versie);
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        if (intent != null) {
+            // Een diepe link verandert alleen het hekje; de pagina herlaadt dus niet
+            // en de eigen hashchange-luisteraar doet de rest.
+            webView.loadUrl(startAdres(intent));
+        }
+    }
+
+    /**
+     * Het adres van de bundel. Alleen een debuggable bouw mag een missie meekrijgen,
+     * zodat een uitgave niet van buitenaf te sturen is.
+     */
+    private String startAdres(Intent intent) {
+        boolean debuggable = (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0;
+        if (!debuggable || intent == null) return BASIS;
+        String diep = Schermen.uit(intent.getStringExtra("missie"), HOOGSTE_MISSIE);
+        if (diep == null) {
+            if (intent.hasExtra("missie")) {
+                Log.w(TAG, "onbekende missie gevraagd: " + intent.getStringExtra("missie"));
+            }
+            return BASIS;
+        }
+        return BASIS + diep;
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (webView != null) {
+            webView.stopLoading();
+            webView.destroy();
+        }
+        super.onDestroy();
+    }
+
+    @Override
+    protected void onSaveInstanceState(@NonNull Bundle uit) {
+        super.onSaveInstanceState(uit);
+        webView.saveState(uit);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) webView.goBack();
+        else super.onBackPressed();
+    }
+}

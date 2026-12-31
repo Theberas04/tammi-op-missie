@@ -1,0 +1,14 @@
+{
+  "name": "Tammi op missie",
+  "short_name": "Tammi",
+  "description": "Snuffel naar geursporen en graaf alle schatten op voordat de tijd om is. 500 missies in twintig hoofdstukken.",
+  "start_url": "index.html",
+  "display": "fullscreen",
+  "orientation": "landscape",
+  "background_color": "#173228",
+  "theme_color": "#173228",
+  "lang": "nl",
+  "icons": [
+    { "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

@@ -1,0 +1,174 @@
+name: Android-app bouwen
+
+on:
+  push:
+    branches: [main]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tammi-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  bouw:
+    name: Bouwen en ondertekenen
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Android-SDK-onderdelen installeren
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Zelfcontrole (proeven, controles en hun eigen faalkans)
+        run: python3 tools/zelfcontrole.py
+
+      - name: De ondertekeningssleutel uitpakken
+        run: |
+          printf '%s' "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > app/release.p12
+          test "$(wc -c < app/release.p12)" -gt 1000
+          echo "ANDROID_KEYSTORE_PATH=$PWD/app/release.p12" >> "$GITHUB_ENV"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Debug- en uitgave-APK bouwen
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: gradle :app:assembleDebug :app:assembleRelease
+
+      - name: APK's zijn geldige pakketten
+        run: |
+          for apk in app/build/outputs/apk/debug/app-debug.apk app/build/outputs/apk/release/app-release.apk; do
+            test -s "$apk"
+            unzip -t "$apk"
+            unzip -l "$apk" | grep -q 'AndroidManifest.xml'
+            unzip -l "$apk" | grep -q 'assets/index.html'
+            unzip -l "$apk" | grep -q 'assets/beelden.js'
+          done
+
+      - name: Bewijs dat de uitgave-APK ondertekend en installeerbaar is
+        run: |
+          VERSIE=$(cat version.txt)
+          CODE=$(python3 -c "m='$VERSIE'.split('.'); print(int(m[0])*10000+int(m[1])*100+int(m[2]))")
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | tail -1)
+          AAPT=$(ls "$ANDROID_HOME"/build-tools/*/aapt | tail -1)
+          APK=app/build/outputs/apk/release/app-release.apk
+          "$APKSIGNER" verify --verbose --print-certs "$APK"
+          "$APKSIGNER" verify --print-certs "$APK" | grep -qi 'CN=Thuis'
+          "$AAPT" dump badging "$APK" | grep -E "package:|launchable-activity|application-icon"
+          "$AAPT" dump badging "$APK" | grep -q "versionCode='$CODE'"
+          "$AAPT" dump badging "$APK" | grep -q "versionName='$VERSIE'"
+          echo "sha256: $(sha256sum "$APK" | cut -d' ' -f1)"
+
+      - name: De app-bundel zit echt in de APK
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          pakket = zipfile.ZipFile("app/build/outputs/apk/release/app-release.apk")
+          namen = pakket.namelist()
+          for nodig in ("assets/index.html", "assets/spel.js", "assets/beelden.js",
+                        "assets/tammi-schil.js", "assets/spel.css"):
+              assert nodig in namen, f"{nodig} ontbreekt in de APK"
+          spel = pakket.read("assets/spel.js").decode()
+          assert "AANTAL_MISSIES = 500" in spel, "de APK bevat niet de nieuwste spelcode"
+          beelden = pakket.read("assets/beelden.js").decode()
+          assert beelden.count('": "data:image/') == 16, "de beeldbundel is niet compleet"
+          print("APK-bundel compleet: 16 beelden, 500 missies")
+          PY
+
+      - name: De APK op de uitgave zetten
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSIE=$(cat version.txt)
+          APK=app/build/outputs/apk/release/app-release.apk
+          NAAM="Tammi-op-missie-Android-$VERSIE.apk"
+          if gh release view "v$VERSIE" >/dev/null 2>&1; then
+            gh release upload "v$VERSIE" "$APK#$NAAM" --clobber
+          else
+            gh release create "v$VERSIE" "$APK#$NAAM" \
+              --title "Tammi op missie $VERSIE" \
+              --notes "Ondertekende Android-app (WebView, volledig offline). 500 missies in twintig hoofdstukken. Installeer \`$NAAM\` op een Android-telefoon (Android 7 of nieuwer)."
+          fi
+
+  emulator:
+    name: Rooktest op de emulator
+    needs: bouw
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Android-SDK-onderdelen installeren
+        run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Bundel klaarzetten en de debug-APK bouwen
+        run: |
+          bash scripts/bundel-assets.sh
+          gradle :app:assembleDebug
+
+      - name: Hardware-versnelling aanzetten als dat kan
+        run: |
+          if [ -e /dev/kvm ]; then sudo chmod 666 /dev/kvm; else echo "LET OP: geen /dev/kvm"; fi
+
+      - name: Emulator starten en de rooktest draaien
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_2
+          disable-animations: true
+          script: bash scripts/tammi-emulator-smoke.sh
+
+      - name: Foto's in de repo zetten
+        if: always()
+        run: |
+          if [ ! -d docs/emulator ]; then echo "geen foto's gemaakt"; exit 0; fi
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add docs/emulator
+          if git diff --cached --quiet; then echo "geen nieuwe foto's"; exit 0; fi
+          git commit -m "Schermafbeeldingen uit de Android-emulator"
+          git fetch origin main
+          if ! git rebase origin/main; then
+            git rebase --abort
+            git merge -X ours --no-edit origin/main
+          fi
+          git push

@@ -1,0 +1,151 @@
+#!/usr/bin/env python3
+"""Zelfcontrole van de repo: draait de eigen controles én bewijst dat ze kúnnen falen.
+
+Gebruik:  python3 tools/zelfcontrole.py
+
+Een controle die altijd groen is, bewijst niets. Daarom laat dit script elke
+controle ook met opzet op iets slechts los en eist dat hij dan omvalt.
+"""
+
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "tools"))
+from pnghulp import ihdr, write_png  # noqa: E402
+
+PROBLEMEN = []
+PY = sys.executable or "python3"
+
+
+def meld(goed, bericht):
+    print(("OK   " if goed else "FOUT ") + bericht)
+    if not goed:
+        PROBLEMEN.append(bericht)
+
+
+def draai(cmd):
+    return subprocess.run([str(c) for c in cmd], cwd=str(ROOT), capture_output=True, text=True)
+
+
+def valt_om(cmd):
+    return draai(cmd).returncode != 0
+
+
+def zoek_javac():
+    gevonden = shutil.which("javac")
+    if gevonden:
+        return gevonden
+    kandidaten = sorted((Path.home() / ".local/jdk").glob("*/bin/javac"))
+    return str(kandidaten[-1]) if kandidaten else None
+
+
+def main():
+    # 1. De nodige bestanden staan er.
+    nodig = ["index.html", "spel.js", "beelden.js", "spel.css", "tammi-schil.js",
+             "manifest.json", "icon.svg", "version.txt",
+             "app/src/main/AndroidManifest.xml",
+             "app/src/main/java/nl/werdens/tammi/MainActivity.java",
+             "app/src/main/java/nl/werdens/tammi/Schermen.java",
+             "app/src/main/res/drawable-nodpi/ic_launcher_foreground.png"]
+    ontbreekt = [p for p in nodig if not (ROOT / p).is_file()]
+    meld(not ontbreekt, f"alle bestanden aanwezig ({len(nodig)} gecontroleerd)"
+         + (f"; ontbreekt: {ontbreekt}" if ontbreekt else ""))
+
+    # 2. De pictogrammen hebben de juiste maat.
+    maten = {"mipmap-mdpi": 48, "mipmap-hdpi": 72, "mipmap-xhdpi": 96,
+             "mipmap-xxhdpi": 144, "mipmap-xxxhdpi": 192}
+    fout = []
+    for map_, maat in maten.items():
+        for naam in ("ic_launcher.png", "ic_launcher_round.png"):
+            pad = ROOT / "app/src/main/res" / map_ / naam
+            if not pad.is_file() or ihdr(pad) != (maat, maat):
+                fout.append(f"{map_}/{naam}")
+    voorgrond = ROOT / "app/src/main/res/drawable-nodpi/ic_launcher_foreground.png"
+    if not voorgrond.is_file() or ihdr(voorgrond) != (432, 432):
+        fout.append("ic_launcher_foreground.png")
+    meld(not fout, "pictogrammen hebben de juiste maat" + (f"; fout: {fout}" if fout else ""))
+
+    # 3. De proeven op de missietabel en de pagina.
+    uit = draai(["node", "--test", "tests/missies.test.js"])
+    meld(uit.returncode == 0, "node --test tests/missies.test.js")
+    if uit.returncode != 0:
+        print((uit.stdout + uit.stderr)[-2000:])
+
+    # 4. De Java-proef op de schermnamen (alleen als er een jdk is).
+    javac = zoek_javac()
+    if javac is None:
+        print("LET OP: geen javac gevonden; de proef op Schermen wordt overgeslagen")
+    else:
+        with tempfile.TemporaryDirectory() as tijdelijk:
+            bron = [ROOT / "tests/nl/werdens/tammi/SchermenTest.java",
+                    ROOT / "app/src/main/java/nl/werdens/tammi/Schermen.java"]
+            samen = draai([javac, "-d", tijdelijk] + bron)
+            if samen.returncode != 0:
+                meld(False, "SchermenTest.java compileert niet: " + samen.stderr[-400:])
+            else:
+                loop = draai([Path(javac).with_name("java"), "-cp", tijdelijk,
+                              "nl.werdens.tammi.SchermenTest"])
+                laatste = (loop.stdout.strip().splitlines() or ["(geen uitvoer)"])[-1]
+                meld(loop.returncode == 0, "SchermenTest: " + laatste)
+
+    # 5. De fotocontrole valt om op een egaal vlak; een echte foto keurt hij goed.
+    with tempfile.TemporaryDirectory() as tijdelijk:
+        leeg = Path(tijdelijk) / "leeg.png"
+        write_png(leeg, 200, 400, [b"\xf0\xf0\xf0\xff" * 200 for _ in range(400)])
+        meld(valt_om([PY, "scripts/check_screenshot.py", leeg]),
+             "check_screenshot.py keurt een egaal vlak af")
+
+        echte_fotos = sorted((ROOT / "docs/emulator").glob("*.png"))
+        if echte_fotos:
+            meld(not valt_om([PY, "scripts/check_screenshot.py", echte_fotos[0]]),
+                 f"check_screenshot.py keurt {echte_fotos[0].name} goed")
+        else:
+            print("LET OP: nog geen schermafdruk in docs/emulator; die controle wordt overgeslagen")
+
+    # 6. De markercontrole valt om zonder marker en slaagt met marker.
+    with tempfile.TemporaryDirectory() as tijdelijk:
+        zonder = Path(tijdelijk) / "zonder.txt"
+        met = Path(tijdelijk) / "met.txt"
+        zonder.write_text("I/AndroidRuntime: iets anders\n")
+        met.write_text("I/TammiConsole: TAMMI_KLAAR missies=500 beelden=16 missie=1\n")
+        meld(valt_om([PY, "scripts/check_marker.py", zonder, "TAMMI_KLAAR"]),
+             "check_marker.py valt om zonder marker")
+        meld(not valt_om([PY, "scripts/check_marker.py", met, "TAMMI_KLAAR"]),
+             "check_marker.py slaagt met marker")
+
+    # 7. De logboekcontrole van de rooktest valt om bij een crash.
+    with tempfile.TemporaryDirectory() as tijdelijk:
+        goed = Path(tijdelijk) / "goed.txt"
+        crash = Path(tijdelijk) / "crash.txt"
+        basis = ("I/TammiConsole: TAMMI_KLAAR missies=500 beelden=16 missie=1\n"
+                 "I/TammiConsole: TAMMI_SPEELT missie=3 schatten=5 wereld=1200x880\n"
+                 "I/TammiConsole: TAMMI_SPEELT missie=500 schatten=25 wereld=3400x2520\n")
+        goed.write_text(basis)
+        crash.write_text(basis + "E/AndroidRuntime: FATAL EXCEPTION: main\n")
+        meld(not valt_om([PY, "scripts/check_logcat.py", goed]),
+             "check_logcat.py slaagt op een schoon logboek")
+        meld(valt_om([PY, "scripts/check_logcat.py", crash]),
+             "check_logcat.py valt om bij een crash")
+
+    # 8. De bundelstap levert alle bestanden die de pagina vraagt.
+    uit = draai(["bash", "scripts/bundel-assets.sh"])
+    meld(uit.returncode == 0, "scripts/bundel-assets.sh bundelt alle bestanden uit index.html")
+    if uit.returncode != 0:
+        print((uit.stdout + uit.stderr)[-2000:])
+
+    print()
+    if PROBLEMEN:
+        print(f"{len(PROBLEMEN)} probleem(en):")
+        for p in PROBLEMEN:
+            print("  - " + p)
+        return 1
+    print("Alles in orde.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
