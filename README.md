@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-750%20in%2030%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-1.6.1-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-1.6.2-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -18,7 +18,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.6.1.apk` van de
+Download `Tammi-op-missie-Android-1.6.2.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
