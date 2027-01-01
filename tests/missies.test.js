@@ -405,7 +405,12 @@ test("missies zijn terug te vinden: sterren per missie en een hoofdstuk verder",
 test("de app mag trillen", () => {
   const manifest = fs.readFileSync(path.join(WORTEL, "app/src/main/AndroidManifest.xml"), "utf8");
   assert.ok(manifest.includes('android.permission.VIBRATE'), "zonder dit recht trilt de app niet");
-  assert.ok(!manifest.includes('android.permission.INTERNET'), "het spel heeft geen internet nodig");
+  // Internet is nu toegestaan, uitsluitend voor de self-update-check. Het spel
+  // zelf werkt volledig offline; de game-assets worden uit de APK geladen.
+  // De vorige toets ("INTERNET mag er niet in") was te streng nu bijwerken
+  // een eigen check doet via GitHub releases.
+  assert.ok(manifest.includes('android.permission.INTERNET'), "internet is nodig voor de update-check");
+  assert.ok(manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'), "zonder dit recht kan de APK niet aangeboden worden");
 });
 
 test("elke vijfentwintigste missie is de baas van het hoofdstuk", () => {
