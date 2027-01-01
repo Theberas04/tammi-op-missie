@@ -1,6 +1,11 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Geen INTERNET-recht: het spel heeft geen internet nodig. Trillen wel. -->
+    <!-- Trillen: het spel gebruikt trilpatronen als feedback. -->
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- Internet: alleen voor het controleren en ophalen van app-updates.
+         Het spel zelf heeft geen internet nodig en werkt volledig offline. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Installeren van APK's: nodig om een gedownloade update aan te bieden. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:theme="@style/AppTheme"
@@ -19,5 +24,16 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+        <!-- FileProvider zodat de gedownloade APK aan de pakketinstaller aangeboden
+             kan worden als content://-URL (vereist door Android 7+). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/bestandspaden" />
+        </provider>
     </application>
 </manifest>

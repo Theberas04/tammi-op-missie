@@ -1,0 +1,107 @@
+// Instellingen van Tammi op missie: personalisatie en toegankelijkheid.
+// Alle waarden staan in localStorage; ze worden door spel.js en tammi-schil.js
+// uitgelezen. Dit bestand laadt vóór de schil, zodat de schil de waarden direct kan
+// gebruiken.
+(function () {
+  "use strict";
+
+  var S = {
+    NAAM_BOS:   "tammi.naam-bos",
+    THEMA:      "tammi.thema",
+    MAAT:       "tammi.tammi-maat",
+    OPA:        "tammi.opa-modus",
+    RUSTIG:     "tammi.rustige-kleuren",
+    NACHT_AUTO: "tammi.nacht-auto",
+    LINKS:      "tammi.links",
+    TIMER:      "tammi.timer",
+    BRIL:       "tammi.bril",
+    VERJAARDAG: "tammi.verjaardag",   // "DD-MM"
+    SPIEGEL:    "tammi.spiegel"
+  };
+
+  function lees(sleutel, standaard) {
+    try { var w = localStorage.getItem(sleutel); return w !== null ? w : standaard; }
+    catch (e) { return standaard; }
+  }
+  function schrijf(sleutel, waarde) {
+    try { localStorage.setItem(sleutel, waarde); } catch (e) { /* niets */ }
+  }
+  function leesB(sleutel, standaard) { return lees(sleutel, standaard ? "1" : "0") === "1"; }
+
+  // --------------------------------------------------- nacht-modus (klok-gestuurd)
+  function isNacht() {
+    var uur = new Date().getHours();
+    return uur >= 21 || uur < 7;
+  }
+  function nachtAuto() { return leesB(S.NACHT_AUTO, true); }
+
+  // --------------------------------------------------- verjaardagscontrole
+  function isJaardag(opgeslagen) {
+    if (!opgeslagen || opgeslagen.length !== 5) return false;
+    var d = new Date(), dag = d.getDate(), mnd = d.getMonth() + 1;
+    var delen = opgeslagen.split("-");
+    return parseInt(delen[0], 10) === dag && parseInt(delen[1], 10) === mnd;
+  }
+  function isTammiJaardag() {
+    // Tammi's verjaardag is 3 februari.
+    var d = new Date();
+    return d.getDate() === 3 && d.getMonth() === 1;
+  }
+
+  // --------------------------------------------------- exporteer
+  window.TammiInst = {
+    naamBos:    function ()  { return lees(S.NAAM_BOS, "Het mosbos") || "Het mosbos"; },
+    zetNaamBos: function (n) { schrijf(S.NAAM_BOS, String(n).trim().slice(0, 32) || "Het mosbos"); },
+    thema:      function ()  { return lees(S.THEMA, "lente"); },
+    zetThema:   function (t) {
+      var ok = ["lente", "zomer", "herfst", "winter"];
+      schrijf(S.THEMA, ok.indexOf(t) >= 0 ? t : "lente");
+    },
+    tammiMaat:    function ()  { return Math.min(1.4, Math.max(0.7, parseFloat(lees(S.MAAT, "1")) || 1)); },
+    zetTammiMaat: function (m) { schrijf(S.MAAT, String(Math.min(1.4, Math.max(0.7, parseFloat(m) || 1)))); },
+    opaModus:    function ()  { return leesB(S.OPA, false); },
+    zetOpaModus: function (b) { schrijf(S.OPA, b ? "1" : "0"); },
+    rustigeKleuren:    function ()  { return leesB(S.RUSTIG, false); },
+    zetRustigeKleuren: function (b) { schrijf(S.RUSTIG, b ? "1" : "0"); },
+    nachtAuto:    function ()  { return leesB(S.NACHT_AUTO, true); },
+    zetNachtAuto: function (b) { schrijf(S.NACHT_AUTO, b ? "1" : "0"); },
+    isNacht:      isNacht,
+    nachtActief:  function ()  { return nachtAuto() && isNacht(); },
+    links:    function ()  { return leesB(S.LINKS, false); },
+    zetLinks: function (b) { schrijf(S.LINKS, b ? "1" : "0"); },
+    timer:    function ()  { return leesB(S.TIMER, true); },
+    zetTimer: function (b) { schrijf(S.TIMER, b ? "1" : "0"); },
+    bril:    function ()  { return leesB(S.BRIL, false); },
+    zetBril: function (b) { schrijf(S.BRIL, b ? "1" : "0"); },
+    spiegel:    function ()  { return leesB(S.SPIEGEL, false); },
+    zetSpiegel: function (b) { schrijf(S.SPIEGEL, b ? "1" : "0"); },
+    verjaardag:    function ()  { return lees(S.VERJAARDAG, ""); },
+    zetVerjaardag: function (v) { schrijf(S.VERJAARDAG, String(v).replace(/[^0-9-]/g, "").slice(0, 5)); },
+    isVerjaardag:       function ()  { return isJaardag(lees(S.VERJAARDAG, "")); },
+    isTammiVerjaardag:  isTammiJaardag,
+    // Pas de pagina-klassen aan op de huidige instellingen.
+    pasBodyKlassen: function () {
+      var b = document.body;
+      if (!b) return;
+      b.classList.toggle("opa-modus",      window.TammiInst.opaModus());
+      b.classList.toggle("rustige-kleuren", window.TammiInst.rustigeKleuren());
+      b.classList.toggle("nacht-modus",    window.TammiInst.nachtActief());
+      b.classList.toggle("links-modus",    window.TammiInst.links());
+      b.classList.toggle("geen-timer",     !window.TammiInst.timer());
+      b.classList.toggle("verjaardag",     window.TammiInst.isVerjaardag());
+      b.classList.toggle("tammi-verjaardag", window.TammiInst.isTammiVerjaardag());
+      // Seizoensthema als data-attribuut zodat CSS het oppikt.
+      b.dataset.thema = window.TammiInst.thema();
+      // Spiegelstand op het canvas
+      var canvas = document.querySelector("#vlak canvas");
+      if (canvas) canvas.classList.toggle("gespiegeld", window.TammiInst.spiegel());
+    }
+  };
+
+  // Pas direct toe bij laden.
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", function () { window.TammiInst.pasBodyKlassen(); });
+  } else {
+    window.TammiInst.pasBodyKlassen();
+  }
+})();

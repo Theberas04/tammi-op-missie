@@ -29,11 +29,73 @@
     </button>
     <button id="hud-pauze">Pauze</button>
     <button id="hud-opnieuw">Opnieuw</button>
+    <button id="hud-inst" class="zacht" title="Instellingen" aria-label="Instellingen">&#9881;</button>
     <button id="hud-volledig" class="zacht">Volledig scherm</button>
   </p>
   <p id="hud-melding" class="klaar-melding"></p>
 </header>
 <div class="vlak" id="vlak"></div>
+
+<!-- Instellingen-paneel (verborgen tot de knop geklikt wordt) -->
+<div id="inst-paneel" class="inst-paneel verborgen" role="dialog" aria-modal="true" aria-label="Instellingen">
+  <div class="inst-inhoud">
+    <h2>Instellingen</h2>
+
+    <section>
+      <h3>Bos</h3>
+      <label>Naam van jouw bos
+        <input id="inst-naam-bos" type="text" maxlength="32" placeholder="Het mosbos">
+      </label>
+      <label>Jouw verjaardag (DD-MM, voor een verrassing)
+        <input id="inst-verjaardag" type="text" maxlength="5" placeholder="31-12">
+      </label>
+    </section>
+
+    <section>
+      <h3>Tammi</h3>
+      <label>Grootte van Tammi
+        <input id="inst-maat" type="range" min="0.7" max="1.4" step="0.05">
+        <span id="inst-maat-label"></span>
+      </label>
+      <label class="schakelaar">
+        <input id="inst-bril" type="checkbox"> Tammi draagt een bril
+      </label>
+    </section>
+
+    <section>
+      <h3>Spel</h3>
+      <label class="schakelaar">
+        <input id="inst-links" type="checkbox"> Linkshandig (GRAAF en SNUFFEL omwisselen)
+      </label>
+      <label class="schakelaar">
+        <input id="inst-timer" type="checkbox"> Timer verbergen
+      </label>
+      <label class="schakelaar">
+        <input id="inst-spiegel" type="checkbox"> Bos spiegelen
+      </label>
+    </section>
+
+    <section>
+      <h3>Weergave</h3>
+      <label class="schakelaar">
+        <input id="inst-opa" type="checkbox"> Opa/oma-stand (groter, rustiger)
+      </label>
+      <label class="schakelaar">
+        <input id="inst-rustig" type="checkbox"> Rustige kleuren
+      </label>
+      <label class="schakelaar">
+        <input id="inst-nacht" type="checkbox"> Nacht-modus automatisch (na 21u)
+      </label>
+    </section>
+
+    <div id="inst-weetje" class="inst-weetje"></div>
+
+    <button id="inst-sluiten" class="inst-sluiten">Opslaan en sluiten</button>
+  </div>
+</div>
+
+<script src="instellingen.js"></script>
+<script src="extra.js"></script>
 <script src="voortgang.js"></script>
 <script src="winkel.js"></script>
 <script src="geluid.js"></script>

@@ -42,6 +42,8 @@ public class MainActivity extends Activity {
     private WebViewAssetLoader assetLoader;
     /** Of het spel gevraagd heeft het scherm aan te houden. */
     private boolean schermGewenst = false;
+    /** Controleert automatisch op updates bij het opstarten. */
+    private Bijwerken bijwerken;
 
     /**
      * De brug waar het spel om vraagt: zolang een missie loopt hoort het scherm aan
@@ -80,6 +82,8 @@ public class MainActivity extends Activity {
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         webView.setBackgroundColor(0xFF173228);
         webView.addJavascriptInterface(new SchermBrug(), "TammiApp");
+        bijwerken = new Bijwerken(this, webView);
+        webView.addJavascriptInterface(bijwerken, "TammiUpdate");
         webView.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
@@ -142,6 +146,8 @@ public class MainActivity extends Activity {
             Log.w(TAG, "versienaam niet te lezen", fout);
         }
         Log.i(TAG, "Tammi gestart versie=" + versie);
+        // Controleer in de achtergrond op een update; blokkeert de UI niet.
+        bijwerken.controleer();
     }
 
     @Override

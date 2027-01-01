@@ -637,4 +637,112 @@
       } catch (e) { /* stil */ }
     }, 2000);
   }
+
+  // ---------------------------------------------------------------- instellingen-paneel
+  // Koppelt de instellingen-knop aan het paneel; slaat wijzigingen op en past de
+  // body-klassen direct aan.
+  (function () {
+    var INST = window.TammiInst;
+    if (!INST) return;
+    var knop = document.getElementById("hud-inst");
+    var paneel = document.getElementById("inst-paneel");
+    if (!knop || !paneel) return;
+
+    function vulFormulier() {
+      var n = document.getElementById("inst-naam-bos");
+      var v = document.getElementById("inst-verjaardag");
+      var m = document.getElementById("inst-maat");
+      var ml = document.getElementById("inst-maat-label");
+      var br = document.getElementById("inst-bril");
+      var li = document.getElementById("inst-links");
+      var ti = document.getElementById("inst-timer");
+      var sp = document.getElementById("inst-spiegel");
+      var op = document.getElementById("inst-opa");
+      var ru = document.getElementById("inst-rustig");
+      var na = document.getElementById("inst-nacht");
+      if (n) n.value = INST.naamBos();
+      if (v) v.value = INST.verjaardag();
+      if (m) { m.value = INST.tammiMaat(); if (ml) ml.textContent = Math.round(INST.tammiMaat() * 100) + "%"; }
+      if (br) br.checked = INST.bril();
+      if (li) li.checked = INST.links();
+      if (ti) ti.checked = !INST.timer();
+      if (sp) sp.checked = INST.spiegel();
+      if (op) op.checked = INST.opaModus();
+      if (ru) ru.checked = INST.rustigeKleuren();
+      if (na) na.checked = INST.nachtAuto();
+      // Weetje tonen in het paneel
+      var w = document.getElementById("inst-weetje");
+      if (w && window.TammiExtra) {
+        var dagN = Math.floor(Date.now() / 86400000);
+        w.textContent = "\uD83C\uDF3F " + window.TammiExtra.dagboekZin(dagN);
+      }
+    }
+    function slaOp() {
+      var n = document.getElementById("inst-naam-bos");
+      var v = document.getElementById("inst-verjaardag");
+      var m = document.getElementById("inst-maat");
+      var br = document.getElementById("inst-bril");
+      var li = document.getElementById("inst-links");
+      var ti = document.getElementById("inst-timer");
+      var sp = document.getElementById("inst-spiegel");
+      var op = document.getElementById("inst-opa");
+      var ru = document.getElementById("inst-rustig");
+      var na = document.getElementById("inst-nacht");
+      if (n) INST.zetNaamBos(n.value);
+      if (v) INST.zetVerjaardag(v.value);
+      if (m) INST.zetTammiMaat(parseFloat(m.value));
+      if (br) INST.zetBril(br.checked);
+      if (li) INST.zetLinks(li.checked);
+      if (ti) INST.zetTimer(!ti.checked);
+      if (sp) INST.zetSpiegel(sp.checked);
+      if (op) INST.zetOpaModus(op.checked);
+      if (ru) INST.zetRustigeKleuren(ru.checked);
+      if (na) INST.zetNachtAuto(na.checked);
+      INST.pasBodyKlassen();
+    }
+    // Live preview van de maat-schuif
+    var maatInvoer = document.getElementById("inst-maat");
+    var maatLabel = document.getElementById("inst-maat-label");
+    if (maatInvoer && maatLabel) {
+      maatInvoer.addEventListener("input", function () {
+        maatLabel.textContent = Math.round(parseFloat(maatInvoer.value) * 100) + "%";
+      });
+    }
+
+    knop.addEventListener("click", function () {
+      vulFormulier();
+      paneel.classList.remove("verborgen");
+      paneel.focus();
+    });
+    document.getElementById("inst-sluiten").addEventListener("click", function () {
+      slaOp();
+      paneel.classList.add("verborgen");
+    });
+    paneel.addEventListener("click", function (e) {
+      if (e.target === paneel) { slaOp(); paneel.classList.add("verborgen"); }
+    });
+
+    // Verjaardag-verrassing: meld het als het Toms verjaardag is.
+    if (INST.isVerjaardag()) {
+      setTimeout(function () {
+        var naam = INST.naamBos();
+        var h = document.getElementById("hud-melding");
+        if (h) h.textContent = "\uD83C\uDF82 Gefeliciteerd! " + naam + " wil je feliciteren.";
+      }, 1800);
+    }
+    // Tammi's verjaardag: 3 februari.
+    if (INST.isTammiVerjaardag()) {
+      setTimeout(function () {
+        var h = document.getElementById("hud-melding");
+        if (h) h.textContent = "\uD83C\uDF82 Vandaag is het Tammi's verjaardag! Dubbele sterren vandaag.";
+      }, 2200);
+    }
+
+    // Melding-functie voor updates (aangesproken vanuit Bijwerken.java)
+    window.TammiSchil = window.TammiSchil || {};
+    window.TammiSchil.updateMelding = function (tekst) {
+      var h = document.getElementById("hud-melding");
+      if (h) h.textContent = "Update: " + tekst;
+    };
+  })();
 })();

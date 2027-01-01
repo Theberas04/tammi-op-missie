@@ -652,7 +652,9 @@
   function tekenTammi() {
     var t = T.tammi;
     var beeld = tammiBeeld();
-    var hoog = TAMMI_HOOG;
+    // Opa-modus en maat-instelling: schaal Tammi mee.
+    var instMaat = (window.TammiInst && window.TammiInst.tammiMaat) ? window.TammiInst.tammiMaat() : 1;
+    var hoog = Math.round(TAMMI_HOOG * instMaat);
     var kijk = t.kijk || 1;
     var loop = t.loop;
     var wip = (t.vaart > 6 ? Math.sin(loop * 1.5) * 1.8 : 0);
@@ -690,6 +692,17 @@
       var keer = (t.snuffel ? -1 : 1) * kijk;
       if (keer < 0) s.scale(-1, 1);
       s.drawImage(beeld, -b / 2, -h + 2, b, h);
+      // Bril: kleine ronde brillenglazen over het hoofd, als de instelling aan staat.
+      if (window.TammiInst && window.TammiInst.bril && window.TammiInst.bril()) {
+        var brillex = (t.snuffel ? -1 : 1) * kijk < 0 ? -b * 0.14 : b * 0.14;
+        var brilley = -h * 0.72;
+        s.save();
+        s.strokeStyle = "rgba(20,60,120,0.85)"; s.lineWidth = 1.4;
+        s.beginPath(); s.arc(brillex - 5 * (hoog / 80), brilley - 4 * (hoog / 80), 5 * (hoog / 80), 0, 7); s.stroke();
+        s.beginPath(); s.arc(brillex + 5 * (hoog / 80), brilley - 4 * (hoog / 80), 5 * (hoog / 80), 0, 7); s.stroke();
+        s.beginPath(); s.moveTo(brillex, brilley - 4 * (hoog / 80)); s.lineTo(brillex, brilley - 2 * (hoog / 80)); s.stroke();
+        s.restore();
+      }
     }
     s.restore();
 
@@ -959,6 +972,26 @@
     s.fillStyle = "rgba(255,198,110,0.055)";
     s.fillRect(0, 0, DB, DH);
 
+    // Nacht-modus: donkerblauw waas over het bos als het na 21u of voor 7u is.
+    if (window.TammiInst && window.TammiInst.nachtActief && window.TammiInst.nachtActief()) {
+      s.fillStyle = "rgba(8,16,52,0.42)";
+      s.fillRect(0, 0, DB, DH);
+      // Sterren in de nacht-modus: kleine lichtpuntjes boven in het beeld.
+      if (!T._nachtSterren) {
+        T._nachtSterren = [];
+        for (var ns = 0; ns < 42; ns++) {
+          T._nachtSterren.push({ x: Math.random() * DB, y: Math.random() * DH * 0.35,
+            a: 0.3 + Math.random() * 0.5, r: 0.7 + Math.random() * 1.1 });
+        }
+      }
+      for (var ns2 = 0; ns2 < T._nachtSterren.length; ns2++) {
+        var nst = T._nachtSterren[ns2];
+        s.globalAlpha = nst.a * (0.7 + 0.3 * Math.sin(performance.now() / 700 + ns2));
+        stip(nst.x, nst.y, nst.r, "#e8f0ff");
+      }
+      s.globalAlpha = 1;
+    }
+
     // en het licht en de kleur van dit hoofdstuk erover heen
     if (themaB.dekking > 0) {
       s.save();
@@ -1080,8 +1113,14 @@
   var KR = AANRAAK
     ? (DH < 460 ? 38 : Math.min(48, Math.round(DB * 0.12)))
     : (DH < 440 ? 32 : 42);
-  var knopSnuffel = { x: DB - 14 - KR, y: DH - 14 - KR, r: KR };
-  var knopGraaf = { x: Math.round(DB - 26 - KR * 3.05), y: Math.round(DH - 14 - KR * 0.86), r: Math.round(KR * 0.86) };
+  // Linkshandig-modus: GRAAF rechts, SNUFFEL links (gewisseld).
+  var linksH = !!(window.TammiInst && window.TammiInst.links && window.TammiInst.links());
+  var knopSnuffel = linksH
+    ? { x: 14 + KR, y: DH - 14 - KR, r: KR }
+    : { x: DB - 14 - KR, y: DH - 14 - KR, r: KR };
+  var knopGraaf = linksH
+    ? { x: Math.round(14 + KR * 3.05), y: Math.round(DH - 14 - KR * 0.86), r: Math.round(KR * 0.86) }
+    : { x: Math.round(DB - 26 - KR * 3.05), y: Math.round(DH - 14 - KR * 0.86), r: Math.round(KR * 0.86) };
   function tekenKnoppen() {
     // Zachte donkere voet onderaan, zodat de knoppen en de hint leesbaar blijven
     // op een lichte bodem.
@@ -1698,7 +1737,8 @@
     tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 - 12, 17, "#3c5a37", 600, "center");
     var beste = Math.max(besteScoreVan(T.mi), T.score);
     if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 + 10, 12, "#5a7755", 600, "center");
-    if (T.verdient > 0) tekst("+" + T.verdient + " munten", DB / 2, DH / 2 + 30, 14, "#a8761c", 800, "center");
+    if (T.tijdsBonus && T.tijdsBonus > 0) tekst("Tijdsbonus +" + T.tijdsBonus, DB / 2, DH / 2 + 30, 14, "#a8761c", 800, "center");
+    if (T.verdient > 0) tekst("+" + T.verdient + " munten", DB / 2, DH / 2 + (T.tijdsBonus ? 48 : 30), 14, "#a8761c", 800, "center");
     // Wat er deze missie bijzonders gebeurde: een record, de reeks, een medaille.
     var nieuw = (T.nieuweMedailles || []).slice(0, 2);
     var extra = [];
@@ -1876,10 +1916,24 @@
           doel.op = true;
           klinkt("vondst");
           T.gedaan++;
-          var punten = (doel.groot ? 250 : 100) + Math.round(T.tijd);
+          // Combinatieketen: schatten snel achter elkaar vinden geeft een ketenbonus.
+          // De keten loopt mee zolang je binnen vier seconden graaft; anders begint hij opnieuw.
+          var nu2 = performance.now ? performance.now() : Date.now();
+          if (!T.comboTijd) T.comboTijd = 0;
+          if (!T.comboN) T.comboN = 0;
+          if (nu2 - T.comboTijd < 4000) {
+            T.comboN++;
+          } else {
+            T.comboN = 1;
+          }
+          T.comboTijd = nu2;
+          var comboVerst = Math.min(T.comboN, 5);
+          var punten = ((doel.groot ? 250 : 100) + Math.round(T.tijd)) * comboVerst;
           T.score += punten;
           Speelhal.bezig(T.totaal + T.score);
           T.schud = 0.35; T.tint = 0.6;
+          // Combo-melding als er echt een reeks was.
+          if (T.comboN >= 2) meldKort("Combo \xd7" + comboVerst + "!");
           for (var v = 0; v < 26; v++) {
             var a = v / 26 * Math.PI * 2;
             T.vonken.push({ x: doel.x, y: doel.y, vx: Math.cos(a) * tussen(Math.random, 60, 190),
@@ -1889,7 +1943,10 @@
           t.graaf = 0;
           if (T.gedaan >= MISSIES[T.mi].schatten) {
             var rest = Math.round(T.tijd);
-            T.score += rest * 2;
+          // Tijdsbonus: voor elke seconde over geef je 2 punten. Dat staat al in de basis-
+          // berekening; hier maken we het zichtbaar als aparte bonus.
+          T.tijdsBonus = rest * 2;
+          T.score += T.tijdsBonus;
             T.stand = "gehaald";
             klinkt("gehaald");
             eindeMissie();

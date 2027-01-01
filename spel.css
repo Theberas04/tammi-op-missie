@@ -244,3 +244,77 @@ body.volledig .vlak { padding: 0; }
   flex: 1; width: 100%; min-height: 55vh; border: 0; border-radius: 14px; background: #fff;
   box-shadow: 0 16px 34px rgba(0, 0, 0, .45);
 }
+
+/* ---------------------------------------------------------------- instellingen-paneel */
+.inst-paneel {
+  position: fixed; inset: 0; z-index: 1000;
+  background: rgba(10,20,14,0.72); backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center;
+  padding: 1rem;
+}
+.inst-paneel.verborgen { display: none; }
+.inst-inhoud {
+  background: #f4f0e6; color: #1e2a18;
+  border-radius: 20px; padding: 1.6rem 1.4rem 1.2rem;
+  width: 100%; max-width: 440px;
+  max-height: 90dvh; overflow-y: auto;
+  box-shadow: 0 12px 36px rgba(0,0,0,0.5);
+}
+.inst-inhoud h2 {
+  margin: 0 0 1rem; font-size: 1.3rem; color: #2f6b3a;
+  text-align: center;
+}
+.inst-inhoud h3 {
+  margin: .9rem 0 .4rem; font-size: .85rem; text-transform: uppercase;
+  letter-spacing: .06em; color: #5a7755;
+}
+.inst-inhoud section { border-top: 1px solid #d8d0bc; padding-top: .1rem; }
+.inst-inhoud label {
+  display: flex; flex-direction: column; gap: .25rem;
+  font-size: .9rem; margin: .55rem 0;
+}
+.inst-inhoud label.schakelaar { flex-direction: row; align-items: center; gap: .55rem; }
+.inst-inhoud input[type="text"],
+.inst-inhoud input[type="range"] {
+  width: 100%; border: 1px solid #c8c0a8; border-radius: 8px;
+  padding: .35rem .55rem; font-size: .9rem; background: #fff; color: #1e2a18;
+}
+.inst-inhoud input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: #2f6b3a; flex-shrink: 0; }
+#inst-maat-label { font-size: .78rem; color: #5a7755; text-align: right; }
+.inst-weetje {
+  margin: .9rem 0 .3rem; padding: .7rem; background: #e8f3e9;
+  border-radius: 10px; font-size: .82rem; color: #2f5030; font-style: italic;
+}
+.inst-sluiten {
+  display: block; width: 100%; margin-top: 1.1rem;
+  padding: .7rem; font-size: 1rem; font-weight: 700;
+  background: #2f6b3a; color: #fff;
+  border: 0; border-radius: 12px; cursor: pointer;
+}
+.inst-sluiten:active { background: #214d29; }
+
+/* ---------------------------------------------------------------- opa-modus */
+.opa-modus { font-size: 19px !important; }
+.opa-modus .kopspel { padding: 1rem 1.2rem !important; }
+.opa-modus button { min-height: 42px; font-size: 1.05rem; }
+.opa-modus .hud { gap: .7rem !important; }
+
+/* ---------------------------------------------------------------- rustige kleuren */
+.rustige-kleuren { filter: saturate(0.7) contrast(1.05); }
+
+/* ---------------------------------------------------------------- nacht-modus (header) */
+.nacht-modus .kopspel { background: #080f14 !important; }
+.nacht-modus { background: #060c10 !important; }
+
+/* ---------------------------------------------------------------- geen-timer */
+.geen-timer .vak-tijd { display: none; }
+
+/* ---------------------------------------------------------------- gespiegeld canvas */
+#vlak canvas.gespiegeld { transform: scaleX(-1); }
+
+/* ---------------------------------------------------------------- verjaardag */
+.verjaardag .kopspel::after {
+  content: "🎂"; position: absolute; right: 1rem; top: .5rem; font-size: 1.5rem;
+  pointer-events: none;
+}
+.kopspel { position: relative; }
