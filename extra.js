@@ -1846,6 +1846,195 @@
     try { localStorage.setItem(S_VERZOEK, JSON.stringify(m)); return true; } catch (e) { return false; }
   }
 
+  // ------------------------------------------------ het bos dat zich herinnert (v4.3)
+  // Vijf dingen die BLIJVEN staan en die je later terugziet:
+  //   1. een boom die je in het BOS zelf plant (met de datum en groeistappen),
+  //   2. een plankje met je naam bij de oude eik na een mijlpaal,
+  //   3. je oude voetstappen van een vorige keer,
+  //   4. een gastenboek bij de hut,
+  //   5. een stenen standbeeld van Tammi na een grote mijlpaal.
+  // Alles onder een eigen opslagsleutel, zodat een gewone proef kan natrekken dat
+  // het bewaard blijft en nooit vals verhoogt.
+
+  // ---- 1. bomen die je in het bos plantt ----
+  // Elke boom: de missie (index), de plek als percentage van de wereld (zodat hij
+  // in elke missiegrootte op dezelfde plek staat) en de dag waarop je hem plantte.
+  var S_BOSBOMEN = "tammi.bosbomen";
+  var MAX_BOSBOMEN = 120;
+  function bosbomen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_BOSBOMEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (b) {
+        return b && typeof b.mi === "number" && typeof b.x === "number" &&
+          typeof b.y === "number" && typeof b.dag === "number";
+      }).map(function (b) {
+        return { mi: b.mi | 0, x: Math.max(0, Math.min(100, b.x)), y: Math.max(0, Math.min(100, b.y)), dag: b.dag | 0 };
+      });
+    } catch (e) { return []; }
+  }
+  function bosbomenBewaar(lijst) {
+    try { localStorage.setItem(S_BOSBOMEN, JSON.stringify(lijst)); } catch (e) { /* geen opslag */ }
+    return lijst;
+  }
+  function bosboomZet(mi, xPct, yPct, nu) {
+    var lijst = bosbomen();
+    if (lijst.length >= MAX_BOSBOMEN) lijst = lijst.slice(lijst.length - MAX_BOSBOMEN + 1);
+    lijst.push({ mi: mi | 0, x: Math.max(0, Math.min(100, Math.round(xPct))),
+      y: Math.max(0, Math.min(100, Math.round(yPct))),
+      dag: Math.floor((nu || Date.now()) / 86400000) });
+    bosbomenBewaar(lijst);
+    return true;
+  }
+  // De bomen die je in deze missie hebt geplant (zelfde missie, zelfde plek).
+  function bosbomenVoor(mi) {
+    return bosbomen().filter(function (b) { return b.mi === (mi | 0); });
+  }
+  // In welk groeistadium staat deze bosboom vandaag? (0 zaadje t/m 4 grote boom)
+  function bosboomStap(boom, nu, dagBonus) {
+    if (!boom || typeof boom.dag !== "number") return 0;
+    var bonus = Math.max(0, dagBonus | 0);
+    var dagen = Math.floor((nu || Date.now()) / 86400000) - boom.dag + bonus;
+    return Math.max(0, Math.min(4, dagen | 0));
+  }
+  // Eén eikel uit je zak halen, om hem in het bos te planten.
+  function gebruikEikel() {
+    var n = eikels();
+    if (n <= 0) return false;
+    try { localStorage.setItem(S_EIKELS, String(n - 1)); return true; } catch (e) { return false; }
+  }
+
+  // ---- 2. plankjes bij de oude eik na een mijlpaal ----
+  // Elke mijlpaal heeft een eigen id; je krijgt per mijlpaal één plankje, met de
+  // naam uit de instellingen en de datum. Meerdere mijlpalen = plankjes op een rij.
+  var S_PLANKJES = "tammi.plankjes";
+  function plankjes() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_PLANKJES) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (p) {
+        return p && typeof p.mijlpaal === "string" && typeof p.dag === "number";
+      }).map(function (p) {
+        return { mijlpaal: p.mijlpaal, naam: String(p.naam || "Tammi").slice(0, 20), dag: p.dag | 0 };
+      });
+    } catch (e) { return []; }
+  }
+  function plankjeGedaan(id) {
+    return plankjes().some(function (p) { return p.mijlpaal === id; });
+  }
+  function plankjeZet(id, naam, nu) {
+    if (plankjeGedaan(id)) return false;
+    var lijst = plankjes();
+    lijst.push({ mijlpaal: id, naam: String(naam || "Tammi").slice(0, 20),
+      dag: Math.floor((nu || Date.now()) / 86400000) });
+    try { localStorage.setItem(S_PLANKJES, JSON.stringify(lijst)); return true; } catch (e) { return false; }
+  }
+  // De mijlpalen voor een plankje. s = { missies, bazen, hoofdstukken }.
+  var MIJLPALEN = [
+    { id: "honderd", titel: "honderd missies", eis: function (s) { return (s.missies | 0) >= 100; } },
+    { id: "bazen", titel: "elke baas verslagen", eis: function (s) { return (s.bazen | 0) > 0 && (s.bazen | 0) >= (s.hoofdstukken | 0); } },
+    { id: "duizend", titel: "duizend missies", eis: function (s) { return (s.missies | 0) >= 1000; } }
+  ];
+  // Welke mijlpalen zijn nu gehaald en nog niet op een plankje gezet?
+  function nieuweMijlpalen(s) {
+    var uit = [];
+    var st = s || {};
+    for (var i = 0; i < MIJLPALEN.length; i++) {
+      var m = MIJLPALEN[i];
+      var gehaald = false;
+      try { gehaald = !!m.eis(st); } catch (e) { gehaald = false; }
+      if (gehaald && !plankjeGedaan(m.id)) uit.push({ id: m.id, titel: m.titel });
+    }
+    return uit;
+  }
+
+  // ---- 3. je oude voetstappen (de gelopen route per missie) ----
+  // Per missie een handvol punten, als percentage van de wereld.
+  var S_ROUTES = "tammi.routes";
+  var MAX_ROUTE = 10;
+  function routes() {
+    try {
+      var m = JSON.parse(localStorage.getItem(S_ROUTES) || "{}");
+      if (!m || typeof m !== "object" || Object.prototype.toString.call(m) === "[object Array]") return {};
+      return m;
+    } catch (e) { return {}; }
+  }
+  function routeBewaar(mi, punten) {
+    var m = routes();
+    var schoon = [];
+    var lijst = (Object.prototype.toString.call(punten) === "[object Array]") ? punten : [];
+    for (var i = 0; i < lijst.length && schoon.length < MAX_ROUTE; i++) {
+      var p = lijst[i];
+      if (p && typeof p.x === "number" && typeof p.y === "number") {
+        schoon.push({ x: Math.max(0, Math.min(100, Math.round(p.x))), y: Math.max(0, Math.min(100, Math.round(p.y))) });
+      }
+    }
+    m[mi | 0] = schoon;
+    try { localStorage.setItem(S_ROUTES, JSON.stringify(m)); return true; } catch (e) { return false; }
+  }
+  function routeVoor(mi) {
+    var r = routes()[mi | 0];
+    return (Object.prototype.toString.call(r) === "[object Array]") ? r : [];
+  }
+
+  // ---- 4. gastenboek bij de hut ----
+  // Elke dag mag je één regel achterlaten. Alle regels blijven bewaard.
+  var S_GASTENBOEK = "tammi.gastenboek";
+  var S_GASTENBOEK_DAG = "tammi.gastenboek-dag";
+  var MAX_GASTENBOEK = 200;
+  function gastenboek() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_GASTENBOEK) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (r) {
+        return r && typeof r.tekst === "string" && typeof r.dag === "number";
+      }).map(function (r) {
+        return { naam: String(r.naam || "Tammi").slice(0, 20), tekst: String(r.tekst).slice(0, 80), dag: r.dag | 0 };
+      });
+    } catch (e) { return []; }
+  }
+  function gastenboekTotaal() { return gastenboek().length; }
+  function gastenboekVandaag(nu) {
+    try { return localStorage.getItem(S_GASTENBOEK_DAG) === String(Math.floor((nu || Date.now()) / 86400000)); }
+    catch (e) { return false; }
+  }
+  function gastenboekZet(tekst, naam, nu) {
+    var t = String(tekst || "").trim();
+    if (!t) return false;
+    if (gastenboekVandaag(nu)) return false;   // één regel per dag
+    var dag = Math.floor((nu || Date.now()) / 86400000);
+    var lijst = gastenboek();
+    lijst.push({ naam: String(naam || "Tammi").slice(0, 20), tekst: t.slice(0, 80), dag: dag });
+    if (lijst.length > MAX_GASTENBOEK) lijst = lijst.slice(lijst.length - MAX_GASTENBOEK);
+    try {
+      localStorage.setItem(S_GASTENBOEK, JSON.stringify(lijst));
+      localStorage.setItem(S_GASTENBOEK_DAG, String(dag));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---- 5. het standbeeld van Tammi ----
+  var S_STANDBEELD = "tammi.standbeeld";
+  var STANDBEELD_MISSIES = 500;
+  function standbeeld() {
+    try {
+      var n = parseInt(localStorage.getItem(S_STANDBEELD), 10);
+      return isFinite(n) && n >= 0 ? { dag: n } : null;
+    } catch (e) { return null; }
+  }
+  function standbeeldZet(nu) {
+    if (standbeeld()) return false;
+    try { localStorage.setItem(S_STANDBEELD, String(Math.floor((nu || Date.now()) / 86400000))); return true; }
+    catch (e) { return false; }
+  }
+
+  // Een dagnummer netjes als DD-MM-JJJJ voor op een plankje of een plaatje.
+  function dagTekst(dag) {
+    var d = new Date((dag | 0) * 86400000);
+    var dd = d.getDate(), mm = d.getMonth() + 1, jj = d.getFullYear();
+    return (dd < 10 ? "0" : "") + dd + "-" + (mm < 10 ? "0" : "") + mm + "-" + jj;
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -2019,6 +2208,27 @@
     aanvaardVerzoek: aanvaardVerzoek,
     verzoekKlaar: verzoekKlaar,
     verzoekGedaan: verzoekGedaan,
-    rondVerzoekAf: rondVerzoekAf
+    rondVerzoekAf: rondVerzoekAf,
+    // Ronde 11: het bos dat zich herinnert (v4.3).
+    bosbomen: bosbomen,
+    bosboomZet: bosboomZet,
+    bosbomenVoor: bosbomenVoor,
+    bosboomStap: bosboomStap,
+    gebruikEikel: gebruikEikel,
+    plankjes: plankjes,
+    plankjeGedaan: plankjeGedaan,
+    plankjeZet: plankjeZet,
+    MIJLPALEN: MIJLPALEN,
+    nieuweMijlpalen: nieuweMijlpalen,
+    routeBewaar: routeBewaar,
+    routeVoor: routeVoor,
+    gastenboek: gastenboek,
+    gastenboekTotaal: gastenboekTotaal,
+    gastenboekVandaag: gastenboekVandaag,
+    gastenboekZet: gastenboekZet,
+    standbeeld: standbeeld,
+    standbeeldZet: standbeeldZet,
+    STANDBEELD_MISSIES: STANDBEELD_MISSIES,
+    dagTekst: dagTekst
   };
 })();

@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.2.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.3.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,35 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.3.0 — het bos dat zich jou herinnert
+
+Vijf dingen die BLIJVEN staan en die je later terugziet:
+
+* **Een boom die je in het bos plant.** De tuin had al planten die per dag groeien;
+  nu kun je ook midden in het bos zelf een boom planten. Tijdens een missie verschijnt
+  de knop *Plant hier (eikel)* als je een eikel bij je hebt. Je plant hem op de plek
+  waar je staat, één eikel uit je zak. De boom BLIJFT daar staan, met de datum erbij,
+  en groeit in stappen (zaadje → spruit → plant → boom → grote boom). Speel je die
+  missie later opnieuw, dan staat je boom er nog, groter geworden.
+* **Een plankje met je naam bij de oude eik.** Mid in het bos, op een vaste plek,
+  staat een oude eik. Haal je een mijlpaal — honderd missies, of alle bazen verslagen —
+  dan verschijnt daar een houten plankje met JOUW naam (uit de instellingen; zonder naam
+  wordt het *Tammi*) en de datum. Meerdere mijlpalen = plankjes op een rij.
+* **Je oude voetstappen blijven liggen.** Elke missie wordt de gelopen route bewaard
+  (een handvol punten). Speel je een missie opnieuw, dan zie je je eigen vervaagde
+  pootafdrukken van de vorige keer liggen, duidelijk anders dan de verse sporen van nu.
+* **Een gastenboek bij de hut.** In het bos staat een hut met een gastenboek. Elke dag
+  dat je speelt mag je één regel achterlaten (kort, in het Nederlands). Alle regels
+  blijven bewaard en zijn te lezen; je eigen regels zijn herkenbaar aan je naam, en je
+  ziet hoeveel regels er in totaal staan.
+* **Een standbeeld van Tammi.** Na een grote mijlpaal (vijfhonderd missies) komt er een
+  stenen standbeeld van Tammi in het bos te staan, met een plaatje eronder waarop de
+  datum. Het standbeeld is er daarna altijd.
+
+Het scherm **Herinneringen** (achter *Meer*) zet dit alles op een rij: je bomen in het
+bos met hun datum, de plankjes bij de oude eik, of het standbeeld er al staat, en de
+laatste regels uit het gastenboek.
 
 ## Wat is nieuw in 4.2.0 — de verzamelingen krijgen diepte
 

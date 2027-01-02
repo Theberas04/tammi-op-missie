@@ -607,7 +607,16 @@
     // --- ronde 10: de verzamelingen krijgen diepte (v4.2) ---
     infoKaart: null,       // het uitlegkaartje dat open staat { titel, tekst, kleur, soort, naam }
     verenWereld: [],       // veren die nu in de wereld liggen
-    muntenWereld: []       // oude munten die nu in de wereld liggen
+    muntenWereld: [],      // oude munten die nu in de wereld liggen
+    // --- ronde 11: het bos dat zich herinnert (v4.3) ---
+    bosbomen: [],          // de bomen die je eerder in DEZE missie plantte (met groeistadium)
+    route: [],             // de gelopen route van deze missie (voor de volgende keer)
+    oudeRoute: [],         // je route van een vorige keer, vervaagd getekend
+    gastenboekOpen: false, // het gastenboek bij de hut staat open
+    herinnerCursor: 0,     // welke regel in het gastenboek onder de hand ligt
+    oudeEik: null,         // de vaste plek van de oude eik (met de plankjes)
+    hut: null,             // de vaste plek van de hut (met het gastenboek)
+    standbeeldPlek: null   // de plek van het standbeeld, als het er staat
   };
 
   var toetsen = {};
@@ -710,6 +719,12 @@
       if (k === "arrowup" || k === "w") { T.bewonerCursor = Math.max(0, T.bewonerCursor - 1); return; }
       if (k === "arrowdown" || k === "s") { T.bewonerCursor = Math.min(bewonerLijst().length - 1, T.bewonerCursor + 1); return; }
       if (k === "enter" || e.key === " ") { var bl = bewonerLijst(); if (bl[T.bewonerCursor]) bewonerTik(bl[T.bewonerCursor].sleutel); return; }
+    }
+    if (T.stand === "herinneringen") {
+      if (k === "escape" || k === "backspace") { T.stand = "meer"; return; }
+    }
+    if (T.stand === "spelen" && T.gastenboekOpen) {
+      if (k === "escape" || k === "backspace") { T.gastenboekOpen = false; return; }
     }
     if (T.stand === "boswacht") {
       if (k === "escape" || k === "backspace") { T.stand = "bewoners"; return; }
@@ -837,6 +852,13 @@
   }
 
   // ---------------------------------------------------------------- de wereld
+  // ---------------------------------------------------------------- het bos dat zich herinnert (v4.3)
+  // De vaste plekken in het bos waar je dingen terugziet. Ze staan in elke missie
+  // op dezelfde plek (een deel van de wereldgrootte), zodat je ze herkent.
+  function oudeEikPlek() { var m = MISSIES[T.mi]; return { x: m.b * 0.16, y: m.h * 0.40 }; }
+  function hutPlek() { var m = MISSIES[T.mi]; return { x: m.b * 0.84, y: m.h * 0.44 }; }
+  function standbeeldPlek() { var m = MISSIES[T.mi]; return { x: m.b * 0.50, y: m.h * 0.34 }; }
+
   function maakMissie(i) {
     var m = MISSIES[i];
     T.gekozen = i;
@@ -1308,6 +1330,40 @@
       var pFeest = vrijePlek(rnd(1000 + i * 733));
       if (pFeest) { T.feestPlek = pFeest; T.lagen.push({ y: pFeest.y, feest: pFeest }); }
     }
+
+    // --- ronde 11: het bos dat zich herinnert (v4.3) ---
+    // De bomen die je eerder in DEZE missie plantte: op dezelfde plek, in het
+    // groeistadium van vandaag. Ze blijven staan en je ziet ze terug als je er
+    // later weer langskomt.
+    T.bosbomen = [];
+    var dagBonusB = vachtIs("bos") ? 1 : 0;
+    var eerderGeplant = (window.TammiExtra && window.TammiExtra.bosbomenVoor) ? window.TammiExtra.bosbomenVoor(i) : [];
+    for (var bb = 0; bb < eerderGeplant.length; bb++) {
+      var eerderBoom = eerderGeplant[bb];
+      var bbx = (eerderBoom.x / 100) * m.b, bby = (eerderBoom.y / 100) * m.h;
+      var bstap = (window.TammiExtra && window.TammiExtra.bosboomStap) ? window.TammiExtra.bosboomStap(eerderBoom, Date.now(), dagBonusB) : 0;
+      var bobj = { x: bbx, y: bby, stap: bstap, dag: eerderBoom.dag };
+      T.bosbomen.push(bobj);
+      T.lagen.push({ y: bby, bosboom: bobj });
+    }
+
+    // Je oude voetstappen van een vorige keer: vervaagd, op de plek waar je toen liep.
+    T.route = [];
+    var oudePct = (window.TammiExtra && window.TammiExtra.routeVoor) ? window.TammiExtra.routeVoor(i) : [];
+    T.oudeRoute = oudePct.map(function (p) { return { x: (p.x / 100) * m.b, y: (p.y / 100) * m.h }; });
+
+    // Vaste plekken die BLIJVEN: de oude eik met de plankjes, de hut met het
+    // gastenboek en (na een grote mijlpaal) het stenen standbeeld van Tammi.
+    T.oudeEik = oudeEikPlek();
+    T.hut = hutPlek();
+    T.standbeeldPlek = null;
+    T.lagen.push({ y: T.oudeEik.y + 3, oudeEik: T.oudeEik });
+    T.lagen.push({ y: T.hut.y + 3, hut: T.hut });
+    if (window.TammiExtra && window.TammiExtra.standbeeld && window.TammiExtra.standbeeld()) {
+      T.standbeeldPlek = standbeeldPlek();
+      T.lagen.push({ y: T.standbeeldPlek.y + 3, standbeeld: T.standbeeldPlek });
+    }
+    T.lagen.sort(function (a, b6) { return a.y - b6.y; });
 
     T.stand = "spelen";
     klinkt("blaf");
@@ -2099,6 +2155,103 @@
       s.globalAlpha = 1;
     }
   }
+  // ---- ronde 11: het bos dat zich herinnert (v4.3) ----
+  // Je oude voetstappen van een vorige keer: dezelfde vorm als nu, maar bleek en
+  // zonder verval, zodat je ze duidelijk onderscheidt van de verse sporen.
+  function tekenOudeVoetsporen() {
+    for (var i = 0; i < T.oudeRoute.length; i++) {
+      var p = T.oudeRoute[i];
+      s.globalAlpha = 0.22;
+      s.fillStyle = "#524a3c";
+      s.beginPath(); s.ellipse(p.x, p.y, 3.0, 2.0, 0, 0, 7); s.fill();
+      s.globalAlpha = 1;
+    }
+  }
+  // Een boom die je zelf in het bos plantte, in zijn groeistadium en seizoenskleed.
+  function tekenBosboom(b) {
+    var seiz = (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+    s.fillStyle = "rgba(30,50,20,0.18)";
+    s.beginPath(); s.ellipse(b.x + 1, b.y + 3, 12, 5, 0, 0, 7); s.fill();
+    tekenTuinPlant("eikel", b.stap, b.x, b.y, 24, seiz);
+  }
+  // De oude eik: een grote, vaste boom met de plankjes van je mijlpalen op een rij.
+  function tekenOudeEik(x, y) {
+    s.save(); s.translate(x, y);
+    s.fillStyle = "#6a4a26";
+    s.beginPath();
+    s.moveTo(-13, 0); s.lineTo(13, 0); s.lineTo(9, -60); s.lineTo(-9, -60); s.closePath(); s.fill();
+    s.fillStyle = "rgba(40,26,12,0.35)";
+    s.beginPath(); s.moveTo(-4, 0); s.lineTo(-1, -60); s.lineTo(2, -60); s.lineTo(3, 0); s.closePath(); s.fill();
+    s.fillStyle = "#3f7a2e";
+    s.beginPath(); s.arc(0, -74, 40, 0, 7); s.fill();
+    s.fillStyle = "#4e8c38";
+    s.beginPath(); s.arc(-26, -60, 22, 0, 7); s.fill();
+    s.beginPath(); s.arc(26, -62, 22, 0, 7); s.fill();
+    s.beginPath(); s.arc(0, -96, 24, 0, 7); s.fill();
+    s.fillStyle = "#c8923f";
+    s.beginPath(); s.arc(-14, -70, 3, 0, 7); s.fill();
+    s.beginPath(); s.arc(16, -66, 3, 0, 7); s.fill();
+    s.restore();
+    var lijst = (window.TammiExtra && window.TammiExtra.plankjes) ? window.TammiExtra.plankjes() : [];
+    for (var i = 0; i < lijst.length; i++) {
+      var px = x + 22 + i * 30, py = y - 2;
+      s.fillStyle = "#b9873f";
+      s.fillRect(px - 13, py - 34, 26, 34);
+      s.strokeStyle = "#7a5230"; s.lineWidth = 1.5;
+      s.strokeRect(px - 13, py - 34, 26, 34);
+      s.fillStyle = "#5a3a1c";
+      s.beginPath(); s.arc(px, py - 30, 1.4, 0, 7); s.fill();
+      var naam = String(lijst[i].naam || "Tammi");
+      tekstPassend(naam, px, py - 18, 10, "#3a2610", 700, 24);
+      var datum = (window.TammiExtra && window.TammiExtra.dagTekst) ? window.TammiExtra.dagTekst(lijst[i].dag) : "";
+      tekstPassend(datum.slice(0, 5), px, py - 7, 8, "#4a3418", 600, 24);
+    }
+  }
+  // De hut met het gastenboek.
+  function tekenHut(x, y) {
+    s.save(); s.translate(x, y);
+    s.fillStyle = "#a9784a";
+    s.fillRect(-30, -34, 60, 34);
+    s.fillStyle = "#6a4a26";
+    s.beginPath(); s.moveTo(-38, -34); s.lineTo(0, -62); s.lineTo(38, -34); s.closePath(); s.fill();
+    s.fillStyle = "#5a3a1c";
+    s.fillRect(-9, -22, 18, 22);
+    s.fillStyle = "#e9c04c";
+    s.beginPath(); s.arc(5, -11, 1.6, 0, 7); s.fill();
+    s.fillStyle = "#cfe6f2";
+    s.fillRect(14, -28, 11, 10);
+    s.strokeStyle = "#7a5230"; s.lineWidth = 1.4; s.strokeRect(14, -28, 11, 10);
+    // een klein gastenboek op een tafeltje naast de deur
+    s.fillStyle = "#efe4c8";
+    s.fillRect(-36, -12, 13, 10);
+    s.strokeStyle = "#b09a6a"; s.lineWidth = 1; s.strokeRect(-36, -12, 13, 10);
+    s.restore();
+  }
+  // Het stenen standbeeld van Tammi, met een plaatje eronder waarop de datum.
+  function tekenStandbeeld(x, y) {
+    var sd = (window.TammiExtra && window.TammiExtra.standbeeld) ? window.TammiExtra.standbeeld() : null;
+    s.save(); s.translate(x, y);
+    s.fillStyle = "#8a8f88";
+    s.fillRect(-20, -8, 40, 8);
+    s.fillStyle = "#7a807a";
+    s.fillRect(-16, -22, 32, 14);
+    s.fillStyle = "#a7aca3";
+    s.beginPath(); s.ellipse(0, -34, 12, 15, 0, 0, 7); s.fill();
+    s.beginPath(); s.arc(0, -54, 8, 0, 7); s.fill();
+    s.beginPath(); s.moveTo(-6, -60); s.lineTo(-9, -70); s.lineTo(-2, -61); s.closePath(); s.fill();
+    s.beginPath(); s.moveTo(6, -60); s.lineTo(9, -70); s.lineTo(2, -61); s.closePath(); s.fill();
+    s.strokeStyle = "#a7aca3"; s.lineWidth = 4; s.lineCap = "round";
+    s.beginPath(); s.moveTo(11, -30); s.quadraticCurveTo(22, -34, 20, -46); s.stroke();
+    s.fillStyle = "#7d8279";
+    s.beginPath(); s.arc(0, -52, 2, 0, 7); s.fill();
+    // het plaatje met de datum, onder het voetstuk
+    s.fillStyle = "#c9cbbe";
+    s.fillRect(-22, 1, 44, 12);
+    s.strokeStyle = "#5a5f57"; s.lineWidth = 1; s.strokeRect(-22, 1, 44, 12);
+    var dat = (sd && window.TammiExtra.dagTekst) ? window.TammiExtra.dagTekst(sd.dag) : "";
+    tekstPassend(dat, 0, 10, 8, "#33372f", 700, 42);
+    s.restore();
+  }
   // Natuur: bladeren, pluisjes, kevers en de vogel (in wereld-coordinaten).
   function tekenNatuur() {
     for (var i = 0; i < T.bladeren.length; i++) {
@@ -2367,6 +2520,7 @@
     if (T.stand === "boswinkel") { tekenBoswinkel(); return; }
     if (T.stand === "bewoners") { tekenBewoners(); return; }
     if (T.stand === "boswacht") { tekenBoswacht(); return; }
+    if (T.stand === "herinneringen") { tekenHerinneringen(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
     var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
@@ -2379,6 +2533,8 @@
     if (T.bodem) s.drawImage(T.bodem, 0, 0);
     // Tammi's pootafdrukken liggen op de bodem, onder al het andere.
     if (T.voetsporen && T.voetsporen.length) tekenVoetsporen();
+    // Je oude voetstappen van een vorige keer liggen er ook, maar bleek.
+    if (T.oudeRoute && T.oudeRoute.length) tekenOudeVoetsporen();
 
     // Diep-bos-zone en labyrint-hagen liggen op de bodem.
     if (T.diep) tekenDiepZone();
@@ -2444,6 +2600,10 @@
       }
       if (it.meisje) continue; // Mayra staat niet meer in de lagen-lijst
       if (it.geheugen) { tekenGeheugen(it.geheugen); continue; }
+      if (it.bosboom) { tekenBosboom(it.bosboom); continue; }
+      if (it.oudeEik) { tekenOudeEik(it.oudeEik.x, it.oudeEik.y); continue; }
+      if (it.hut) { tekenHut(it.hut.x, it.hut.y); continue; }
+      if (it.standbeeld) { tekenStandbeeld(it.standbeeld.x, it.standbeeld.y); continue; }
       if (it.taart) { tekenTaart(it.taart.x, it.taart.y); continue; }
       if (it.kerstboom) { tekenKerstboom(it.kerstboom.x, it.kerstboom.y); continue; }
       if (it.sneeuwpop) { tekenSneeuwpop(it.sneeuwpop.x, it.sneeuwpop.y); continue; }
@@ -2756,6 +2916,8 @@
     // De vergrote kaart ligt als een doorschijnend venster over het speelveld.
     if (T.stand === "spelen" || T.stand === "gehaald") kaartTekenKnop();
     if (T.stand === "spelen" && T.kaartOpen) tekenKaartOverlay();
+    // Het gastenboek bij de hut ligt als een kaart over het bos.
+    if (T.stand === "spelen" && T.gastenboekOpen) tekenGastenboek();
   }
 
   function tekenHud() {
@@ -2911,6 +3073,8 @@
     // scherm: de knoppen onderaan en de spullen die je bij je hebt
     tekenKnoppen();
     tekenSpullen();
+    // De "Plant hier"-knop als je een eikel bij je hebt.
+    tekenPlantKnop();
     // Auto-opgeslagen-stand: klein teken rechtsboven dat je missie bewaard is.
     if (T.stand === "spelen" && T.bewaardKort > 0) {
       var blW = 78, blX = DB - blW / 2 - 12, blY = 118;
@@ -3067,6 +3231,49 @@
         x: 16 + r + uit.length * (r * 2 + 8), y: y, r: r });
     }
     return uit;
+  }
+  // De "Plant hier"-knop: verschijnt tijdens het spelen als je een eikel bij je
+  // hebt. Je plant dan een boom in het BOS zelf, op de plek waar Tammi staat.
+  function plantKnopRect() {
+    var b = Math.min(168, DB - 40), h = 30;
+    return { x: (DB - b) / 2, y: Math.round(DH * 0.30), b: b, h: h };
+  }
+  function tekenPlantKnop() {
+    if (T.stand !== "spelen" || T.gepauzeerd) return;
+    if (!window.TammiExtra || !window.TammiExtra.eikels || window.TammiExtra.eikels() <= 0) return;
+    var k = plantKnopRect();
+    s.fillStyle = "rgba(46,107,42,0.90)";
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 12); s.fill();
+    s.strokeStyle = "rgba(240,246,232,0.85)"; s.lineWidth = 1.6;
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 12); s.stroke();
+    tekstPassend("Plant hier (eikel)", k.x + k.b / 2, k.y + k.h / 2 + 5, 13, "#fff", 700, k.b - 16);
+  }
+  // Een eikel in het bos planten op de plek waar Tammi staat. De boom blijft.
+  function plantHier() {
+    var X = window.TammiExtra || {};
+    if (!X.bosboomZet || !X.gebruikEikel) return;
+    if (!X.gebruikEikel()) { meldKort("Je hebt geen eikel om te planten."); klinkt("tik"); return; }
+    var xPct = Math.round((T.tammi.x / T.wereld.b) * 100);
+    var yPct = Math.round((T.tammi.y / T.wereld.h) * 100);
+    X.bosboomZet(T.mi, xPct, yPct);
+    var bobj = { x: T.tammi.x, y: T.tammi.y, stap: 0, dag: Math.floor(Date.now() / 86400000) };
+    T.bosbomen.push(bobj);
+    T.lagen.push({ y: T.tammi.y, bosboom: bobj });
+    T.lagen.sort(function (a, b7) { return a.y - b7.y; });
+    meldKort("Een eikel geplant! Deze boom blijft hier staan.");
+    klinkt("vondst");
+  }
+  // Eén regel in het gastenboek schrijven (één regel per dag).
+  function gastenboekSchrijf() {
+    var X = window.TammiExtra || {};
+    if (X.gastenboekVandaag && X.gastenboekVandaag()) { meldKort("Je hebt vandaag al geschreven."); klinkt("tik"); return; }
+    var tekst = window.prompt("Wat wil je in het gastenboek schrijven?", "");
+    if (tekst === null) return;
+    tekst = String(tekst).trim().slice(0, 80);
+    if (!tekst) return;
+    var naam = (window.TammiInst && window.TammiInst.naamTammi) ? window.TammiInst.naamTammi() : "Tammi";
+    if (X.gastenboekZet && X.gastenboekZet(tekst, naam)) { meldKort("Opgeschreven in het gastenboek!"); klinkt("vondst"); }
+    else meldKort("Dat lukte niet.");
   }
   function meldKort(tekst) { T.melding = tekst; T.meldingTijd = 2.6; }
   // Uitrusting die passief werkt zolang je hem in je zak hebt: niet verbruiken.
@@ -4107,7 +4314,8 @@
       { label: "Sterrenhemel", stand: "sterrenhemel", uitleg: "vind acht sterrenbeelden" },
       { label: "Stenenkast", stand: "stenen", uitleg: "tien stenen en hun krasproef" },
       { label: "Oude kaart", stand: "oudekaart", uitleg: "de vijftig fragmenten bij elkaar" },
-      { label: "Boswinkel", stand: "boswinkel", uitleg: "seizoensaanbod en dagaanbieding" }
+      { label: "Boswinkel", stand: "boswinkel", uitleg: "seizoensaanbod en dagaanbieding" },
+      { label: "Herinneringen", stand: "herinneringen", uitleg: "je bomen, plankjes en het gastenboek" }
     ];
     var marge = 12, tussen = 6;
     var boven = rasterBoven(), onder = rasterOnder();
@@ -6167,6 +6375,102 @@
     }
     return uit;
   }
+  // ---------------------------------------------------------------- het gastenboek (v4.3)
+  function gastenboekKaart() {
+    var marge = 18;
+    var b = DB - 2 * marge, h = Math.min(DH - 140, 400);
+    return { x: marge, y: (DH - h) / 2, b: b, h: h };
+  }
+  function gastenboekSluitKnop() {
+    var k = gastenboekKaart();
+    return { x: k.x + 14, y: k.y + k.h - 44, b: Math.min(110, k.b - 28), h: 32 };
+  }
+  function gastenboekSchrijfKnop() {
+    var k = gastenboekKaart();
+    var b = Math.min(200, k.b - 28);
+    return { x: k.x + k.b - 14 - b, y: k.y + k.h - 44, b: b, h: 32 };
+  }
+  function tekenGastenboek() {
+    var k = gastenboekKaart();
+    s.fillStyle = "rgba(14,20,12,0.55)"; s.fillRect(0, 0, DB, DH);
+    s.fillStyle = "rgba(247,240,224,0.98)";
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.fill();
+    s.strokeStyle = "#b09a6a"; s.lineWidth = 2;
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.stroke();
+    var X = window.TammiExtra || {};
+    var regels = X.gastenboek ? X.gastenboek() : [];
+    tekstPassend("Gastenboek", k.x + k.b / 2, k.y + 30, 18, "#4a3418", 800, k.b - 24);
+    tekstPassend(regels.length + (regels.length === 1 ? " regel" : " regels") + " in totaal",
+      k.x + k.b / 2, k.y + 50, 12, "#7a5a10", 600, k.b - 24);
+    var boven = k.y + 64, onder = gastenboekSluitKnop().y - 8;
+    var maxN = Math.max(1, Math.floor((onder - boven) / 30));
+    var toon = regels.slice(Math.max(0, regels.length - maxN));
+    if (toon.length === 0) {
+      tekstPassend("Nog geen regels. Schrijf de eerste!", k.x + k.b / 2, (boven + onder) / 2, 13, "#7a6a4a", 600, k.b - 30);
+    }
+    for (var i = 0; i < toon.length; i++) {
+      var ry = boven + i * 30;
+      var r = toon[i];
+      var eigen = (window.TammiInst && window.TammiInst.naamTammi) ? (r.naam === window.TammiInst.naamTammi()) : false;
+      tekstLinksPassend(r.naam + (eigen ? " (jij)" : "") + ":", k.x + 16, ry + 12, 11, eigen ? "#2e6b2a" : "#5a7755", 700, 90);
+      var dat = X.dagTekst ? X.dagTekst(r.dag) : "";
+      tekstRechtsPassend(dat, k.x + k.b - 14, ry + 12, 9, "#9a8a6a", 500, 80);
+      tekstLinksPassend(r.tekst.slice(0, 44), k.x + 16, ry + 26, 12, "#3a2a12", 500, k.b - 30);
+    }
+    var vandaag = X.gastenboekVandaag ? X.gastenboekVandaag() : false;
+    knopVlak(gastenboekSluitKnop(), "#8a5a34", "#fff", "Sluiten");
+    knopVlak(gastenboekSchrijfKnop(), vandaag ? "rgba(200,210,190,0.9)" : "#2e6b2a",
+      vandaag ? "#7a8a76" : "#fff", vandaag ? "Al geschreven" : "Schrijf een regel");
+  }
+  // ---------------------------------------------------------------- de herinneringen (v4.3)
+  // Eén overzicht van alles wat blijft: je bomen in het bos, de plankjes bij de
+  // oude eik, het standbeeld en het gastenboek.
+  function tekenHerinneringen() {
+    var X = window.TammiExtra || {};
+    var bomen = X.bosbomen ? X.bosbomen() : [];
+    var gb = X.gastenboek ? X.gastenboek() : [];
+    var pl = X.plankjes ? X.plankjes() : [];
+    var sd = X.standbeeld ? X.standbeeld() : null;
+    var stappen = ["zaadje", "spruit", "plant", "boom", "grote boom"];
+    menuKop("Herinneringen", "wat het bos onthoudt", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var x = 16, b = DB - 32;
+    var top = Math.max(rasterBoven(), terugKnop().y + terugKnop().h + 10, menuKopOnder() + 10);
+    // Alle regels eerst op een rij: een kop (groot) of een regel (klein).
+    var regels = [];
+    regels.push({ kop: true, tekst: "Bomen die ik in het bos plantte (" + bomen.length + ")" });
+    var toonBomen = bomen.slice(Math.max(0, bomen.length - 5));
+    if (toonBomen.length === 0) regels.push({ tekst: "Nog geen. Plant een eikel in het bos met 'Plant hier'.", zwak: true });
+    for (var i = 0; i < toonBomen.length; i++) {
+      var bo = toonBomen[i];
+      var stap = X.bosboomStap ? X.bosboomStap(bo, Date.now(), 0) : 0;
+      regels.push({ tekst: "Missie " + (bo.mi + 1) + " · " + (stappen[stap] || "") + " · " + (X.dagTekst ? X.dagTekst(bo.dag) : "") });
+    }
+    regels.push({ kop: true, tekst: "Plankjes bij de oude eik (" + pl.length + ")" });
+    if (pl.length === 0) regels.push({ tekst: "Nog geen. Haal honderd missies voor het eerste plankje.", zwak: true });
+    for (var p2 = 0; p2 < Math.min(pl.length, 3); p2++) {
+      regels.push({ tekst: pl[p2].naam + " · " + (X.dagTekst ? X.dagTekst(pl[p2].dag) : "") });
+    }
+    regels.push({ kop: true, tekst: "Standbeeld van Tammi" });
+    regels.push({ tekst: sd ? ("staat er sinds " + (X.dagTekst ? X.dagTekst(sd.dag) : "")) : "nog niet (na 500 missies)", zwak: true });
+    regels.push({ kop: true, tekst: "Gastenboek bij de hut (" + gb.length + ")" });
+    var toonG = gb.slice(Math.max(0, gb.length - 3));
+    if (toonG.length === 0) regels.push({ tekst: "Tik op de hut om een regel achter te laten.", zwak: true });
+    for (var g = 0; g < toonG.length; g++) {
+      regels.push({ tekst: toonG[g].naam.slice(0, 10) + ": " + toonG[g].tekst.slice(0, 40) });
+    }
+    // Alleen de regels die binnen het scherm passen tekenen.
+    var maxY = DH - 12;
+    var y = top;
+    for (var r = 0; r < regels.length; r++) {
+      var rg = regels[r];
+      var maat = rg.kop ? 14 : 12;
+      var stap2 = rg.kop ? 20 : 17;
+      if (y + maat * 0.3 > maxY) break;
+      tekstLinksPassend(rg.tekst, x, y, maat, rg.kop ? "#20401f" : (rg.zwak ? "#5a7755" : "#3c5a37"), rg.kop ? 800 : 500, b);
+      y += stap2;
+    }
+  }
   function tekenThuis() {
     var X = window.TammiExtra || {};
     menuKop("Tammi's huis", "richt je eigen plekje in", T.kiesHoofdstuk);
@@ -7121,6 +7425,14 @@
         T.voetsporen.push({ x: t.x, y: t.y + 6, hoek: t.hoek, leven: 1, kleur: ondergrondKleur(og) });
         if (T.voetsporen.length > 44) T.voetsporen.shift();
       }
+      // Je gelopen route onthouden (een handvol punten). Speel je deze missie later
+      // opnieuw, dan zie je je eigen voetstappen van de vorige keer terug.
+      if (!T.route) T.route = [];
+      T.routeTeller = (T.routeTeller || 0) + vaart * dt;
+      if (T.routeTeller >= 120 && T.route.length < 10) {
+        T.routeTeller = 0;
+        T.route.push({ x: Math.round((t.x / T.wereld.b) * 100), y: Math.round((t.y / T.wereld.h) * 100) });
+      }
     } else {
       t.vaart = 0;
       t.loop += dt * 1.6;
@@ -7615,6 +7927,31 @@
               if (window.TammiExtra.werkRecordsBij) window.TammiExtra.werkRecordsBij(T.mi + 1, T.score, Math.round(T.tijd), T.gedaan);
               if (window.TammiExtra.voegBosboomPunten) window.TammiExtra.voegBosboomPunten(T.score);
             }
+            // --- ronde 11: het bos onthoudt deze missie (v4.3) ---
+            // Je gelopen route bewaren, zodat je hem de volgende keer terugziet.
+            if (window.TammiExtra && window.TammiExtra.routeBewaar) {
+              window.TammiExtra.routeBewaar(T.mi, T.route || []);
+            }
+            // Mijlpalen: na honderd missies (of alle bazen) verschijnt er een plankje
+            // met je naam bij de oude eik; na een grote mijlpaal het standbeeld.
+            if (window.TammiExtra && window.TammiExtra.nieuweMijlpalen) {
+              var bazenTeller = 0;
+              if (VOORTGANG && VOORTGANG.sterrenVan) {
+                for (var bzj = 0; bzj < MISSIES.length; bzj++) {
+                  if ((bzj % PER_HOOFDSTUK) === PER_HOOFDSTUK - 1 && (VOORTGANG.sterrenVan(bzj) | 0) > 0) bazenTeller++;
+                }
+              }
+              var standH = { missies: hoogsteGehaald() + 1, bazen: bazenTeller, hoofdstukken: HOOFDSTUKKEN.length };
+              var nieuwPlankje = window.TammiExtra.nieuweMijlpalen(standH);
+              for (var nmi = 0; nmi < nieuwPlankje.length; nmi++) {
+                window.TammiExtra.plankjeZet(nieuwPlankje[nmi].id, naamVan());
+              }
+              if (nieuwPlankje.length) meldKort("Een plankje met je naam bij de oude eik!");
+            }
+            if (window.TammiExtra && window.TammiExtra.standbeeldZet &&
+                (hoogsteGehaald() + 1) >= (window.TammiExtra.STANDBEELD_MISSIES || 500)) {
+              if (window.TammiExtra.standbeeldZet()) meldKort("Er staat nu een standbeeld van Tammi in het bos!");
+            }
             // Reekstrofee: een mijlpaal in de dagelijkse reeks wordt gevierd.
             if (T.reeks && T.reeks.verlengd) {
               var rml = T.reeks.reeks;
@@ -8074,6 +8411,10 @@
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "bewoners"; return; }
       return;
     }
+    if (T.stand === "herinneringen") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
+      return;
+    }
     if (T.stand === "boeken") {
       if (T.boekOpen) { volgendeBoekBlad(); return; }
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
@@ -8182,6 +8523,12 @@
       volgende(); return;
     }
     if (T.stand === "afgelopen") { window.spelOpnieuw(); return; }
+    // Het gastenboek bij de hut staat open: tik sluit of schrijft.
+    if (T.stand === "spelen" && T.gastenboekOpen) {
+      if (inTegel(gastenboekSluitKnop(), p)) { T.gastenboekOpen = false; klinkt("tik"); return; }
+      if (inTegel(gastenboekSchrijfKnop(), p)) { gastenboekSchrijf(); return; }
+      T.gastenboekOpen = false; klinkt("tik"); return;
+    }
     // De vergrote kaart: tik op de knop opent, nog een tik (of ergens anders)
     // sluit hem weer.
     if (T.stand === "spelen" && T.kaartOpen) {
@@ -8189,6 +8536,17 @@
       T.kaartOpen = false; klinkt("tik"); return;
     }
     if (T.stand === "spelen" && kaartKnopGeraakt(p)) { T.kaartOpen = true; klinkt("tik"); return; }
+    // De "Plant hier"-knop: plant een eikel in het bos op de plek van Tammi.
+    if (T.stand === "spelen" && window.TammiExtra && window.TammiExtra.eikels &&
+        window.TammiExtra.eikels() > 0 && inTegel(plantKnopRect(), p)) { plantHier(); return; }
+    // Tik op de hut voor het gastenboek bij de hut.
+    if (T.hut) {
+      var cxh = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
+      var cyh = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
+      if (afstand(T.hut.x - cxh, (T.hut.y - 30) - cyh, p.x, p.y) < 48) {
+        T.gastenboekOpen = true; T.herinnerCursor = 0; klinkt("tik"); return;
+      }
+    }
     // Tik op de sneeuwpop voor een winterweetje.
     if (T.sneeuwpop) {
       var cxv2 = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
@@ -8431,6 +8789,15 @@
     voorleesAan: function () { return voorleesAan(); },
     stopPraat: function () { praatStop(); return true; },
     naamVan: function () { return naamVan(); },
+    // Ronde 11: het bos dat zich herinnert (v4.3). De proef kan hiermee natrekken
+    // dat de boom, het plankje, de oude voetstappen, het gastenboek en het
+    // standbeeld BLIJVEN bestaan.
+    bosbomen: function () { return (window.TammiExtra && window.TammiExtra.bosbomen) ? window.TammiExtra.bosbomen() : []; },
+    bosbomenVoor: function (mi) { return (window.TammiExtra && window.TammiExtra.bosbomenVoor) ? window.TammiExtra.bosbomenVoor(mi) : []; },
+    plankjes: function () { return (window.TammiExtra && window.TammiExtra.plankjes) ? window.TammiExtra.plankjes() : []; },
+    gastenboek: function () { return (window.TammiExtra && window.TammiExtra.gastenboek) ? window.TammiExtra.gastenboek() : []; },
+    standbeeldVan: function () { return (window.TammiExtra && window.TammiExtra.standbeeld) ? window.TammiExtra.standbeeld() : null; },
+    oudeRoute: function () { return T.oudeRoute || []; },
     personageZin: function (sleutel, i) { return personageZin(sleutel, i); },
     bewoners: function () { return bewonerLijst(); },
     isDonker: function () { return isDonker(); },

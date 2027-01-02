@@ -635,7 +635,7 @@ test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'M
   // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
   const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
   const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(standen.length, 15, `er horen vijftien schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  assert.strictEqual(standen.length, 16, `er horen zestien schermen achter 'Meer' te zitten, niet ${standen.length}`);
   for (const st of standen) {
     assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
   }
@@ -1910,5 +1910,152 @@ test("de nieuwe schermen staan in de tekenlus, de aanraking en de standenlijsten
     "beide schermen horen getekend te worden");
   assert.ok(SPEL.includes("kaartBewonerKnop"), "de kaart hoort naar de bewoners te leiden");
 });
+
+// ---------------------------------------------------------------- ronde 11: het bos dat zich herinnert (v4.3)
+
+function laadExtraMet(winkel) {
+  const opslag = {
+    getItem: (k) => (winkel.has(k) ? winkel.get(k) : null),
+    setItem: (k, v) => winkel.set(k, String(v)),
+    removeItem: (k) => winkel.delete(k)
+  };
+  const fn = new Function("window", "localStorage", EXTRA_BRON + "\nreturn window.TammiExtra;");
+  return fn({}, opslag);
+}
+
+test("een boom die je in het bos plant blijft staan, met datum en groeistappen", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  const DAG = 86400000;
+  const nu = 1000 * DAG;
+  assert.strictEqual(api.bosboomZet(7, 22, 33, nu), true);
+  const bomen = api.bosbomen();
+  assert.strictEqual(bomen.length, 1, "de geplante boom hoort bewaard te zijn");
+  assert.strictEqual(bomen[0].mi, 7);
+  assert.strictEqual(bomen[0].x, 22);
+  assert.strictEqual(bomen[0].y, 33);
+  assert.strictEqual(bomen[0].dag, 1000);
+  // Hij hoort bij de missie waar je hem plantte.
+  assert.strictEqual(api.bosbomenVoor(7).length, 1);
+  assert.strictEqual(api.bosbomenVoor(8).length, 0, "in een andere missie staat hij niet");
+  // De boom groeit per dag: zaadje → spruit → plant → boom → grote boom.
+  assert.strictEqual(api.bosboomStap(bomen[0], nu, 0), 0, "op de dag zelf nog een zaadje");
+  assert.strictEqual(api.bosboomStap(bomen[0], nu + 2 * DAG, 0), 2);
+  assert.strictEqual(api.bosboomStap(bomen[0], nu + 99 * DAG, 0), 4, "hij wordt niet groter dan een grote boom");
+  // Hij BLIJFT bestaan als je het spel opnieuw opent (nieuwe lading, zelfde opslag).
+  const api2 = laadExtraMet(winkel);
+  assert.strictEqual(api2.bosbomenVoor(7).length, 1, "de boom overleeft een nieuwe sessie");
+  assert.strictEqual(api2.bosboomStap(api2.bosbomen()[0], nu + DAG, 0), 1, "en hij groeide door");
+});
+
+test("een eikel wordt verbruikt als je hem plant", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  assert.strictEqual(api.eikels(), 0);
+  assert.strictEqual(api.gebruikEikel(), false, "zonder eikel kun je niet planten");
+  api.voegEikelToe();
+  api.voegEikelToe();
+  assert.strictEqual(api.eikels(), 2);
+  assert.strictEqual(api.gebruikEikel(), true);
+  assert.strictEqual(api.eikels(), 1, "er is één eikel uit je zak gegaan");
+});
+
+test("de plankjes bij de oude eik komen er één per mijlpaal en blijven", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  const DAG = 86400000;
+  // Nog geen mijlpaal: geen plankje.
+  let nieuw = api.nieuweMijlpalen({ missies: 40, bazen: 1, hoofdstukken: 50 });
+  assert.strictEqual(nieuw.length, 0);
+  // Honderd missies: het eerste plankje.
+  nieuw = api.nieuweMijlpalen({ missies: 100, bazen: 2, hoofdstukken: 50 });
+  assert.ok(nieuw.some((m) => m.id === "honderd"), "honderd missies hoort een plankje te geven");
+  assert.strictEqual(api.plankjeZet("honderd", "Tammi", 1000 * DAG), true);
+  assert.strictEqual(api.plankjeZet("honderd", "Tammi", 1001 * DAG), false, "hetzelfde plankje maar één keer");
+  const pl = api.plankjes();
+  assert.strictEqual(pl.length, 1);
+  assert.strictEqual(pl[0].naam, "Tammi");
+  assert.strictEqual(pl[0].dag, 1000);
+  // Alle bazen: een tweede plankje, op een rij.
+  assert.ok(api.nieuweMijlpalen({ missies: 2000, bazen: 50, hoofdstukken: 50 }).some((m) => m.id === "bazen"));
+  api.plankjeZet("bazen", "Tammi", 1002 * DAG);
+  assert.strictEqual(api.plankjes().length, 2, "meerdere mijlpalen geven meerdere plankjes");
+  // Blijft bestaan na een nieuwe sessie.
+  assert.strictEqual(laadExtraMet(winkel).plankjes().length, 2, "de plankjes blijven bewaard");
+});
+
+test("je oude voetstappen blijven liggen als je een missie opnieuw speelt", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  // Wat rommelige invoer: alleen geldige punten, hoogstens tien.
+  const punten = [];
+  for (let i = 0; i < 20; i++) punten.push({ x: i * 3, y: i * 2 });
+  assert.strictEqual(api.routeBewaar(4, punten), true);
+  const route = api.routeVoor(4);
+  assert.strictEqual(route.length, 10, "een handvol punten is genoeg");
+  assert.deepStrictEqual(route[0], { x: 0, y: 0 });
+  assert.deepStrictEqual(api.routeVoor(5), [], "een andere missie heeft zijn eigen sporen");
+  // Blijft bestaan na een nieuwe sessie.
+  assert.strictEqual(laadExtraMet(winkel).routeVoor(4).length, 10, "de oude sporen blijven bewaard");
+});
+
+test("het gastenboek bewaart alle regels, één per dag", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  const DAG = 86400000;
+  const dag1 = 500 * DAG;
+  assert.strictEqual(api.gastenboekTotaal(), 0);
+  assert.strictEqual(api.gastenboekVandaag(dag1), false);
+  assert.strictEqual(api.gastenboekZet("Hallo bos!", "Tammi", dag1), true);
+  assert.strictEqual(api.gastenboekVandaag(dag1), true, "vandaag is er geschreven");
+  assert.strictEqual(api.gastenboekZet("Nog een regel", "Tammi", dag1), false, "maar één regel per dag");
+  assert.strictEqual(api.gastenboekTotaal(), 1);
+  // De volgende dag mag het weer.
+  assert.strictEqual(api.gastenboekZet("Dag twee", "Tom", dag1 + DAG), true);
+  assert.strictEqual(api.gastenboekTotaal(), 2, "alle regels blijven bewaard");
+  // Te lange regels worden afgekapt en lege regels geweigerd.
+  assert.strictEqual(api.gastenboekZet("   ", "Tammi", dag1 + 2 * DAG), false);
+  // Blijft bestaan na een nieuwe sessie.
+  assert.strictEqual(laadExtraMet(winkel).gastenboekTotaal(), 2, "het gastenboek blijft bewaard");
+});
+
+test("het standbeeld van Tammi komt er na een grote mijlpaal en blijft staan", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  const DAG = 86400000;
+  assert.strictEqual(api.standbeeld(), null, "nog geen standbeeld");
+  assert.strictEqual(api.standbeeldZet(700 * DAG), true);
+  assert.deepStrictEqual(api.standbeeld(), { dag: 700 });
+  assert.strictEqual(api.standbeeldZet(701 * DAG), false, "het standbeeld komt maar één keer");
+  assert.strictEqual(api.STANDBEELD_MISSIES, 500, "het standbeeld hoort na vijfhonderd missies");
+  assert.strictEqual(laadExtraMet(winkel).standbeeld().dag, 700, "het standbeeld blijft staan");
+});
+
+test("spel.js tekent en bewaart de vijf herinneringen echt", () => {
+  for (const fn of ["tekenOudeVoetsporen", "tekenBosboom", "tekenOudeEik", "tekenHut",
+    "tekenStandbeeld", "tekenGastenboek", "tekenHerinneringen", "plantHier", "gastenboekSchrijf"]) {
+    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+  }
+  assert.ok(SPEL.includes('T.stand === "herinneringen"'), "het scherm Herinneringen hoort in de tekenlus te staan");
+  // De wereld zet de vaste plekken en de eerder geplante bomen neer.
+  assert.ok(SPEL.includes("bosbomenVoor"), "de wereld hoort je eerder geplante bomen terug te zetten");
+  assert.ok(SPEL.includes("oudeEikPlek") && SPEL.includes("hutPlek") && SPEL.includes("standbeeldPlek"),
+    "de vaste plekken horen berekend te worden");
+  // De gelopen route wordt bij een gehaalde missie bewaard.
+  assert.ok(SPEL.includes("routeBewaar"), "de gelopen route hoort bewaard te worden");
+  // De mijlpalen en het standbeeld worden bij een gehaalde missie nagekeken.
+  assert.ok(SPEL.includes("nieuweMijlpalen") && SPEL.includes("plankjeZet"),
+    "een mijlpaal hoort een plankje op te leveren");
+  assert.ok(SPEL.includes("standbeeldZet"), "een grote mijlpaal hoort het standbeeld te plaatsen");
+  // De herinneringen en het gastenboek staan in de tekenlus en de aanraking.
+  assert.ok(SPEL.includes("T.gastenboekOpen"), "het gastenboek hoort open en dicht te kunnen");
+  assert.ok(SPEL.includes("plantKnopRect"), "de 'Plant hier'-knop hoort er te zijn");
+  // En de opslagsleutels kloppen.
+  for (const sleutel of ["tammi.bosbomen", "tammi.plankjes", "tammi.routes",
+    "tammi.gastenboek", "tammi.gastenboek-dag", "tammi.standbeeld"]) {
+    assert.ok(EXTRA_BRON.includes(sleutel), `extra.js hoort ${sleutel} te gebruiken`);
+  }
+});
+
 
 

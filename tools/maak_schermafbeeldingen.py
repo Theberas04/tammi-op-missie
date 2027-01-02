@@ -99,6 +99,13 @@ SCHERMEN = [
     ("19-tuin-zomer", "tuin", "tuinzomer"),
     ("20-tuin-herfst", "tuin", "tuinherfst"),
     ("21-tuin-winter", "tuin", "tuinwinter"),
+    # Ronde 11: het bos dat zich herinnert (v4.3).
+    ("24-herinneringen-leeg", "herinneringen", None),
+    ("25-herinneringen-vol", "herinneringen", "herinneringenvol"),
+    ("26-bos-boom-geplant", "spelen", "bosboomgeplant"),
+    ("27-oude-eik-plankjes", "spelen", "oudeeikplankjes"),
+    ("28-standbeeld", "spelen", "standbeeld"),
+    ("29-hut-gastenboek", "spelen", "hutgastenboek"),
     # Helemaal als laatste: het instellingenpaneel (dat blijft anders openstaan).
     ("22-instellingen", "start", "instellingen"),
     ("23-instellingen-onder", "start", "instellingenonder"),
@@ -223,6 +230,29 @@ ZET = {
                " E.markeerWachter('eerste-schat'); E.markeerWachter('mayra');"),
     "boswacht": ("T.stand='boswacht'; var E=window.TammiExtra;"
                " ['eerste-schat','eerste-baas','mayra','sven','boris'].forEach(function(id){ E.markeerWachter(id); });"),
+    # Ronde 11: het bos dat zich herinnert (v4.3).
+    "herinneringenvol": ("T.stand='herinneringen'; var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " E.bosboomZet(2, 30, 55, N-3*D); E.bosboomZet(2, 62, 40, N-1*D); E.bosboomZet(9, 45, 60, N-8*D);"
+               " E.plankjeZet('honderd','Tammi',N-40*D); E.plankjeZet('bazen','Tammi',N-5*D);"
+               " E.gastenboekZet('Wat een mooi bos is dit!','Tammi',N-2*D);"
+               " E.gastenboekZet('Ik vond een veer bij de beek.','Tom',N-1*D);"
+               " E.standbeeldZet(N-1*D);"),
+    "bosboomgeplant": ("var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " E.bosboomZet(0, 44, 52, N-3*D); E.bosboomZet(0, 52, 56, N-1*D); E.voegEikelToe();"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.tammi.x = T.wereld.b*0.44; T.tammi.y = T.wereld.h*0.60;"),
+    "oudeeikplankjes": ("var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " E.plankjeZet('honderd','Tammi',N-20*D); E.plankjeZet('bazen','Tammi',N-2*D);"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.tammi.x = T.oudeEik.x + 30; T.tammi.y = T.oudeEik.y + 190;"),
+    "standbeeld": ("var E=window.TammiExtra; E.standbeeldZet(Date.now()-1*86400000);"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.tammi.x = T.standbeeldPlek.x; T.tammi.y = T.standbeeldPlek.y + 180;"),
+    "hutgastenboek": ("var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " window.TammiOpname.start(0); E.gastenboekZet('Wat een mooi bos is dit!','Tammi',N-2*D);"
+               " E.gastenboekZet('Ik vond een veer bij de beek.','Tom',N-1*D);"
+               " T.stand='spelen'; T.gastenboekOpen=true;"
+               " T.tammi.x = T.hut.x; T.tammi.y = T.hut.y + 120;"),
     "instellingen": ("T.stand='start';"
                " try { var p=document.getElementById('inst-paneel'); if(p){ p.classList.remove('verborgen'); } } catch(e) {}"),
     "instellingenonder": ("T.stand='start';"

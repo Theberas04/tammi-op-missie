@@ -174,6 +174,7 @@ function laadSpel(winB, winH, opslagBegin) {
       const T = op.stand();
       T.stand = stand;
       T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.oorkonde = null; T.boekOpen = null; T.infoKaart = null;
+      T.gastenboekOpen = false;
       if (zet) zet(T);
       if (rAF) rAF(Date.now());
       return teksten.slice();
@@ -219,6 +220,8 @@ function standen() {
     { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
     { naam: "certificaat" }, { naam: "intro" }, { naam: "afgelopen" }, { naam: "spelen" },
     { naam: "stenen" }, { naam: "sterrenhemel" }, { naam: "boswinkel" },
+    { naam: "herinneringen" },
+    { naam: "spelen+gastenboek", zet: (T) => { T.stand = "spelen"; T.gastenboekOpen = true; } },
     { naam: "oudekaart" }, { naam: "eikels" }, { naam: "veren" }, { naam: "munten" },
     { naam: "fossiel-kaart", zet: (T) => { T.stand = "fossielen"; T.infoKaart = { titel: "Ammoniet", tekst: "een inktvis met een huisje, ongeveer 200 miljoen jaar oud", soort: "fossiel", naam: "ammoniet", kleur: "#8a6a30" }; } },
     { naam: "vlinder-kaart", zet: (T) => { T.stand = "vlinders"; T.infoKaart = { titel: "Citroenvlinder", tekst: "Vliegt van maart tot juni.", soort: "vlinder", naam: "citroenvlinder", kleur: "#c06ab0" }; } },
@@ -336,6 +339,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
     "vlinders", "training", "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records",
     "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken",
     "stenen", "sterrenhemel", "boswinkel", "bewoners", "boswacht",
+    "herinneringen",
     "oudekaart", "eikels", "veren", "munten"]);
   const TOETSEN = ["escape", "enter", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "1", "2", "7"];
   const spel = laadSpel(412, 915);
@@ -362,6 +366,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
         // Terug naar de te testen toestand voor de volgende tik.
         T.stand = st.naam;
         T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null;
+        T.gastenboekOpen = false;
         if (st.zet) st.zet(T);
       }
     }

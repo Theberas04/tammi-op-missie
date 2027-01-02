@@ -39,6 +39,8 @@ const STANDS = [
   { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
   { naam: "certificaat" },
   { naam: "stenen" }, { naam: "sterrenhemel" }, { naam: "boswinkel" },
+  { naam: "herinneringen" },
+  { naam: "spelen+gastenboek", zet: (T) => { T.stand = "spelen"; T.gastenboekOpen = true; } },
   { naam: "oudekaart" }, { naam: "eikels" }, { naam: "veren" }, { naam: "munten" },
   { naam: "fossiel-kaart", zet: (T) => { T.stand = "fossielen"; T.infoKaart = { titel: "Ammoniet", tekst: "een inktvis met een huisje, ongeveer 200 miljoen jaar oud", soort: "fossiel", naam: "ammoniet", kleur: "#8a6a30" }; } },
   { naam: "veer-kaart", zet: (T) => { T.stand = "veren"; T.infoKaart = { titel: "Veer van de uil", tekst: "De uil is de oude uil van het bos die in de schemering jaagt.", soort: "veer", naam: "uil", kleur: "#4a6e8a" }; } },
@@ -202,6 +204,7 @@ function laadSpel(DB, DH) {
     const T = z.TammiOpname.stand();
     T.stand = stand;
     T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; T.infoKaart = null;
+    T.gastenboekOpen = false;
     if (zet) zet(T);
     if (rAF) rAF(Date.now());
     return teksten.slice();
