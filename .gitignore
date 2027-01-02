@@ -15,6 +15,11 @@ app/release.p12
 *.jks
 .signing/
 
+# Het opname-programma maakt lokaal een certificaat en een sleutel aan; die
+# horen nooit in een publieke repo, ook niet per ongeluk.
+tools/opname/*.pem
+tools/opname/opnamen/
+
 # Node
 node_modules/
 
