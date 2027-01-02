@@ -188,6 +188,54 @@
     return "Combo \xd7" + Math.min(n, 5);
   }
 
+  // ---------------------------------------------------------------- oorkonden (hoofdstuk-voltooiing)
+  var S_OORKONDEN = "tammi.oorkonden";
+  function oorkondGezien(hs) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_OORKONDEN) || "[]");
+      return lijst.indexOf(hs | 0) >= 0;
+    } catch (e) { return false; }
+  }
+  function markeerOorkonde(hs) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_OORKONDEN) || "[]");
+      if (lijst.indexOf(hs | 0) < 0) { lijst.push(hs | 0); localStorage.setItem(S_OORKONDEN, JSON.stringify(lijst)); }
+    } catch (e) { /* niets */ }
+  }
+
+  // ---------------------------------------------------------------- hoofdstuk-intro's (tussenfilmpje)
+  var S_INTROS = "tammi.intros";
+  function introGezien(hs) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_INTROS) || "[]");
+      return lijst.indexOf(hs | 0) >= 0;
+    } catch (e) { return false; }
+  }
+  function markeerIntro(hs) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_INTROS) || "[]");
+      if (lijst.indexOf(hs | 0) < 0) { lijst.push(hs | 0); localStorage.setItem(S_INTROS, JSON.stringify(lijst)); }
+    } catch (e) { /* niets */ }
+  }
+
+  // ---------------------------------------------------------------- schattenboek
+  var S_SCHATTENBOEK = "tammi.schattenboek";
+  var SCHAT_SOORTEN = ["bot", "bal", "speelgoed"];
+  function schatGevonden(soort) {
+    try {
+      var data = JSON.parse(localStorage.getItem(S_SCHATTENBOEK) || "{}");
+      var naam = SCHAT_SOORTEN[soort | 0] || "bot";
+      data[naam] = (data[naam] | 0) + 1;
+      localStorage.setItem(S_SCHATTENBOEK, JSON.stringify(data));
+    } catch (e) { /* niets */ }
+  }
+  function schattenboek() {
+    try {
+      var data = JSON.parse(localStorage.getItem(S_SCHATTENBOEK) || "{}");
+      return SCHAT_SOORTEN.map(function (naam) { return { naam: naam, aantal: data[naam] | 0 }; });
+    } catch (e) { return SCHAT_SOORTEN.map(function (naam) { return { naam: naam, aantal: 0 }; }); }
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -202,5 +250,12 @@
     comboLabel: comboLabel,
     WEETJES: WEETJES,
     DAGBOEK: DAGBOEK,
+    GEHEIME_BRIEVEN: BRIEVEN,
+    oorkondGezien: oorkondGezien,
+    markeerOorkonde: markeerOorkonde,
+    introGezien: introGezien,
+    markeerIntro: markeerIntro,
+    schatGevonden: schatGevonden,
+    schattenboek: schattenboek,
   };
 })();

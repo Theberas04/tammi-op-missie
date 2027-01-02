@@ -491,6 +491,10 @@
 
   window.TammiVoortgang.losCodes = losCodes;
   window.TammiVoortgang.vindCode = vindCode;
+  // Extra munten bijschrijven (voor dialoogkeuze 'snel')
+  window.TammiVoortgang.zetMunten = function (bij) {
+    if (bij > 0) { munten += bij; bewaarMunten(); }
+  };
 
   // ---------------------------------------------------------------- het contract
   window.Speelhal = {
