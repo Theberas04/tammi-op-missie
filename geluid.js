@@ -167,7 +167,8 @@
     stopMelodie();
     var hs = Math.max(0, Math.floor(Number(hoofdstuk) || 0));
     muziekHoofdstuk = hs;
-    muziekKring = melodieVoor(hs);
+    // Het deuntje krijgt meteen de klank van het weer van nu (regen lager, zon helderder).
+    muziekKring = weerMelodie(hs, muziekWeer);
     muziekPlek = 0;
     if (!aan || !muziek || !window.setInterval) return false;
     speelNootNui();
@@ -726,6 +727,276 @@
     return true;
   }
 
+  // ============================================================ v5.0: geluid en muziek als sfeer
+  // Acht verdiepingen, allemaal LIVE uit de oscillator (nog steeds geen bestanden).
+  // De tabellen hieronder staan los van het afspelen, zodat een gewone proef kan
+  // natrekken dat elke soort bestaat én dat ze echt van elkaar verschillen.
+
+  // ------------------------------------------------------------ 1. muziek die verandert met het weer
+  // Het deuntje van het hoofdstuk klinkt anders per weer: bij regen lager en rustiger
+  // (trager tempo, zachter), bij zon helderder (hoger), bij onweer met spanning (een
+  // lage dreun en een dissonante toon erbij). De naam vertelt wat je hoort.
+  var WEER_MUZIEK = {
+    droog:  { naam: "droog",  halveTonen: 0,  volumeFactor: 1.00, nootFactor: 1.00, golf: null,       spanning: false },
+    helder: { naam: "zon",    halveTonen: 4,  volumeFactor: 1.00, nootFactor: 0.94, golf: "triangle", spanning: false },
+    regen:  { naam: "regen",  halveTonen: -2, volumeFactor: 0.72, nootFactor: 1.32, golf: "sine",     spanning: false },
+    mist:   { naam: "mist",   halveTonen: -1, volumeFactor: 0.70, nootFactor: 1.22, golf: "sine",     spanning: false },
+    sneeuw: { naam: "sneeuw", halveTonen: 0,  volumeFactor: 0.82, nootFactor: 1.16, golf: "sine",     spanning: false },
+    wind:   { naam: "wind",   halveTonen: -1, volumeFactor: 0.86, nootFactor: 1.06, golf: null,       spanning: false },
+    onweer: { naam: "onweer", halveTonen: -3, volumeFactor: 0.80, nootFactor: 0.92, golf: "square",   spanning: true }
+  };
+  // De kleinste Stap-factor: één dissonante toon (een tritonus boven de grond) die
+  // tijdens onweer meedoet, zodat de muziek ongemakkelijk klinkt.
+  var ONWEER_NOTEN = [
+    { stap: -5, duur: 0.9 },
+    { stap: 6, duur: 0.9 }
+  ];
+  function weerMuziek(weer) { return WEER_MUZIEK[weer] || WEER_MUZIEK.droog; }
+  // Welke muziekstem hoort bij het weer van het spel? themaWeer komt uit het thema van
+  // een hoofdstuk (geen/regen/mist/sneeuw/gloed), dagWeer uit het weer van vandaag
+  // (droog/regen/mist/sneeuw/wind). Tijdens een flinke bui (onweer) klinkt spanning.
+  function weerMuziekCode(themaWeer, dagWeer, onweer) {
+    if (onweer) return "onweer";
+    var t = String(themaWeer || "").toLowerCase();
+    var d = String(dagWeer || "").toLowerCase();
+    if (d === "wind") return "wind";
+    if (d === "regen" || t === "regen") return "regen";
+    if (d === "mist" || t === "mist") return "mist";
+    if (d === "sneeuw" || t === "sneeuw") return "sneeuw";
+    if (t === "gloed") return "helder";
+    return "droog";
+  }
+  // De weer-melodie: het gewone deuntje van het hoofdstuk, maar verschoven en met een
+  // ander tempo/volume. Pure functie (geen audio), zodat een proef hem natrekt.
+  function weerMelodie(hoofdstuk, code) {
+    var m = melodieVoor(hoofdstuk);
+    var w = weerMuziek(code);
+    var factor = Math.pow(2, w.halveTonen / 12);
+    var noten = m.noten.map(function (f) { return Math.round(f * factor * 100) / 100; });
+    // De extra spanningstonen van het onweer komen erachter, één keer per kring.
+    if (w.spanning) {
+      for (var i = 0; i < ONWEER_NOTEN.length; i++) {
+        noten.push(Math.round(m.grond * Math.pow(2, ONWEER_NOTEN[i].stap / 12) * 100) / 100);
+      }
+    }
+    return {
+      noten: noten,
+      golf: w.golf || m.golf,
+      noot: Math.round(m.noot * w.nootFactor * 100) / 100,
+      volume: Math.round(m.volume * w.volumeFactor * 1000) / 1000,
+      grond: Math.round(m.grond * factor * 100) / 100,
+      weer: w.naam,
+      spanning: w.spanning
+    };
+  }
+  var muziekWeer = "droog";
+  function zetWeerMuziek(code) {
+    muziekWeer = String(code || "droog");
+    // Loopt de muziek nu? Dan meteen herrekenen, zodat het verschil hoorbaar is
+    // zonder dat je de missie opnieuw hoeft te beginnen.
+    if (muziekKring && muziekHoofdstuk >= 0) muziekKring = weerMelodie(muziekHoofdstuk, muziekWeer);
+    return muziekWeer;
+  }
+  function getWeerMuziek() { return muziekWeer; }
+
+  // ------------------------------------------------------------ 2. een eigen geluidje per dier
+  // Elk dier heeft een eigen klank met een eigen toonhoogte ÉN een eigen ritme. Zo hoor
+  // je wie er in de buurt is, ook zonder hem te zien. Twee dieren delen nooit allebei.
+  var DIEREN_GELUID = {
+    eekhoorn:   { naam: "Sven",        noten: [2100, 2600, 3000], golf: "triangle", duur: 0.05, ritme: [0, 0.08, 0.16], vol: 0.05 },
+    wasbeer:    { naam: "Boris",       noten: [180, 150],        golf: "sawtooth", duur: 0.14, ritme: [0, 0.18],       vol: 0.05 },
+    uil:        { naam: "De oude uil", noten: [330, 294],        golf: "sine",     duur: 0.40, ritme: [0, 0.55],       vol: 0.06 },
+    hondenjong: { naam: "Vlek",        noten: [520, 660],        golf: "square",   duur: 0.10, ritme: [0, 0.16],       vol: 0.06 },
+    haas:       { naam: "De haas",     noten: [1800],            golf: "sine",     duur: 0.06, ritme: [0],              vol: 0.05 },
+    specht:     { naam: "De specht",   noten: [900, 900, 900, 900], golf: "square", duur: 0.03, ritme: [0, 0.05, 0.1, 0.15], vol: 0.05 },
+    reiger:     { naam: "De reiger",   noten: [260],             golf: "sawtooth", duur: 0.20, ritme: [0],              vol: 0.045 },
+    eenden:     { naam: "De eenden",   noten: [400, 350],        golf: "square",   duur: 0.12, ritme: [0, 0.18],       vol: 0.06 },
+    egel:       { naam: "De egel",     noten: [600, 450],        golf: "triangle", duur: 0.06, ritme: [0, 0.10],       vol: 0.04 },
+    roodborst:  { naam: "Het roodborstje", noten: [2600, 3200, 2600], golf: "sine", duur: 0.05, ritme: [0, 0.10, 0.20], vol: 0.05 },
+    das:        { naam: "De das",      noten: [130, 110],        golf: "sawtooth", duur: 0.18, ritme: [0, 0.22],       vol: 0.05 },
+    vos:        { naam: "Het vossenjong", noten: [700, 900],     golf: "triangle", duur: 0.08, ritme: [0, 0.12],       vol: 0.05 },
+    lam:        { naam: "Het lammetje", noten: [500, 620],        golf: "sine",     duur: 0.18, ritme: [0, 0.24],       vol: 0.05 },
+    libelle:    { naam: "De libelle",  noten: [1200, 1120, 1200], golf: "triangle", duur: 0.05, ritme: [0, 0.07, 0.15], vol: 0.032 }
+  };
+  function dierKlank(soort) { return DIEREN_GELUID[soort] || null; }
+  function dierenGeluid() { return Object.keys(DIEREN_GELUID); }
+  function speelDier(soort, sterkte) {
+    if (!aan || !wakkerGemaakt) return false;
+    var cfg = DIEREN_GELUID[soort];
+    if (!cfg) return false;
+    var c = context();
+    if (!c) return false;
+    var v = Math.max(0.02, Math.min(1, Number(sterkte) || 1));
+    var t0 = c.currentTime + 0.01;
+    for (var i = 0; i < cfg.noten.length; i++) {
+      toon(c, cfg.noten[i], cfg.golf, cfg.vol * v, t0 + (cfg.ritme[i] || 0), cfg.duur);
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------ 3. het tikken van regen op bladeren
+  // Sta je onder een boom, dan tikt de regen hoog en fel op de bladeren; loop je de open
+  // plek op, dan klinkt het lager en doffer op de grond. Het verschil zit in het filter
+  // (hoog tegen laag) en in hoe dicht de tikken op elkaar vallen.
+  var REGEN_TIK = {
+    blad:  { freq: 5400, filter: "highpass", vol: 0.030, lengte: 0.022, tikken: 4, tussen: 0.045 },
+    grond: { freq: 1300, filter: "lowpass",  vol: 0.040, lengte: 0.055, tikken: 3, tussen: 0.10 }
+  };
+  function regenKlank(plek) { return REGEN_TIK[plek] || REGEN_TIK.grond; }
+  function regenTik(plek) {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var cfg = REGEN_TIK[plek] || REGEN_TIK.grond;
+    var t0 = c.currentTime + 0.005;
+    for (var i = 0; i < cfg.tikken; i++) {
+      var w = t0 + i * cfg.tussen;
+      ruisStoot(c, w, cfg.lengte, cfg.freq + (Math.random() * 400 - 200), cfg.filter, cfg.vol);
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------ 4. wind die door het gras gaat
+  // Op een open plek met hoog gras ruist de wind laag en breed door het gras; tussen de
+  // bomen klinkt de wind hoger, alsof hij door de takken strijkt.
+  var WIND_LAAG = {
+    gras:   { freq: 520,  q: 0.6, filter: "lowpass",  vol: 0.050, lengte: 1.4 },
+    takken: { freq: 2200, q: 1.4, filter: "bandpass", vol: 0.035, lengte: 1.0 }
+  };
+  function windKlank(plek) { return WIND_LAAG[plek] || WIND_LAAG.gras; }
+  function windDoor(plek) {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var cfg = WIND_LAAG[plek] || WIND_LAAG.gras;
+    var t0 = c.currentTime + 0.01;
+    var bron = c.createBufferSource();
+    bron.buffer = maakRuis(c, cfg.lengte);
+    var f = c.createBiquadFilter();
+    f.type = cfg.filter; f.frequency.value = cfg.freq; if (f.Q) f.Q.value = cfg.q;
+    var g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(cfg.vol, t0 + 0.35);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + cfg.lengte);
+    bron.connect(f); f.connect(g); g.connect(c.destination);
+    bron.start(t0); bron.stop(t0 + cfg.lengte + 0.05);
+    return true;
+  }
+
+  // ------------------------------------------------------------ 5. een kerkklok die het uur slaat
+  // Ver in de verte slaat af en toe een kerkklok. Hij slaat het uur: twaalf uur is twaalf
+  // slagen, middernacht ook twaalf. Elke slag is een klok (grondtoon plus een kwint
+  // erboven) die langzaam wegsterft. Het spel laat hem alleen horen als het rustig is.
+  var KLOK = { grond: 262, kwint: 1.5, golf: "sine", volume: 0.09, slagLengte: 1.1, tussen: 1.5 };
+  function klokSlagen(uur) {
+    var u = Math.floor(Number(uur) || 0);
+    u = ((u % 12) + 12) % 12;
+    return u === 0 ? 12 : u;
+  }
+  function kerkklok(uur) {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var n = klokSlagen(uur);
+    var t0 = c.currentTime + 0.05;
+    for (var i = 0; i < n; i++) {
+      var w = t0 + i * KLOK.tussen;
+      toon(c, KLOK.grond, KLOK.golf, KLOK.volume, w, KLOK.slagLengte);
+      // de kwint erboven maakt het een echte klok in plaats van een toeter
+      toon(c, Math.round(KLOK.grond * KLOK.kwint), KLOK.golf, KLOK.volume * 0.5, w, KLOK.slagLengte * 0.8);
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------ 6. stilte in de ochtend
+  // In de vroege ochtend (vijf tot acht uur) is er even alleen vogelgezang en nog geen
+  // muziek. Na een poosje komt de muziek langzaam terug.
+  var OCHTEND_STILTE_SECONDEN = 18;
+  function isOchtend(uur) {
+    var u = Math.floor(Number(uur));
+    if (isNaN(u)) return false;
+    return u >= 5 && u < 8;
+  }
+
+  // ------------------------------------------------------------ 7. zachte muziek om bij te slapen
+  // Een langzaam, laag, heel zacht deuntje in mineur-pentatonisch. Na een kwartier gaat
+  // het vanzelf uit. Staat standaard UIT (het spel vraagt erom via de instellingen).
+  var SLAAP = {
+    naam: "Zachte muziek",
+    grond: 130.81,                 // C3: laag en lief
+    ladder: [0, 3, 5, 7, 10, 12],
+    golf: "sine",
+    noot: 1.6,                     // langzaam
+    volume: 0.028,                 // heel zacht
+    duurSeconden: 900              // na vijftien minuten vanzelf uit
+  };
+  function slaapMelodie() {
+    var noten = SLAAP.ladder.map(function (stap) {
+      return Math.round(SLAAP.grond * Math.pow(2, stap / 12) * 100) / 100;
+    });
+    return { noten: noten, golf: SLAAP.golf, noot: SLAAP.noot, volume: SLAAP.volume, grond: SLAAP.grond };
+  }
+  function slaapDuur() { return SLAAP.duurSeconden; }
+  var slaapTikker = null;
+  var slaapStop = null;
+  var slaapPlek = 0;
+  function speelSlaapNoot() {
+    if (!aan || !slaapTikker) return false;
+    var c = context();
+    if (!c || !wakkerGemaakt) return false;
+    var m = slaapMelodie();
+    var noot = m.noten[slaapPlek % m.noten.length];
+    slaapPlek++;
+    toon(c, noot, m.golf, m.volume, c.currentTime + 0.02, m.noot * 0.92);
+    return true;
+  }
+  function startSlaapMuziek() {
+    stopSlaapMuziek();
+    if (!aan || !window.setInterval) return false;
+    var m = slaapMelodie();
+    slaapPlek = 0;
+    speelSlaapNoot();
+    slaapTikker = window.setInterval(speelSlaapNoot, Math.round(m.noot * 1000));
+    // Na verloop van tijd gaat het vanzelf weer uit.
+    if (window.setTimeout) {
+      slaapStop = window.setTimeout(function () { stopSlaapMuziek(); }, slaapDuur() * 1000);
+    }
+    return true;
+  }
+  function stopSlaapMuziek() {
+    if (slaapTikker && window.clearInterval) window.clearInterval(slaapTikker);
+    if (slaapStop && window.clearTimeout) window.clearTimeout(slaapStop);
+    slaapTikker = null;
+    slaapStop = null;
+    return true;
+  }
+  function speeltSlaapMuziek() { return !!slaapTikker; }
+
+  // ------------------------------------------------------------ 8. een geluid bij elke mijlpaal
+  // Hetzelfde soort mijlpaal klinkt altijd hetzelfde, zodat je hem leert herkennen.
+  var MIJLPALEN = {
+    medaille:   { noten: [659, 880, 1109, 1319], golf: "sine",     duur: 0.60, vol: 0.14 },
+    plankje:    { noten: [392, 523, 659],        golf: "triangle", duur: 0.40, vol: 0.13 },
+    standbeeld: { noten: [262, 330, 392, 523, 659], golf: "triangle", duur: 0.70, vol: 0.14 },
+    feestdag:   { noten: [523, 659, 784, 659, 1047], golf: "square", duur: 0.55, vol: 0.13 },
+    driesters:  { noten: [880, 1109, 1319, 1760], golf: "sine",     duur: 0.50, vol: 0.13 }
+  };
+  function mijlpaalKlank(soort) { return MIJLPALEN[soort] || null; }
+  function mijlpalen() { return Object.keys(MIJLPALEN); }
+  function speelMijlpaal(soort) {
+    if (!aan || !wakkerGemaakt) return false;
+    var cfg = MIJLPALEN[soort];
+    if (!cfg) return false;
+    var c = context();
+    if (!c) return false;
+    var t0 = c.currentTime + 0.01;
+    var per = cfg.duur / cfg.noten.length;
+    for (var i = 0; i < cfg.noten.length; i++) {
+      toon(c, cfg.noten[i], cfg.golf, cfg.vol, t0 + i * per, per);
+    }
+    return true;
+  }
+
   var inBrowser = typeof window !== "undefined" && !!window.addEventListener;
   if (inBrowser) {
     window.TammiGeluid = {
@@ -778,7 +1049,41 @@
       startBaasMuziek: startBaasMuziek,
       stopBaasMuziek: stopBaasMuziek,
       speeltBaasMuziek: speeltBaasMuziek,
-      baasMelodie: baasMelodieVoor
+      baasMelodie: baasMelodieVoor,
+      // v5.0: acht geluidsverdiepingen — allemaal LIVE uit de oscillator.
+      // 1. muziek die verandert met het weer.
+      weerMuziekCode: weerMuziekCode,
+      weerMelodie: weerMelodie,
+      weerMuziek: weerMuziek,
+      zetWeerMuziek: zetWeerMuziek,
+      huidigWeerMuziek: getWeerMuziek,
+      // 2. een eigen geluidje per dier.
+      speelDier: speelDier,
+      dierKlank: dierKlank,
+      dierenGeluid: dierenGeluid,
+      // 3. het tikken van de regen op bladeren of grond.
+      regenTik: regenTik,
+      regenKlank: regenKlank,
+      // 4. de wind door het gras of door de takken.
+      windDoor: windDoor,
+      windKlank: windKlank,
+      // 5. een kerkklok die het uur slaat.
+      kerkklok: kerkklok,
+      klokSlagen: klokSlagen,
+      klok: function () { return { grond: KLOK.grond, volume: KLOK.volume }; },
+      // 6. stilte in de ochtend.
+      isOchtend: isOchtend,
+      ochtendStilteSeconden: function () { return OCHTEND_STILTE_SECONDEN; },
+      // 7. zachte muziek om bij te slapen (gaat vanzelf uit).
+      startSlaapMuziek: startSlaapMuziek,
+      stopSlaapMuziek: stopSlaapMuziek,
+      speeltSlaapMuziek: speeltSlaapMuziek,
+      slaapMelodie: slaapMelodie,
+      slaapDuur: slaapDuur,
+      // 8. een geluid bij elke mijlpaal.
+      speelMijlpaal: speelMijlpaal,
+      mijlpaalKlank: mijlpaalKlank,
+      mijlpalen: mijlpalen
     };
 
     // Zodra de speler iets aanraakt mag er geluid zijn.
@@ -802,7 +1107,29 @@
       stappen: Object.keys(STAPPEN),
       baasMelodieVoor: baasMelodieVoor,
       BAZEN: BAZEN,
-      EINDBAAS: EINDBAAS
+      EINDBAAS: EINDBAAS,
+      // v5.0: de acht geluidsverdiepingen (pure tabellen en functies voor de proeven).
+      WEER_MUZIEK: WEER_MUZIEK,
+      weerMuziek: weerMuziek,
+      weerMelodie: weerMelodie,
+      weerMuziekCode: weerMuziekCode,
+      DIEREN_GELUID: DIEREN_GELUID,
+      dierKlank: dierKlank,
+      dierenGeluid: dierenGeluid,
+      REGEN_TIK: REGEN_TIK,
+      regenKlank: regenKlank,
+      WIND_LAAG: WIND_LAAG,
+      windKlank: windKlank,
+      KLOK: KLOK,
+      klokSlagen: klokSlagen,
+      OCHTEND_STILTE_SECONDEN: OCHTEND_STILTE_SECONDEN,
+      isOchtend: isOchtend,
+      SLAAP: SLAAP,
+      slaapMelodie: slaapMelodie,
+      slaapDuur: slaapDuur,
+      MIJLPALEN: MIJLPALEN,
+      mijlpaalKlank: mijlpaalKlank,
+      mijlpalen: mijlpalen
     };
   }
 })();

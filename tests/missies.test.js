@@ -2774,3 +2774,167 @@ test("de gedichten staan in het scherm bieb", () => {
   assert.ok(SPEL.includes("T.gedichtLees"), "de bieb hoort het open gedicht te onthouden");
   assert.ok(SPEL.includes("markeerGedichtGelezen"), "een gelezen gedicht hoort een vinkje te krijgen");
 });
+
+// ---------------------------------------------------------------- v5.0: geluid en muziek als sfeer (acht verdiepingen)
+
+test("1. de muziek verandert met het weer: regen lager en rustiger, zon helderder, onweer met spanning", () => {
+  const droog = GELUID.weerMelodie(0, "droog");
+  const basis = GELUID.melodieVoor(0);
+  assert.deepStrictEqual(droog.noten, basis.noten, "zonder weer blijft het gewone deuntje staan");
+
+  const regen = GELUID.weerMelodie(0, "regen");
+  assert.ok(regen.noten[0] < droog.noten[0], "in de regen klinkt het deuntje lager");
+  assert.ok(regen.noot > droog.noot, "in de regen gaat het deuntje rustiger (trager)");
+  assert.ok(regen.volume < droog.volume, "in de regen is de muziek zachter");
+
+  const helder = GELUID.weerMelodie(0, "helder");
+  assert.ok(helder.noten[0] > droog.noten[0], "bij zon klinkt het deuntje helderder (hoger)");
+  assert.strictEqual(GELUID.weerMuziekCode("gloed", "droog", false), "helder", "'gloed' is zon");
+
+  const onweer = GELUID.weerMelodie(0, "onweer");
+  assert.strictEqual(onweer.spanning, true, "onweer hoort spanning te hebben");
+  assert.ok(onweer.noten.length > droog.noten.length, "onweer heeft extra spanningstonen");
+  assert.strictEqual(GELUID.weerMuziekCode("regen", "regen", true), "onweer", "een flinke bui is onweer");
+
+  // Elke weerstem heeft zijn eigen vingerafdruk (klinkt echt anders).
+  const vinger = new Set();
+  for (const code of ["droog", "helder", "regen", "mist", "sneeuw", "wind", "onweer"]) {
+    const m = GELUID.weerMelodie(0, code);
+    vinger.add(code + "|" + m.golf + "|" + m.noot + "|" + m.noten.join(","));
+  }
+  assert.strictEqual(vinger.size, 7, "zeven weerstemmen horen allemaal anders te klinken");
+  assert.ok(GELUID.weerMuziekCode("mist", "droog", false) === "mist", "mist is mist");
+  assert.ok(GELUID.weerMuziekCode("geen", "wind", false) === "wind", "wind van vandaag is wind");
+});
+
+test("2. elk dier heeft een eigen geluidje met eigen toonhoogte én eigen ritme", () => {
+  // De dieren uit de opdracht staan er allemaal in.
+  const verplicht = ["eekhoorn", "wasbeer", "uil", "hondenjong", "haas", "specht", "reiger",
+    "eenden", "egel", "roodborst", "das"];
+  for (const dier of verplicht) {
+    assert.ok(GELUID.dierKlank(dier), `geluid.js hoort een geluidje voor ${dier} te hebben`);
+    assert.ok(GELUID.dierKlank(dier).naam, `${dier} hoort een naam te hebben`);
+  }
+  // Twee dieren delen nooit allebei: toonhoogte, golfvorm én ritme samen zijn uniek.
+  const vinger = new Set();
+  for (const dier of GELUID.dierenGeluid()) {
+    const k = GELUID.dierKlank(dier);
+    vinger.add(k.golf + "|" + k.noten.join(",") + "|" + k.ritme.join(","));
+  }
+  assert.strictEqual(vinger.size, GELUID.dierenGeluid().length,
+    "geen twee dieren mogen hetzelfde klinken");
+  // Ze verschillen ook echt in toonhoogte: een mus fluit hoger dan een das gromt.
+  assert.ok(GELUID.dierKlank("roodborst").noten[0] > GELUID.dierKlank("das").noten[0]);
+  assert.ok(GELUID.dierKlank("eekhoorn").noten[0] > GELUID.dierKlank("uil").noten[0]);
+});
+
+test("3. regen tikt anders op bladeren dan op de grond", () => {
+  const blad = GELUID.regenKlank("blad");
+  const grond = GELUID.regenKlank("grond");
+  assert.ok(blad.freq > grond.freq, "op de bladeren tikt de regen hoger dan op de grond");
+  assert.strictEqual(blad.filter, "highpass", "op de bladeren: een fel hoog geluid");
+  assert.strictEqual(grond.filter, "lowpass", "op de grond: een dof laag geluid");
+  assert.notStrictEqual(blad.lengte, grond.lengte, "ook de lengte van de tik verschilt");
+  // De regel in spel.js kiest echt tussen blad en grond.
+  assert.ok(SPEL.includes("function onderBoom") && SPEL.includes('"blad" : "grond"'),
+    "het spel hoort te kiezen tussen regen op bladeren en regen op de grond");
+});
+
+test("4. de wind klinkt anders door het gras dan door de takken", () => {
+  const gras = GELUID.windKlank("gras");
+  const takken = GELUID.windKlank("takken");
+  assert.ok(gras.freq < takken.freq, "door het gras ruist de wind lager dan door de takken");
+  assert.strictEqual(gras.filter, "lowpass", "gras: een laag, breed geruis");
+  assert.strictEqual(takken.filter, "bandpass", "takken: een hoger, smaller geruis");
+  assert.ok(SPEL.includes("function openPlekMetGras") && SPEL.includes('"gras" : "takken"'),
+    "het spel hoort te kiezen tussen wind door gras en wind door takken");
+});
+
+test("5. de kerkklok slaat het uur, met twaalf slagen voor twaalf uur en middernacht", () => {
+  assert.strictEqual(GELUID.klokSlagen(1), 1);
+  assert.strictEqual(GELUID.klokSlagen(7), 7);
+  assert.strictEqual(GELUID.klokSlagen(12), 12);
+  assert.strictEqual(GELUID.klokSlagen(13), 1, "na twaalf uur begint het opnieuw");
+  assert.strictEqual(GELUID.klokSlagen(17), 5);
+  assert.strictEqual(GELUID.klokSlagen(0), 12, "middernacht slaat twaalf keer");
+  assert.ok(GELUID.KLOK.grond > 0 && GELUID.KLOK.volume > 0, "de klok heeft een echte toon en klank");
+  // In het spel slaat hij alleen als het rustig is en niet tijdens een baasgevecht of regen.
+  assert.ok(SPEL.includes("function bosKlankStap") && SPEL.includes("GELUID.kerkklok"),
+    "het spel hoort de kerkklok af te spelen");
+  assert.ok(/var rustig = !isBaas && !regentNu\(\);/.test(SPEL),
+    "de klok hoort alleen te slaan als het rustig is");
+});
+
+test("6. in de vroege ochtend is het even stil (alleen vogels), daarna komt de muziek terug", () => {
+  assert.strictEqual(GELUID.isOchtend(5), true, "vijf uur is vroeg");
+  assert.strictEqual(GELUID.isOchtend(6), true);
+  assert.strictEqual(GELUID.isOchtend(7), true);
+  assert.strictEqual(GELUID.isOchtend(8), false, "acht uur is niet meer vroeg");
+  assert.strictEqual(GELUID.isOchtend(12), false);
+  assert.strictEqual(GELUID.isOchtend(4), false, "vier uur telt niet mee");
+  assert.ok(GELUID.OCHTEND_STILTE_SECONDEN > 0, "de stilte hoort een poosje te duren");
+  // Het spel start in de ochtend alleen vogels en begint de muziek daarna.
+  assert.ok(SPEL.includes("ochtendStilte") && SPEL.includes('startAchtergrond("vogels")'),
+    "in de ochtend hoort het spel eerst alleen vogels te laten horen");
+  assert.ok(SPEL.includes("De muziek komt weer op gang"),
+    "de muziek hoort na de ochtendstilte weer op gang te komen");
+});
+
+test("7. de zachte muziek staat standaard UIT en gaat vanzelf uit", () => {
+  const api = laadInst();
+  assert.strictEqual(api.slaapmuziek(), false, "zachte muziek hoort standaard UIT te staan");
+  api.zetSlaapmuziek(true);
+  assert.strictEqual(api.slaapmuziek(), true, "je kunt hem aanzetten");
+  api.zetSlaapmuziek(false);
+  assert.strictEqual(api.slaapmuziek(), false, "en weer uitzetten");
+  // De schakelaar staat in het instellingenpaneel.
+  assert.ok(PAGINA.includes("inst-slaapmuziek"), "het paneel hoort een schakelaar voor de zachte muziek te hebben");
+  assert.ok(SCHIL.includes("startSlaapMuziek") && SCHIL.includes("stopSlaapMuziek"),
+    "de schil hoort de zachte muziek aan en uit te zetten");
+  // De muziek is zacht en gaat vanzelf uit.
+  assert.ok(GELUID.slaapDuur() > 0, "de zachte muziek gaat na een tijdje vanzelf uit");
+  assert.strictEqual(GELUID.SLAAP.duurSeconden, GELUID.slaapDuur());
+  assert.ok(GELUID.slaapMelodie().volume < 0.05, "de zachte muziek is echt zacht");
+  assert.ok(GELUID.slaapMelodie().noot >= 1.0, "de zachte muziek is langzaam");
+  assert.ok(GELUID_BRON.includes("setTimeout(function () { stopSlaapMuziek(); }"),
+    "de zachte muziek hoort zichzelf na een tijdje uit te zetten");
+});
+
+test("8. bij elke mijlpaal hoort een eigen, herkenbaar geluidje", () => {
+  for (const soort of ["medaille", "plankje", "standbeeld", "feestdag", "driesters"]) {
+    assert.ok(GELUID.mijlpaalKlank(soort), `geluid.js hoort een geluidje voor de mijlpaal ${soort} te hebben`);
+  }
+  // Hetzelfde soort mijlpaal klinkt altijd hetzelfde, en de soorten verschillen van elkaar.
+  const vinger = new Set();
+  for (const soort of GELUID.mijlpalen()) {
+    const k = GELUID.mijlpaalKlank(soort);
+    vinger.add(k.golf + "|" + k.noten.join(","));
+  }
+  assert.strictEqual(vinger.size, GELUID.mijlpalen().length,
+    "elk soort mijlpaal hoort zijn eigen geluidje te hebben");
+  assert.deepStrictEqual(GELUID.mijlpaalKlank("medaille"), GELUID.mijlpaalKlank("medaille"),
+    "hetzelfde soort mijlpaal klinkt altijd hetzelfde");
+  // Het spel speelt ze echt af op de juiste momenten.
+  for (const koppel of ['speelMijlpaal("plankje")', 'speelMijlpaal("standbeeld")',
+    'speelMijlpaal("feestdag")', 'speelMijlpaal("driesters")']) {
+    assert.ok(SPEL.includes(koppel), `het spel hoort ${koppel} af te spelen`);
+  }
+});
+
+test("9. de acht geluidsverdiepingen staan in de synthesizer en het spel speelt ze af", () => {
+  for (const fn of ["function weerMelodie", "function speelDier", "function regenTik",
+    "function windDoor", "function kerkklok", "function isOchtend", "function startSlaapMuziek",
+    "function speelMijlpaal"]) {
+    assert.ok(GELUID_BRON.includes(fn), `geluid.js hoort ${fn} te hebben`);
+  }
+  for (const koppel of ["speelDier: speelDier", "regenTik: regenTik", "windDoor: windDoor",
+    "kerkklok: kerkklok", "speelMijlpaal: speelMijlpaal", "zetWeerMuziek: zetWeerMuziek"]) {
+    assert.ok(GELUID_BRON.includes(koppel), `geluid.js hoort ${koppel} aan te bieden`);
+  }
+  assert.ok(SPEL.includes("function bosKlankStap") && SPEL.includes("bosKlankStap(dt)"),
+    "het spel hoort de omgeving te laten klinken in de spelstap");
+  assert.ok(SPEL.includes("huidigWeerCode") && SPEL.includes("GELUID.zetWeerMuziek"),
+    "het spel hoort de muziek op het weer te zetten");
+  // Alles blijft uit de oscillator komen: geen geluidsbestanden.
+  assert.ok(!/\.mp3|\.wav|\.ogg/i.test(GELUID_BRON), "er horen geen geluidsbestanden te zijn");
+});

@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.9.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-5.0.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,36 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 5.0.0 — geluid en muziek als sfeer: acht verdiepingen
+
+Het bos klinkt nu echt anders per plek, per uur en per dier. Alles komt nog steeds uit de
+bestaande synthesizer in `geluid.js` — **geen enkel geluidsbestand**, dus de app blijft
+volledig offline.
+
+* **1. Muziek die verandert met het weer.** Het deuntje van het hoofdstuk past zich aan het
+  weer aan: bij regen klinkt het lager, rustiger en zachter, bij zon juist helderder, en
+  tijdens een flinke bui (onweer) komt er spanning in de muziek (een lage, dissonante toon).
+  Het verschil is hoorbaar zonder schreeuwerig te worden.
+* **2. Een eigen geluidje per dier.** Elk dier heeft zijn eigen klank met een eigen toonhoogte
+  én een eigen ritme: Sven (snel hoog getjilp), Boris (laag geknor), de oude uil (oehoe),
+  Vlek (blafjes), de haas, de specht, de reiger, de eenden, de egel, het roodborstje en de das.
+  Je hoort wie er in de buurt is, ook als je hem niet ziet; hoe dichterbij, hoe harder.
+* **3. Het tikken van regen op bladeren.** Sta je onder een boom terwijl het regent, dan tikt de
+  regen hoog en fel op de bladeren; loop je de open plek op, dan klinkt het lager en doffer op
+  de grond.
+* **4. Wind die door het gras gaat.** Op een open plek met hoog gras (zomer) ruist de wind laag
+  en breed door het gras; tussen de bomen klinkt hij hoger, alsof hij door de takken strijkt.
+* **5. Een kerkklok die het uur slaat.** Ver in de verte slaat af en toe een kerkklok het uur
+  (twaalf slagen om twaalf uur, twaalf om middernacht). Hij slaat alleen als het rustig is:
+  niet tijdens een baasgevecht en niet in de regen.
+* **6. Stilte in de ochtend.** In de vroege ochtend (vijf tot acht uur) is het eerst even stil —
+  alleen vogels, nog geen muziek. Na een poosje komt de muziek langzaam weer op gang.
+* **7. Zachte muziek om bij te slapen.** In het instellingenpaneel zit een schakelaar voor een
+  rustig, laag, heel zacht deuntje dat na een kwartier vanzelf uitgaat. Staat **standaard UIT**.
+* **8. Een geluid bij elke mijlpaal.** Bij een mijlpaal (medaille, plankje bij de oude eik,
+  standbeeld, feestdag of drie sterren in één missie) hoor je een kort, herkenbaar geluidje.
+  Hetzelfde soort mijlpaal klinkt altijd hetzelfde, zodat je het leert herkennen.
 
 ## Wat is nieuw in 4.9.0 — het jaar rond: zes verdiepingen
 

@@ -3306,6 +3306,96 @@
     var th = themaNu();
     return !!(th && th.weer === "regen");
   }
+  // ---------------------------------------------------------------- geluid van de omgeving (v5.0)
+  // Is Tammi onder een boom? Dan tikt de regen hoog op de bladeren; op de open plek klinkt
+  // het lager op de grond. We kijken naar de dichtstbijzijnde boom in het decor.
+  function onderBoom() {
+    var t = T.tammi;
+    for (var i = 0; i < T.decor.length; i++) {
+      var d = T.decor[i];
+      if (d.t !== "boom") continue;
+      if (Math.abs(d.x - t.x) < 72 && Math.abs(d.y - t.y) < 72) return true;
+    }
+    return false;
+  }
+  // Open plek met hoog gras (zomer): dan ruist de wind laag door het gras in plaats van
+  // hoger door de takken. Hoog gras is er alleen in de zomer (seizoensuiterlijk 'hoogGras').
+  function openPlekMetGras() {
+    if (!seizoenUitzicht("hoogGras")) return false;
+    return !onderBoom();
+  }
+  // Het weer bepaalt de klank van het deuntje. Tijdens een flinke bui (onweer) komt er
+  // spanning in de muziek. De tabel en de regel staan in geluid.js.
+  function huidigWeerCode() {
+    if (!GELUID || !GELUID.weerMuziekCode) return "droog";
+    var th = themaNu();
+    return GELUID.weerMuziekCode(th ? th.weer : "geen", T.dagWeer, !!T.flinkeBui);
+  }
+  // v5.0: de omgeving klinkt mee — regen op bladeren of grond, wind door gras of takken,
+  // een kerkklok in de verte en de dieren in de buurt. Alles uit de synthesizer.
+  function bosKlankStap(dt) {
+    // 1. de regen tikt: onder een boom hoog op de bladeren, op de open plek lager op de grond
+    if (regentNu()) {
+      T.regenKlankTijd = (T.regenKlankTijd || 0) + dt;
+      if (T.regenKlankTijd >= 0.9) {
+        T.regenKlankTijd = 0;
+        if (GELUID && GELUID.regenTik) GELUID.regenTik(onderBoom() ? "blad" : "grond");
+      }
+    } else {
+      T.regenKlankTijd = 1.1;   // bij een volgende bui begint het snel
+    }
+    // 2. de wind ruist: op de open plek met hoog gras laag, tussen de bomen hoger
+    T.windKlankTijd = (T.windKlankTijd || 0) + dt;
+    if (T.windKlankTijd >= 11) {
+      T.windKlankTijd = 0;
+      if (GELUID && GELUID.windDoor) GELUID.windDoor(openPlekMetGras() ? "gras" : "takken");
+    }
+    // 3. de kerkklok in de verte: alleen als het rustig is (geen baas, niet in de regen) en
+    //    alleen als het uur net verspringt.
+    var uur = uurNu();
+    if (T.klokUur !== uur) {
+      var isBaas = !!(MISSIES[T.mi] && (MISSIES[T.mi].baas || T.eindbaasActief));
+      var rustig = !isBaas && !regentNu();
+      T.klokUur = uur;
+      if (rustig && GELUID && GELUID.kerkklok) GELUID.kerkklok(uur);
+    }
+    // 4. de dieren in de buurt laten hun eigen geluid horen, ook als je ze niet ziet.
+    dierGeluidStap(dt);
+  }
+  // Welk dier is het dichtst bij? Dat dier laat zijn eigen geluid horen, zachter naarmate
+  // het verder weg is. Er is een korte wachttijd tussen twee geluidjes.
+  function dierGeluidStap(dt) {
+    if (!GELUID || !GELUID.speelDier) return;
+    var t = T.tammi, besteAf = 1e9, soort = null;
+    function kijk(ent, s, straal) {
+      if (!ent || typeof ent.x !== "number") return;
+      var af = afstand(t.x, t.y, ent.x, ent.y);
+      if (af < straal && af < besteAf) { besteAf = af; soort = s; }
+    }
+    kijk(T.haas, "haas", 460);
+    kijk(T.reiger, "reiger", 460);
+    kijk(T.eenden && T.eenden.kop, "eenden", 460);
+    kijk(T.specht, "specht", 460);
+    kijk(T.vos, "vos", 460);
+    kijk(T.das, "das", 460);
+    kijk(T.sven, "eekhoorn", 460);
+    if (T.seizoenDier) kijk(T.seizoenDier, T.seizoenDier.soort, 460);
+    // De bezoekers uit de verhaallijn (Sven, Boris, de oude uil, Vlek) hebben voorrang:
+    // zie je ze lopen, dan hoor je meteen wie het is.
+    if (T.bezoeker && T.bezoeker.naam) {
+      var nm = T.bezoeker.naam;
+      var vsoort = (nm === "sven") ? "eekhoorn" : (nm === "boris") ? "wasbeer"
+        : (nm === "uil") ? "uil" : (nm === "vlek") ? "hondenjong" : nm;
+      if (GELUID.dierKlank && GELUID.dierKlank(vsoort)) { soort = vsoort; besteAf = Math.min(besteAf, 260); }
+    }
+    T.dierKlankTijd = (T.dierKlankTijd || 0) + dt;
+    if (T.dierKlankTijd >= 3.2 && soort) {
+      T.dierKlankTijd = 0;
+      var sterkte = Math.max(0.15, 1 - besteAf / 460);
+      GELUID.speelDier(soort, sterkte);
+    }
+  }
+
   // De twee lopen van de beek: de oude loop en de nieuwe loop na een regenbui. Ze
   // wijken flink van elkaar af, zodat je meteen ziet dat hij anders loopt.
   function beekPaden() {
@@ -10172,6 +10262,13 @@
     sfeerDetails2Stap(dt);
     // v4.9: het jaar rond — bloesem, vallende eikels, wuivend gras en het ijs op de plas.
     seizoenVerdiepingStap(dt);
+    // v5.0: de omgeving klinkt mee (regen, wind, kerkklok, dieren in de buurt).
+    bosKlankStap(dt);
+    // v5.0: in de vroege ochtend komt de muziek na een poosje langzaam terug.
+    if (T.ochtendStilte > 0) {
+      T.ochtendStilte = Math.max(0, T.ochtendStilte - dt);
+      if (T.ochtendStilte === 0) { startMissieMuziek(); meldKort("De muziek komt weer op gang."); }
+    }
 
     // Natuur: bladeren dwarrelen, pluisjes zweven, kevers schieten weg, vogel vliegt.
     for (var bli = 0; bli < T.bladeren.length; bli++) {
@@ -10413,11 +10510,18 @@
               for (var nmi = 0; nmi < nieuwPlankje.length; nmi++) {
                 window.TammiExtra.plankjeZet(nieuwPlankje[nmi].id, naamVan());
               }
-              if (nieuwPlankje.length) meldKort("Een plankje met je naam bij de oude eik!");
+              if (nieuwPlankje.length) {
+                meldKort("Een plankje met je naam bij de oude eik!");
+                if (GELUID && GELUID.speelMijlpaal) GELUID.speelMijlpaal("plankje");
+              }
             }
             if (window.TammiExtra && window.TammiExtra.standbeeldZet &&
                 (hoogsteGehaald() + 1) >= (window.TammiExtra.STANDBEELD_MISSIES || 500)) {
-              if (window.TammiExtra.standbeeldZet()) meldKort("Er staat nu een standbeeld van Tammi in het bos!");
+              if (window.TammiExtra.standbeeldZet()) {
+                meldKort("Er staat nu een standbeeld van Tammi in het bos!");
+                T.standbeeldNieuw = true;
+                if (GELUID && GELUID.speelMijlpaal) GELUID.speelMijlpaal("standbeeld");
+              }
             }
             // Reekstrofee: een mijlpaal in de dagelijkse reeks wordt gevierd.
             if (T.reeks && T.reeks.verlengd) {
@@ -10441,6 +10545,8 @@
             if (besteVoor > 0 && T.score > besteVoor) { T.record = true; klinkt("record"); }
             if (T.reeks && T.reeks.verlengd) klinkt("reeks");
             if (T.nieuweMedailles.length) klinkt("medaille");
+            // v5.0: drie sterren in één missie heeft zijn eigen herkenbare geluidje.
+            if (gehaaldSterren === 3 && GELUID && GELUID.speelMijlpaal) GELUID.speelMijlpaal("driesters");
             if (T.mi >= MISSIES.length - 1) {
               T.totaal += T.score;
               Speelhal.klaar({ score: T.totaal, tijdMs: 0, zetten: 0, gewonnen: true,
@@ -11137,7 +11243,12 @@
       var cyv2 = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
       if (afstand(T.feestPlek.x - cxv2, T.feestPlek.y - cyv2, p.x, p.y) < 34) {
         var fv2 = feestVandaag();
-        if (fv2) { meldKort("Vandaag is het " + fv2.naam + ". " + fv2.uitleg); klinkt("vondst"); }
+        if (fv2) {
+          meldKort("Vandaag is het " + fv2.naam + ". " + fv2.uitleg);
+          klinkt("vondst");
+          // v5.0: een feestdag is een mijlpaal — een eigen herkenbaar geluidje.
+          if (GELUID && GELUID.speelMijlpaal) GELUID.speelMijlpaal("feestdag");
+        }
         return;
       }
     }
@@ -11261,9 +11372,21 @@
     if (window.TammiScherm) window.TammiScherm.aan(true);
     var hs = Math.floor(T.mi / PER_HOOFDSTUK);
     var sfeer = sfeerVan(hs);
-    startMissieMuziek();
-    // De omgeving (vogels, water, wind of stilte) van deze sfeer loopt mee.
-    if (GELUID && GELUID.startAchtergrond && bosgeluidAan()) GELUID.startAchtergrond(sfeer.achtergrond);
+    // v5.0: het deuntje krijgt de klank van het weer van nu (regen lager, zon helderder,
+    // onweer met spanning). Zo verandert de muziek met het weer.
+    if (GELUID && GELUID.zetWeerMuziek) GELUID.zetWeerMuziek(huidigWeerCode());
+    // v5.0: in de vroege ochtend is het eerst even stil — alleen vogels, nog geen muziek.
+    // Na een poosje komt de muziek langzaam terug (de teller loopt in spelStap mee).
+    var ochtend = !!(GELUID && GELUID.isOchtend && GELUID.isOchtend(uurNu()));
+    if (ochtend && muziekAan()) {
+      if (GELUID && GELUID.startAchtergrond) GELUID.startAchtergrond("vogels");
+      T.ochtendStilte = (GELUID.ochtendStilteSeconden ? GELUID.ochtendStilteSeconden() : 18);
+    } else {
+      T.ochtendStilte = 0;
+      startMissieMuziek();
+      // De omgeving (vogels, water, wind of stilte) van deze sfeer loopt mee.
+      if (GELUID && GELUID.startAchtergrond && bosgeluidAan()) GELUID.startAchtergrond(sfeer.achtergrond);
+    }
   }
   // De muziek van de missie die je speelt: een eigen deuntje per hoofdstuk, of — bij
   // een baas — het eigen baasdeuntje. De eindbaas krijgt zijn bijzondere deuntje.
@@ -11289,6 +11412,8 @@
     if (GELUID && GELUID.stopMelodie) GELUID.stopMelodie();
     if (GELUID && GELUID.stopBosgeluid) GELUID.stopBosgeluid();
     if (GELUID && GELUID.stopBaasMuziek) GELUID.stopBaasMuziek();
+    // v5.0: zet de ochtendstilte-teller terug, zodat een volgende missie schoon begint.
+    T.ochtendStilte = 0;
     // Stop het voorlezen en haal de ballon weg als je de missie verlaat of naar het
     // menu teruggaat.
     praatStop();

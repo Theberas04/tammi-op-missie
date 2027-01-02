@@ -22,7 +22,8 @@
     DONKER_SPEL:   "tammi.donker-spel",    // donkere wereld met een lichtcirkel
     BOSGELUID:     "tammi.bosgeluid",      // vogels en wind tijdens het spelen
     NAAM_TAMMI:    "tammi.naam-tammi",     // de naam die de personages gebruiken
-    VOORLEZEN:     "tammi.voorlezen"       // de telefoon leest de tekstballonnen voor
+    VOORLEZEN:     "tammi.voorlezen",      // de telefoon leest de tekstballonnen voor
+    SLAAPMUZIEK:   "tammi.slaapmuziek"     // zachte muziek om bij te slapen (gaat vanzelf uit)
   };
 
   function lees(sleutel, standaard) {
@@ -123,6 +124,10 @@
     // Voorlezen: de telefoon spreekt de tekstballonnen uit. Staat STANDAARD UIT.
     voorlezen:    function ()  { return leesB(S.VOORLEZEN, false); },
     zetVoorlezen: function (b) { schrijf(S.VOORLEZEN, b ? "1" : "0"); },
+    // Zachte muziek om bij te slapen: een rustig, laag deuntje dat na een poosje vanzelf
+    // uitgaat. Staat STANDAARD UIT.
+    slaapmuziek:    function ()  { return leesB(S.SLAAPMUZIEK, false); },
+    zetSlaapmuziek: function (b) { schrijf(S.SLAAPMUZIEK, b ? "1" : "0"); },
     verjaardag:    function ()  { return lees(S.VERJAARDAG, ""); },
     zetVerjaardag: function (v) { schrijf(S.VERJAARDAG, String(v).replace(/[^0-9-]/g, "").slice(0, 5)); },
     isVerjaardag:       function ()  { return isJaardag(lees(S.VERJAARDAG, "")); },

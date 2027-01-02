@@ -1093,9 +1093,11 @@
       var bg = document.getElementById("inst-bosgeluid");
       var nt = document.getElementById("inst-naam-tammi");
       var vz = document.getElementById("inst-voorlezen");
+      var sm = document.getElementById("inst-slaapmuziek");
       if (n) n.value = INST.naamBos();
       if (nt) nt.value = INST.naamTammi();
       if (vz) vz.checked = INST.voorlezen();
+      if (sm) sm.checked = INST.slaapmuziek();
       if (v) v.value = INST.verjaardag();
       if (m) { m.value = INST.tammiMaat(); if (ml) ml.textContent = Math.round(INST.tammiMaat() * 100) + "%"; }
       if (br) br.value = INST.brilSoort ? INST.brilSoort() : "geen";
@@ -1131,9 +1133,16 @@
       var bg = document.getElementById("inst-bosgeluid");
       var nt = document.getElementById("inst-naam-tammi");
       var vz = document.getElementById("inst-voorlezen");
+      var sm = document.getElementById("inst-slaapmuziek");
       if (n) INST.zetNaamBos(n.value);
       if (nt) INST.zetNaamTammi(nt.value);
       if (vz) INST.zetVoorlezen(vz.checked);
+      // Zachte muziek: meteen aan- of uitzetten als de schakelaar omgaat.
+      if (sm) {
+        INST.zetSlaapmuziek(sm.checked);
+        var G = window.TammiGeluid;
+        if (G) { if (sm.checked) { if (G.wakker) G.wakker(); if (G.startSlaapMuziek) G.startSlaapMuziek(); } else if (G.stopSlaapMuziek) { G.stopSlaapMuziek(); } }
+      }
       if (v) INST.zetVerjaardag(v.value);
       if (m) INST.zetTammiMaat(parseFloat(m.value));
       if (br) { if (INST.zetBrilSoort) INST.zetBrilSoort(br.value); else INST.zetBril(br.checked); }
