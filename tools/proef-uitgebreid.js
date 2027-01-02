@@ -174,6 +174,7 @@ function laadSpel(winB, winH, opslagBegin) {
       const T = op.stand();
       T.stand = stand;
       T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.oorkonde = null; T.boekOpen = null; T.infoKaart = null;
+      T.verhaalOpen = null; T.verhaalLees = null;
       T.gastenboekOpen = false;
       if (zet) zet(T);
       if (rAF) rAF(Date.now());
@@ -227,6 +228,8 @@ function standen() {
     { naam: "herinneringen" },
     { naam: "tijdlijn" }, { naam: "momenten" }, { naam: "dieren" }, { naam: "watmist" }, { naam: "brief" },
     { naam: "brief-lezen", zet: (T) => { T.stand = "brief"; T.briefLees = 0; } },
+    { naam: "verhalen" },
+    { naam: "verhalen-detail", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 0; } },
     { naam: "momenten-blz", zet: (T) => { T.stand = "momenten"; T.momentPagina = 3; } },
     { naam: "dieren-blz2", zet: (T) => { T.stand = "dieren"; T.dierenPagina = 1; } },
     { naam: "spelen+gastenboek", zet: (T) => { T.stand = "spelen"; T.gastenboekOpen = true; } },
@@ -348,7 +351,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
     "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken",
     "stenen", "sterrenhemel", "boswinkel", "bewoners", "boswacht",
     "herinneringen",
-    "tijdlijn", "momenten", "dieren", "watmist", "brief",
+    "tijdlijn", "momenten", "dieren", "watmist", "brief", "verhalen",
     "oudekaart", "eikels", "veren", "munten"]);
   const TOETSEN = ["escape", "enter", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "1", "2", "7"];
   const spel = laadSpel(412, 915);
@@ -375,6 +378,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
         // Terug naar de te testen toestand voor de volgende tik.
         T.stand = st.naam;
         T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null;
+        T.verhaalOpen = null; T.verhaalLees = null;
         T.gastenboekOpen = false;
         if (st.zet) st.zet(T);
       }

@@ -46,6 +46,9 @@ const STANDS = [
   { naam: "herinneringen" },
   { naam: "tijdlijn" }, { naam: "momenten" }, { naam: "dieren" }, { naam: "watmist" }, { naam: "brief" },
   { naam: "brief-lezen", zet: (T) => { T.stand = "brief"; T.briefLees = 0; } },
+  { naam: "verhalen" },
+  { naam: "verhalen-detail", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 0; } },
+  { naam: "verhalen-lezen", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 3; T.verhaalLees = { id: "keuze", titel: "Het keuzeverhaal", i: 0, scenes: [{ tekst: LANGE_TEKST, vraag: LANGE_TEKST, opties: [{ label: "deel je eten" }, { label: "loop door" }], moment: 0 }] }; } },
   { naam: "momenten-blz", zet: (T) => { T.stand = "momenten"; T.momentPagina = 3; } },
   { naam: "dieren-blz2", zet: (T) => { T.stand = "dieren"; T.dierenPagina = 1; } },
   { naam: "spelen+gastenboek", zet: (T) => { T.stand = "spelen"; T.gastenboekOpen = true; } },
@@ -212,6 +215,7 @@ function laadSpel(DB, DH) {
     const T = z.TammiOpname.stand();
     T.stand = stand;
     T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; T.infoKaart = null;
+    T.verhaalOpen = null; T.verhaalLees = null;
     T.gastenboekOpen = false;
     if (zet) zet(T);
     if (rAF) rAF(Date.now());

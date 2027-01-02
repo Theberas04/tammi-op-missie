@@ -74,6 +74,14 @@ SCHERMEN = [
     ("15e-boeken", "boeken", "boeken"),
     ("15f-boeken-lezen", "boeken", "boekenlezen"),
     ("15g-boeken-leeg", "boeken", "boekenleeg"),
+    # v5.2.0: de vijf doorlopende verhaallijnen.
+    ("15n-verhalen", "verhalen", None),
+    ("15o-verhalen-jaar", "verhalen", "verhalenjaar"),
+    ("15p-verhalen-seizoen", "verhalen", "verhalenseizoen"),
+    ("15q-verhalen-wolf", "verhalen", "verhalenwolf"),
+    ("15r-verhalen-keuze", "verhalen", "verhalenkeuze"),
+    ("15s-verhalen-brieven", "verhalen", "verhalenbrieven"),
+    ("15t-verhalen-lezen", "verhalen", "verhalenlezen"),
     ("15h-intro", "intro", "intro"),
     ("15i-dagboek-geheugen", "dagboek", "dagboekgeheugen"),
     ("16-spelen", "spelen", None),
@@ -259,6 +267,20 @@ ZET = {
                  "  var k = localStorage.key(i);"
                  "  if (k && k.indexOf('tammi.verhaal.') === 0) localStorage.removeItem(k);"
                  " } } catch (e) {} T.stand='boeken';"),
+    # v5.2.0: de vijf doorlopende verhaallijnen.
+    "verhalenjaar": ("T.stand='verhalen'; T.verhaalOpen=0; var E=window.TammiExtra;"
+                 " E.markeerJaarGelezen(0); E.markeerJaarGelezen(1); E.markeerJaarGelezen(2);"),
+    "verhalenseizoen": "T.stand='verhalen'; T.verhaalOpen=1;",
+    "verhalenwolf": ("T.stand='verhalen'; T.verhaalOpen=2; var E=window.TammiExtra;"
+                 " E.markeerWolfGelezen(0);"),
+    "verhalenkeuze": ("T.stand='verhalen'; T.verhaalOpen=3; var E=window.TammiExtra;"
+                 " E.zetKeuzeVerhaal(0,'deel'); E.zetKeuzeVerhaal(1,'noem');"),
+    "verhalenbrieven": ("T.stand='verhalen'; T.verhaalOpen=4; var E=window.TammiExtra;"
+                 " for (var i=0;i<4;i++) E.markeerOnbekendeBrief(i);"),
+    "verhalenlezen": ("try { localStorage.removeItem('tammi.keuzeverhaal'); } catch (e) {} T.stand='verhalen'; T.verhaalOpen=3;"
+                 " T.verhaalLees={id:'keuze', titel:'Het keuzeverhaal', i:0, scenes:[{"
+                 " tekst:'Tammi hoort een zacht gejank bij de oude molen. Onder de kap zit een magere hond met hangoren; hij heeft honger en durft niet dichterbij te komen.',"
+                 " vraag:'Wat doet Tammi?', opties:[{sleutel:'deel',label:'deel je eten'},{sleutel:'door',label:'loop door'}], moment:0}]};"),
     # De tuin met planten in verschillende groeistadia, en per seizoen.
     "tuinplanten": TUIN_PLANTEN,
     "tuinlente": "window.TammiExtra.seizoenNu = function () { return 'lente'; }; " + TUIN_PLANTEN,
@@ -634,7 +656,8 @@ def main():
         zet = ZET.get(toestand or "", f"T.stand='{stand}';") if toestand else f"T.stand='{stand}';"
         b.js("window.__fouten = [];")
         b.js("(() => { const T = window.TammiOpname.stand(); T.briefPopup = null;"
-             " T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; T.infoKaart = null; " + zet + " return T.stand; })()")
+             " T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; T.infoKaart = null;"
+             " T.verhaalOpen = null; T.verhaalLees = null; " + zet + " return T.stand; })()")
         b.wacht(0.45)
         pad = os.path.join(uitmap, naam + ".png")
         b.schermafbeelding(pad)

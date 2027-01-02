@@ -1544,7 +1544,7 @@
   // De boeken: de drie geheime brieven en alle verhalen. Elk met een titel; de
   // tekst wordt uit de al gelezen stukken opgebouwd. Een boek verschijnt pas als
   // je het in het spel bent tegengekomen (een gevonden brief of gezien verhaal).
-  function boekenLijst() {
+  function boekenLijst(stand) {
     var uit = [];
     // Het dagboek van de boswachter staat altijd op de plank; het groeit stukje bij stukje.
     uit.push({ id: "dagboek-boswachter", soort: "dagboek",
@@ -1562,6 +1562,35 @@
       }
       uit.push({ id: "verhaal-" + ver.sleutel, soort: "verhaal", titel: ver.naam,
         tekst: teksten.join(" "), scenes: teksten, gevonden: gezien });
+    }
+    // v5.2.0: de vijf doorlopende verhaallijnen horen ook op de boekenplank, zodra
+    // je er stukken van gelezen hebt. De stand komt van buitenaf (de schil weet je
+    // missies en de eindbaas); zonder stand slaan we ze over.
+    if (stand) {
+      var jg = jaarGelezen(), jteksten = [];
+      for (var ji = 0; ji < JAARVERHAAL.length; ji++) if (jg.indexOf(ji) >= 0) jteksten.push(JAARVERHAAL[ji].tekst);
+      if (jteksten.length) uit.push({ id: "verhaal-jaar", soort: "verhaal", titel: "Een jaarverhaal",
+        kort: "Jaarverhaal", tekst: jteksten.join(" "), scenes: jteksten, gevonden: true });
+      var snu = seizoenNu();
+      var sv = SEIZOENSVERHALEN[snu], steksten = [];
+      if (sv) for (var si = 0; si < sv.stukjes.length; si++) if (seizoensStukGelezen(snu, si)) steksten.push(sv.stukjes[si]);
+      if (steksten.length) uit.push({ id: "verhaal-seizoen", soort: "verhaal", titel: sv.titel,
+        kort: "Seizoen", tekst: steksten.join(" "), scenes: steksten, gevonden: true });
+      var wg = wolfGelezen(), wteksten = [];
+      for (var wi = 0; wi < WOLF_VERHAAL.length; wi++) if (wg.indexOf(wi) >= 0) wteksten.push(WOLF_VERHAAL[wi].tekst);
+      if (wteksten.length) uit.push({ id: "verhaal-wolf", soort: "verhaal", titel: "De wolf",
+        kort: "De wolf", tekst: wteksten.join(" "), scenes: wteksten, gevonden: true });
+      if (keuzeVerhaalCompleet()) {
+        var kteksten = [];
+        for (var ki = 0; ki < KEUZEVERHAAL.length; ki++) kteksten.push(KEUZEVERHAAL[ki].tekst);
+        kteksten.push(keuzeVerhaalAfloop().tekst);
+        uit.push({ id: "verhaal-keuze", soort: "verhaal", titel: "Het keuzeverhaal",
+          kort: "Keuzeverhaal", tekst: kteksten.join(" "), scenes: kteksten, gevonden: true });
+      }
+      var bg = onbekendeBrievenGelezen(), bteksten = [];
+      for (var bi = 0; bi < ONBEKENDE_BRIEVEN.length; bi++) if (bg.indexOf(bi) >= 0) bteksten.push(ONBEKENDE_BRIEVEN[bi].tekst);
+      if (bteksten.length) uit.push({ id: "verhaal-brieven", soort: "verhaal", titel: "Brieven van een onbekende",
+        kort: "Brieven", tekst: bteksten.join(" "), scenes: bteksten, gevonden: true });
     }
     return uit;
   }
@@ -1897,6 +1926,16 @@
       zin: [
         "Ik voel me een beetje warm, Tammi.",
         "Blijf je even bij me zitten? Dat helpt al."
+      ]
+    },
+    willem: {
+      naam: "Willem",
+      woon: "bij de oude wachthut",
+      zin: [
+        "Goedemorgen. Ik ben Willem. Ik was hier boswachter lang voor jou.",
+        "Vroeger liep ik elke dag het hele bos door. Nu lukt dat niet meer zo goed.",
+        "Je zorgt goed voor mijn bos. Dat had ik eerlijk niet durven hopen.",
+        "Als je ooit een oude man bij de hut ziet staan, dan ben ik dat. Zwaai maar."
       ]
     }
   };
@@ -2676,7 +2715,441 @@
     return uit;
   }
 
+  // ================================================================
+  // v5.2.0: vijf doorlopende verhaallijnen die zich over meerdere bezoeken
+  // uitstrekken. Alle gegevens en ontgrendel-regels staan hier, zodat de proeven
+  // ze zonder browser kunnen narekenen; het tekenen gebeurt in spel.js.
+  // ================================================================
+
+  // ---------------------------------------------------------------- 1. een jaarverhaal
+  // Twaalf stukken, één per maand. Stuk i (0 = januari) is pas te lezen in maand i
+  // of later, dus het verhaal loopt met het echte jaar mee en is in december
+  // compleet. Welke stukken je gelezen hebt, staat in tammi.jaarverhaal.
+  var JAARVERHAAL = [
+    { maand: 0, titel: "Januari: een eikel in de kou",
+      tekst: "Het bos lag onder een dik pak sneeuw. Tammi groef bij de oude eik en vond in de kou een eikeltje dat nog niet was opgegeten. Ze legde het in de warme holte van een stronk, voor later." },
+    { maand: 1, titel: "Februari: vochtig en stil",
+      tekst: "In februari dooide het even. Het eikeltje in de stronk voelde vochtig aan. Tammi wist niet waarom ze het bewaarde, maar ze kwam elke dag even kijken." },
+    { maand: 2, titel: "Maart: water onder de sneeuw",
+      tekst: "Begin maart hoorde Tammi iets nieuws: water dat onder de sneeuw wegstroomde. Het eikeltje begon te zwellen. Zou er echt iets uit komen?" },
+    { maand: 3, titel: "April: het eerste puntje groen",
+      tekst: "In april stak er een klein groen puntje uit het dopje van het eikeltje. Een worteltje kreeg grip in de aarde. Tammi blafte zachtjes van plezier: alles begint klein." },
+    { maand: 4, titel: "Mei: bloesem en hommels",
+      tekst: "Mei bracht bloesem en hommels. Het jonge scheutje had twee kleine blaadjes. Tammi verborg het een beetje achter een varen, zodat de konijnen het niet zouden vinden." },
+    { maand: 5, titel: "Juni: water uit de beek",
+      tekst: "In juni was de scheut een handlange plant geworden. Tammi sleepte water uit de beek in haar bek om hem te drenken. De dagen waren lang en het groen groeide hard." },
+    { maand: 6, titel: "Juli: heet en vol gezoem",
+      tekst: "Juli was heet en alles zoemde. De kleine eik stond stevig in de zon. Tammi zag het nu al: hier wordt ooit een echte boom van, ook al duurt het nog jaren." },
+    { maand: 7, titel: "Augustus: gebogen maar niet gebroken",
+      tekst: "In augustus woedde er een korte storm. Tammi hield haar adem in bij de kleine eik. Hij boog helemaal door, maar brak niet. Toen de wind ging liggen, stond hij er nog." },
+    { maand: 8, titel: "September: rood en goud",
+      tekst: "September kleurde de takken rood en goud. De blaadjes van de kleine eik verkleurden mee. Tammi leerde dat je moet loslaten om verder te kunnen." },
+    { maand: 9, titel: "Oktober: kaal maar dikker",
+      tekst: "In oktober vielen de blaadjes. De kleine eik stond kaal, maar Tammi zag dat de stam al dikker was dan in de lente. Groeien gaat ook door als je het niet ziet." },
+    { maand: 10, titel: "November: mist en verhalen",
+      tekst: "November bracht mist. Tammi zat naast de kleine eik en vertelde hem over al haar missies. Ze wist dat hij het niet kon verstaan, maar het voelde goed om het te zeggen." },
+    { maand: 11, titel: "December: een jaar later",
+      tekst: "In december viel de eerste sneeuw op de takjes. Een jaar geleden vond Tammi hier een eikeltje; nu stond er een jonge boom. Toen begreep ze het hele verhaal: het bos bewaart wat je het geeft. En volgend voorjaar begint het weer opnieuw." }
+  ];
+  var S_JAAR = "tammi.jaarverhaal";
+  function jaarVerhaalLengte() { return JAARVERHAAL.length; }
+  // Stuk i mag pas in maand i (0 = januari) of later gelezen worden.
+  function jaarStukOpen(i, maand) {
+    var m = (((maand | 0) % 12) + 12) % 12;
+    return (i | 0) >= 0 && (i | 0) <= m;
+  }
+  function jaarGelezen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_JAAR) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return (n | 0) >= 0 && (n | 0) < JAARVERHAAL.length; });
+    } catch (e) { return []; }
+  }
+  function markeerJaarGelezen(i) {
+    i = i | 0;
+    if (i < 0 || i >= JAARVERHAAL.length) return false;
+    try {
+      var lijst = jaarGelezen();
+      if (lijst.indexOf(i) < 0) { lijst.push(i); localStorage.setItem(S_JAAR, JSON.stringify(lijst)); }
+      return true;
+    } catch (e) { return false; }
+  }
+  function jaarVerhaalVolledig(maand) { return (((maand | 0) % 12) + 12) % 12 >= JAARVERHAAL.length - 1; }
+  // De stukken met hun toestand (open? gelezen?) voor de gegeven maand.
+  function jaarStukken(maand) {
+    var g = jaarGelezen();
+    return JAARVERHAAL.map(function (s, i) {
+      return { i: i, maand: s.maand, titel: s.titel, tekst: s.tekst,
+        open: jaarStukOpen(i, maand), gelezen: g.indexOf(i) >= 0 };
+    });
+  }
+
+  // ---------------------------------------------------------------- 2. een verhaallijn per seizoen
+  // Vier verhalen van vijf korte stukjes. Elk verhaal is alleen in zijn eigen
+  // seizoen te lezen; buiten het seizoen zie je alleen de titel met 'nog niet te
+  // lezen'. Welke stukjes je las, staat per seizoen in tammi.seizoensverhaal.
+  var SEIZOENSVERHALEN = {
+    lente: {
+      titel: "Klein begint het", zin: "over groei en jong leven",
+      stukjes: [
+        "De eerste lammetjes dartelen in de wei naast het bos. Hun pootjes zijn nog wiebelig en alles is nieuw voor hen.",
+        "In de oude eik zitten drie pasgeboren eekhoorns. Sven leert ze waar de lekkerste nootjes groeien.",
+        "Onder een omgevallen tak ligt een nest vol eieren. Tammi loopt er met een grote boog omheen; jong leven wil rust.",
+        "De wilgenkatjes hangen vol geel stuifmeel. De bijen vliegen af en aan en het hele bos gonst van nieuw leven.",
+        "Een jonge berk krijgt zijn eerste blaadjes. Alles in het bos groeit nu, zachtjes en zeker, de zomer tegemoet."
+      ]
+    },
+    zomer: {
+      titel: "De dorst van het bos", zin: "over de warmte en het water",
+      stukjes: [
+        "De zon staat hoog en de beek is lauw geworden. Tammi drinkt langzaam en laat de warmte van zich af glijden.",
+        "De plas ligt vol grote groene bladeren waar kikkers op zitten te wachten. Libellen schieten over het water heen en weer.",
+        "Het hoge gras staat vol aren. Een ree zoekt de schaduw op onder de dikke bomen en blijft daar de hele middag.",
+        "Aan het eind van de dag kleurt de lucht rood. Tammi zoekt de beek op; water is in de zomer het kostbaarste van het bos.",
+        "Er komt onweer aan. De eerste druppels vallen op de bladeren en alles ruikt meteen naar natte aarde. Het bos drinkt."
+      ]
+    },
+    herfst: {
+      titel: "Wat je loslaat, wat je bewaart", zin: "over loslaten en verzamelen",
+      stukjes: [
+        "De bladeren kleuren en laten los. Tammi loopt door een tapijt van rood en goud dat ritselt onder haar poten.",
+        "De eekhoorns verstoppen eikels voor de winter. Sven is er druk mee en verstopt er meer dan hij ooit terugvindt.",
+        "De egels leggen een warm bed van bladeren in hun hol. Alles wat te veel is wordt losgelaten; alles wat nodig is wordt bewaard.",
+        "De paddenstoelen komen tevoorschijn op het donkere, vochtige mos. Tammi ruikt de aarde en weet: het bos maakt zich klaar voor rust.",
+        "De laatste bessen hangen aan de struiken. Tammi plukt er een paar en laat de rest voor de vogels. Geven en nemen gaan samen."
+      ]
+    },
+    winter: {
+      titel: "Stilte en warmte binnen", zin: "over stilte en warmte binnen",
+      stukjes: [
+        "De eerste sneeuw valt en dempt elk geluid. Tammi's poten laten zachte sporen achter in het wit.",
+        "De plas ligt dicht onder een glaslaag ijs. Tammi glijdt voorzichtig; diep onder haar poten slaapt het water.",
+        "In de hut brandt een kleine lamp. De warmte binnen voelt het kostbaarst als het buiten stil en koud is.",
+        "Een roodborstje waakt tussen de kale takken. Het blijft de hele winter, dapper en klein, als een teken van leven.",
+        "Alles slaapt nu, rustig en diep. Toch weet Tammi: onder de sneeuw wacht het bos op het licht van de lente."
+      ]
+    }
+  };
+  var S_SEIZOENSVERHAAL = "tammi.seizoensverhaal-gelezen";
+  function seizoensverhaal(seiz) { return SEIZOENSVERHALEN[seiz] || null; }
+  // Een seizoensverhaal is alleen te lezen in zijn eigen seizoen.
+  function seizoensverhaalLeesbaar(seiz, nu) {
+    return SEIZOENEN.indexOf(seiz) >= 0 && seizoenNu(nu) === seiz;
+  }
+  function seizoensStukGelezen(seiz, i) {
+    if (SEIZOENEN.indexOf(seiz) < 0) return false;
+    try {
+      var m = JSON.parse(localStorage.getItem(S_SEIZOENSVERHAAL) || "{}");
+      if (!m || typeof m !== "object") return false;
+      return !!(m[seiz] && m[seiz].indexOf(i | 0) >= 0);
+    } catch (e) { return false; }
+  }
+  function markeerSeizoensStukGelezen(seiz, i) {
+    if (SEIZOENEN.indexOf(seiz) < 0) return false;
+    var ver = SEIZOENSVERHALEN[seiz];
+    if (!ver || (i | 0) < 0 || (i | 0) >= ver.stukjes.length) return false;
+    try {
+      var m = JSON.parse(localStorage.getItem(S_SEIZOENSVERHAAL) || "{}");
+      if (!m || typeof m !== "object") m = {};
+      if (!m[seiz] || Object.prototype.toString.call(m[seiz]) !== "[object Array]") m[seiz] = [];
+      if (m[seiz].indexOf(i | 0) < 0) { m[seiz].push(i | 0); localStorage.setItem(S_SEIZOENSVERHAAL, JSON.stringify(m)); }
+      return true;
+    } catch (e) { return false; }
+  }
+  function seizoensverhaalGelezen(seiz) {
+    var ver = SEIZOENSVERHALEN[seiz];
+    if (!ver) return 0;
+    var n = 0;
+    for (var i = 0; i < ver.stukjes.length; i++) if (seizoensStukGelezen(seiz, i)) n++;
+    return n;
+  }
+
+  // ---------------------------------------------------------------- 3. de wolf leert kennen
+  // De eindbaas krijgt een achtergrondverhaal in vijf stukjes. Vier stukjes komen
+  // vrij bij een aantal verslagen baasmissies; het laatste stuk pas als de eindbaas
+  // verslagen is. Het praat hem niet goed, het maakt hem begrijpelijk.
+  var WOLF_DREMPELS = [10, 20, 30, 40];
+  var WOLF_VERHAAL = [
+    { titel: "De roedel in het diepe bos", eis: "versla 10 baasmissies",
+      tekst: "De wolf liep hier al lang voor Tammi. Zijn roedel woonde in het diepe bos, waar de bomen zo dicht bij elkaar staan dat het zelfs op klaarlichte dag donker is. Hij leerde jagen omdat er geen keus was: honger wacht niet." },
+    { titel: "Toen het bos kleiner werd", eis: "versla 20 baasmissies",
+      tekst: "Op een dag kwamen de mensen en kapten ze het diepe bos, stukje bij stukje, tot zijn roedel nergens meer heen kon. De wolf bleef alleen achter in een bos dat steeds kleiner werd om hem heen." },
+    { titel: "Waken over wat overblijft", eis: "versla 30 baasmissies",
+      tekst: "Nu bewaakt hij het laatste stuk bos dat hem nog rest. Hij jaagt op schatten, want alles wat glimt ruikt naar mensen en mensen brachten het ongeluk. Dat is geen excuus, maar het is wel zijn reden." },
+    { titel: "Bang en moe", eis: "versla 40 baasmissies",
+      tekst: "De wolf is niet slecht uit het hart. Hij is bang en moe, en wie bang en moe is doet domme dingen. Hij gromt tegen iedereen die dichterbij komt dan hij nog verdragen kan." },
+    { titel: "De bewaker die niemand begreep", eis: "versla de eindbaas", eindbaas: true,
+      tekst: "Toen Tammi hem versloeg, stond de wolf stil en keek voor het eerst niet weg. Misschien was hij nooit de schurk, alleen de bewaker die niemand begreep. Tammi liet hem gaan. Het bos is van iedereen, ook van hen die er bang zijn." }
+  ];
+  var S_WOLF = "tammi.wolfverhaal";
+  function wolfVerhaalLengte() { return WOLF_VERHAAL.length; }
+  function wolfStukOpen(i, stand) {
+    i = i | 0;
+    if (i < 0 || i >= WOLF_VERHAAL.length) return false;
+    var st = stand || {};
+    if (i === WOLF_VERHAAL.length - 1) return !!st.eindbaas;
+    return (st.bazen | 0) >= WOLF_DREMPELS[i];
+  }
+  function wolfGelezen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_WOLF) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return (n | 0) >= 0 && (n | 0) < WOLF_VERHAAL.length; });
+    } catch (e) { return []; }
+  }
+  function markeerWolfGelezen(i) {
+    i = i | 0;
+    if (i < 0 || i >= WOLF_VERHAAL.length) return false;
+    try {
+      var lijst = wolfGelezen();
+      if (lijst.indexOf(i) < 0) { lijst.push(i); localStorage.setItem(S_WOLF, JSON.stringify(lijst)); }
+      return true;
+    } catch (e) { return false; }
+  }
+  function wolfStukken(stand) {
+    var g = wolfGelezen();
+    return WOLF_VERHAAL.map(function (s, i) {
+      return { i: i, titel: s.titel, tekst: s.tekst, eis: s.eis,
+        open: wolfStukOpen(i, stand), gelezen: g.indexOf(i) >= 0 };
+    });
+  }
+
+  // ---------------------------------------------------------------- 4. een keuzeverhaal
+  // Vijf stukjes, bij elk stuk een keuze uit twee. Je keuzes bepalen de afloop;
+  // er zijn drie mogelijke aflopen. Bewaard in tammi.keuzeverhaal.
+  var KEUZEVERHAAL = [
+    { i: 0, titel: "Bij de oude molen", tekst: "Tammi hoort een zacht gejank bij de oude molen. Onder de kap zit een magere hond met hangoren; hij heeft honger en durft niet dichterbij te komen.",
+      vraag: "Wat doet Tammi?", opties: [
+        { sleutel: "deel", label: "deel je eten", warm: true },
+        { sleutel: "door", label: "loop door", warm: false }] },
+    { i: 1, titel: "De hond volgt", tekst: "De hond kwijlt even bij het eten en blijft daarna op een afstandje achter Tammi aan lopen. Hij stopt pas als Tammi stopt.",
+      vraag: "De hond volgt Tammi al de hele dag. Wat doet Tammi?", opties: [
+        { sleutel: "noem", label: "noem hem Dolf en laat hem blijven", warm: true },
+        { sleutel: "jaag", label: "jaag hem terug naar de molen", warm: false }] },
+    { i: 2, titel: "Kwijt in het diepe bos", tekst: "In het diepe bos raakt Dolf de weg kwijt. Als Tammi zich omdraait, is hij verdwenen tussen de varens. Ze hoort hem nergens meer.",
+      vraag: "Dolf is verdwenen. Wat doet Tammi?", opties: [
+        { sleutel: "zoek", label: "zoek hem de hele nacht", warm: true },
+        { sleutel: "wacht", label: "ga naar huis en wacht", warm: false }] },
+    { i: 3, titel: "Iets onder de oude eik", tekst: "Bij de oude eik graaft Dolf opeens enthousiast. Zijn poten vliegen door de aarde; er komt iets glimmends tevoorschijn onder de wortels.",
+      vraag: "Dolf graaft een schat op. Wat doet Tammi?", opties: [
+        { sleutel: "deelSchat", label: "deel de vondst met Dolf", warm: true },
+        { sleutel: "jouwSchat", label: "houd de schat voor jezelf", warm: false }] },
+    { i: 4, titel: "De molenaar komt terug", tekst: "Bij de molen staat een oude man die om zich heen kijkt. Hij vertelt dat hij zijn hond kwijt is sinds de storm, en dat hij hem al weken zoekt.",
+      vraag: "De molenaar zoekt zijn hond. Wat doet Tammi?", opties: [
+        { sleutel: "terug", label: "breng Dolf terug naar de molenaar", warm: true },
+        { sleutel: "hou", label: "houd Dolf bij je", warm: false }] }
+  ];
+  var S_KEUZE = "tammi.keuzeverhaal";
+  function keuzeVerhaalLengte() { return KEUZEVERHAAL.length; }
+  function keuzeVerhaal() {
+    try {
+      var data = JSON.parse(localStorage.getItem(S_KEUZE) || "{}");
+      return (data && typeof data === "object") ? data : {};
+    } catch (e) { return {}; }
+  }
+  function zetKeuzeVerhaal(moment, sleutel) {
+    try {
+      var data = keuzeVerhaal();
+      data[String(moment)] = sleutel;
+      localStorage.setItem(S_KEUZE, JSON.stringify(data));
+      return true;
+    } catch (e) { return false; }
+  }
+  function keuzeVerhaalStuk(i) {
+    for (var k = 0; k < KEUZEVERHAAL.length; k++) if (KEUZEVERHAAL[k].i === (i | 0)) return KEUZEVERHAAL[k];
+    return null;
+  }
+  // Hoeveel warme (vriendelijke) keuzes er gemaakt zijn. Onbekende keuzes tellen
+  // niet mee; zo kan een half gespeeld verhaal geen afloop forceren.
+  function keuzeWarmAantal(keuzes) {
+    var kz = keuzes || keuzeVerhaal();
+    var n = 0;
+    for (var k = 0; k < KEUZEVERHAAL.length; k++) {
+      var st = KEUZEVERHAAL[k];
+      var gekozen = kz[String(st.i)];
+      if (!gekozen) continue;
+      for (var o = 0; o < st.opties.length; o++) {
+        if (st.opties[o].sleutel === gekozen && st.opties[o].warm) n++;
+      }
+    }
+    return n;
+  }
+  function keuzeVerhaalCompleet() {
+    var kz = keuzeVerhaal();
+    for (var k = 0; k < KEUZEVERHAAL.length; k++) {
+      if (!kz[String(KEUZEVERHAAL[k].i)]) return false;
+    }
+    return true;
+  }
+  // De drie aflopen. Het aantal warme keuzes bepaalt welke: veel warm is de
+  // bosvriend, in het midden de zoeker, weinig warm de eenzame.
+  var KEUZE_AFLOPEN = [
+    { sleutel: "vriend", van: 4, titel: "De bosvriend",
+      tekst: "Dolf kwam elke dag terug naar het bos, ook al woonde hij bij de molenaar. Hij hoorde bij twee plekken tegelijk en dat was precies goed." },
+    { sleutel: "zoeker", van: 2, titel: "De zoeker",
+      tekst: "Dolf kwam af en toe langs als hij kon ontsnappen. Niet elke dag, maar vaak genoeg om Tammi te laten glimlachen." },
+    { sleutel: "eenzaam", van: 0, titel: "De eenzame",
+      tekst: "Dolf bleef bij Tammi, maar hij keek altijd even om naar de molen. Tammi merkte dat iets hem trok, en dat ze hem niet helemaal kon vasthouden." }
+  ];
+  function keuzeVerhaalAfloop(keuzes) {
+    var warm = keuzeWarmAantal(keuzes);
+    for (var k = 0; k < KEUZE_AFLOPEN.length; k++) {
+      if (warm >= KEUZE_AFLOPEN[k].van) return KEUZE_AFLOPEN[k];
+    }
+    return KEUZE_AFLOPEN[KEUZE_AFLOPEN.length - 1];
+  }
+  // De afloop komt terug in het bos: een zin die een personage of het bos zelf zegt.
+  var KEUZE_BOSZIN = {
+    vriend: "Mayra zegt: 'Ik zag Dolf vandaag weer bij de molen en ook bij het bos. Die hond heeft er gewoon een plek bij gekregen.'",
+    zoeker: "Mayra zegt: 'Dolf was hier gisteren even. Hij rende meteen door naar de molen, maar hij keek nog wel om.'",
+    eenzaam: "Mayra zegt: 'Dolf blijft nu bij jou, hè? Toch keek hij net naar de molen. Ik denk dat je iets van hem vraagt dat hij niet kan geven.'"
+  };
+  function keuzeVerhaalBoszin(sleutel) { return KEUZE_BOSZIN[sleutel] || ""; }
+
+  // ---------------------------------------------------------------- 5. brieven van een onbekende
+  // Tien brieven worden onder de deur van de hut geschoven. Elke brief komt pas
+  // als je iets gedaan hebt (missies) of als er tijd overheen is (dagen). Je leest
+  // ze op volgorde; de laatste onthult de afzender. Daarna is hij in het bos te
+  // vinden. Bewaard in tammi.onbekende-brieven.
+  var ONBEKENDE_AFZENDER = {
+    naam: "Willem",
+    woon: "bij de oude wachthut",
+    zin: [
+      "Goedemorgen. Ik ben Willem. Ik was hier boswachter lang voor jou.",
+      "Vroeger liep ik elke dag het hele bos door. Nu lukt dat niet meer zo goed.",
+      "Je zorgt goed voor mijn bos. Dat had ik eerlijk niet durven hopen.",
+      "Als je ooit een oude man bij de hut ziet staan, dan ben ik dat. Zwaai maar."
+    ]
+  };
+  var ONBEKENDE_BRIEVEN = [
+    { i: 0, missies: 1, dagen: 1,
+      tekst: "Aan de bewoner van de hut. Ik heb deze brief onder je deur geschoven, want ik durf je nog niet recht aan te kijken. Ik ken dit bos hier langer dan jij denkt. — W." },
+    { i: 1, missies: 3, dagen: 2,
+      tekst: "Je groef bij de grote eik, en netjes ook. Dat deed ik vroeger ook, altijd op dezelfde plek. Ik zie dat je leert. — W." },
+    { i: 2, missies: 6, dagen: 4,
+      tekst: "Let op de kleine eik bij de beek. Ik heb hem ooit geplant, lang voor jou. Ik zie zelf wel of hij nog groeit; je hoeft me niets te antwoorden. — W." },
+    { i: 3, missies: 10, dagen: 6,
+      tekst: "Ik hoor dat je de wolf niet uit de weg gaat. Wees voorzichtig met hem. Ik weet dingen van dat dier die ik je nog niet kan vertellen. — W." },
+    { i: 4, missies: 15, dagen: 9,
+      tekst: "Er was een tijd dat ik elke ochtend met de boswachter meeliep. Toen werd ik te oud en te stijf voor het pad. Sindsdien woon ik hier vlakbij, ongezien. — W." },
+    { i: 5, missies: 21, dagen: 12,
+      tekst: "Het dagboek van de boswachter ken je nu een beetje. Sommige regels daarin schreef ik zelf, al staat mijn naam er niet onder. Ik hoop dat de nieuwe regels van jou zijn. — W." },
+    { i: 6, missies: 28, dagen: 16,
+      tekst: "Je hebt het standbeeld bij de oude eik gezien. Ik heb lang getwijfeld of het bos zo'n eerbetoon wel wil. Het bos heeft beslist: het staat er, en het klopt. — W." },
+    { i: 7, missies: 36, dagen: 20,
+      tekst: "Vraag je je af wie ik ben? Nog even geduld. Ik wil eerst zeker weten dat het bos bij jou in goede handen is. Tot nu toe denk ik: ja. — W." },
+    { i: 8, missies: 45, dagen: 26,
+      tekst: "Morgen kom ik langs. Niet om iets te vragen, alleen om te kijken of je bent wie ik denk dat je bent. Als er een oude man bij de wachthut staat, ben ik dat. — W." },
+    { i: 9, missies: 60, dagen: 35,
+      tekst: "Hier ben ik dan: de oude Willem. Ik was hier boswachter lang voor jou en ik ben nooit echt weggegaan. Dank dat je voor mijn bos zorgt. Vanaf vandaag vind je me bij de wachthut, elke morgen. — Willem." }
+  ];
+  var S_ONBEKENDE = "tammi.onbekende-brieven";
+  // De afzender is bekend zodra de laatste brief gelezen is.
+  function onbekendeAfzenderBekend() {
+    return onbekendeBrievenGelezen().indexOf(ONBEKENDE_BRIEVEN.length - 1) >= 0;
+  }
+  function onbekendeBriefOntgrendeld(i, stand) {
+    var b = ONBEKENDE_BRIEVEN[i | 0];
+    if (!b) return false;
+    var st = stand || {};
+    var mis = (st.missies | 0) >= (b.missies | 0);
+    var dag = (st.dagen | 0) >= (b.dagen | 0);
+    return mis || dag;
+  }
+  function onbekendeBrievenGelezen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_ONBEKENDE) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return (n | 0) >= 0 && (n | 0) < ONBEKENDE_BRIEVEN.length; });
+    } catch (e) { return []; }
+  }
+  function markeerOnbekendeBrief(i) {
+    i = i | 0;
+    if (i < 0 || i >= ONBEKENDE_BRIEVEN.length) return false;
+    try {
+      var lijst = onbekendeBrievenGelezen();
+      if (lijst.indexOf(i) < 0) { lijst.push(i); localStorage.setItem(S_ONBEKENDE, JSON.stringify(lijst)); }
+      return true;
+    } catch (e) { return false; }
+  }
+  // Een brief is te lezen als hij ontgrendeld is én alle vorige al gelezen zijn.
+  function onbekendeBriefLeesbaar(i, stand) {
+    i = i | 0;
+    if (!onbekendeBriefOntgrendeld(i, stand)) return false;
+    var g = onbekendeBrievenGelezen();
+    for (var k = 0; k < i; k++) if (g.indexOf(k) < 0) return false;
+    return true;
+  }
+  // De eerste brief die nu te lezen is en nog niet gelezen is (in volgorde).
+  function onbekendeBriefVoor(stand) {
+    var g = onbekendeBrievenGelezen();
+    for (var i = 0; i < ONBEKENDE_BRIEVEN.length; i++) {
+      if (g.indexOf(i) < 0 && onbekendeBriefLeesbaar(i, stand)) return ONBEKENDE_BRIEVEN[i];
+    }
+    return null;
+  }
+  function onbekendeBriefStukken(stand) {
+    var g = onbekendeBrievenGelezen();
+    return ONBEKENDE_BRIEVEN.map(function (b, i) {
+      return { i: i, tekst: b.tekst, ontgrendeld: onbekendeBriefOntgrendeld(i, stand),
+        leesbaar: onbekendeBriefLeesbaar(i, stand), gelezen: g.indexOf(i) >= 0,
+        eis: b.missies + (b.missies === 1 ? " missie" : " missies") + " of " +
+             b.dagen + (b.dagen === 1 ? " dag" : " dagen") };
+    });
+  }
+  // Hoeveel dagen ben je al in het bos? De eerste dag wordt onthouden.
+  var S_EERSTE_BEZOEK = "tammi.eerste-bezoek";
+  function dagenInHetBos(nu) {
+    var dag = Math.floor((nu || Date.now()) / 86400000);
+    try {
+      var eerste = parseInt(localStorage.getItem(S_EERSTE_BEZOEK), 10);
+      if (!isFinite(eerste) || eerste <= 0) { localStorage.setItem(S_EERSTE_BEZOEK, String(dag)); return 0; }
+      return Math.max(0, dag - eerste);
+    } catch (e) { return 0; }
+  }
+
   window.TammiExtra = {
+    // v5.2.0: vijf doorlopende verhaallijnen.
+    JAARVERHAAL: JAARVERHAAL,
+    jaarVerhaalLengte: jaarVerhaalLengte,
+    jaarStukOpen: jaarStukOpen,
+    jaarGelezen: jaarGelezen,
+    markeerJaarGelezen: markeerJaarGelezen,
+    jaarVerhaalVolledig: jaarVerhaalVolledig,
+    jaarStukken: jaarStukken,
+    SEIZOENSVERHALEN: SEIZOENSVERHALEN,
+    seizoensverhaal: seizoensverhaal,
+    seizoensverhaalLeesbaar: seizoensverhaalLeesbaar,
+    seizoensStukGelezen: seizoensStukGelezen,
+    markeerSeizoensStukGelezen: markeerSeizoensStukGelezen,
+    seizoensverhaalGelezen: seizoensverhaalGelezen,
+    WOLF_DREMPELS: WOLF_DREMPELS,
+    WOLF_VERHAAL: WOLF_VERHAAL,
+    wolfVerhaalLengte: wolfVerhaalLengte,
+    wolfStukOpen: wolfStukOpen,
+    wolfGelezen: wolfGelezen,
+    markeerWolfGelezen: markeerWolfGelezen,
+    wolfStukken: wolfStukken,
+    KEUZEVERHAAL: KEUZEVERHAAL,
+    keuzeVerhaalLengte: keuzeVerhaalLengte,
+    keuzeVerhaal: keuzeVerhaal,
+    zetKeuzeVerhaal: zetKeuzeVerhaal,
+    keuzeVerhaalStuk: keuzeVerhaalStuk,
+    keuzeWarmAantal: keuzeWarmAantal,
+    keuzeVerhaalCompleet: keuzeVerhaalCompleet,
+    KEUZE_AFLOPEN: KEUZE_AFLOPEN,
+    keuzeVerhaalAfloop: keuzeVerhaalAfloop,
+    keuzeVerhaalBoszin: keuzeVerhaalBoszin,
+    ONBEKENDE_AFZENDER: ONBEKENDE_AFZENDER,
+    ONBEKENDE_BRIEVEN: ONBEKENDE_BRIEVEN,
+    onbekendeAfzenderBekend: onbekendeAfzenderBekend,
+    onbekendeBriefOntgrendeld: onbekendeBriefOntgrendeld,
+    onbekendeBrievenGelezen: onbekendeBrievenGelezen,
+    markeerOnbekendeBrief: markeerOnbekendeBrief,
+    onbekendeBriefLeesbaar: onbekendeBriefLeesbaar,
+    onbekendeBriefVoor: onbekendeBriefVoor,
+    onbekendeBriefStukken: onbekendeBriefStukken,
+    dagenInHetBos: dagenInHetBos,
     // v4.4
     verzamelingen: verzamelingen,
     verzamelTotaal: verzamelTotaal,

@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-5.1.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-5.2.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,31 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 5.2.0 — vijf verhalen die blijven groeien
+
+Vijf doorlopende verhaallijnen die zich over meerdere bezoeken uitstrekken. Je leest ze
+op een eigen scherm (achter **Meer → Verhalen**) en op de boekenplank zodra je stukken
+hebt gelezen. Wat je las, wordt bewaard.
+
+* **1. Een jaarverhaal.** Twaalf stukken, één voor elke maand. Elk stuk ontgrendelt in
+  zijn eigen maand en blijft daarna te lezen; in december lees je het hele verhaal van
+  het eikeltje dat Tammi in januari vond en dat een jonge boom werd, achter elkaar.
+* **2. Een verhaallijn per seizoen.** Vier verhalen van elk vijf korte stukjes: de lente
+  over groei en jong leven, de zomer over de warmte en het water, de herfst over loslaten
+  en verzamelen, de winter over stilte en warmte binnen. Elk verhaal is **alleen in zijn
+  eigen seizoen** te lezen; buiten het seizoen zie je alleen de titel met 'nog niet te lezen'.
+* **3. De wolf leert kennen.** Vijf stukjes over de eindbaas die vertellen waarom hij doet
+  wat hij doet — na 10, 20, 30 en 40 verslagen baasmissies, en het laatste stuk pas als je
+  de eindbaas zelf verslagen hebt. Het praat hem niet goed, het maakt hem begrijpelijk.
+* **4. Een verhaal dat je zelf mede bepaalt.** Vijf stukjes over het hondje Dolf, bij elk
+  stuk een keuze uit twee. Je keuzes leiden tot **drie verschillende aflopen** (de bosvriend,
+  de zoeker of de eenzame). De afloop komt terug in het bos: als zin van Mayra, en bij de
+  beste afloop woont Dolf daarna echt in het bos.
+* **5. Brieven van iemand die je langzaam leert kennen.** Tien brieven worden onder de deur
+  van de hut geschoven, de ene pas als je genoeg missies deed of als er tijd overheen is.
+  Je leest ze op volgorde; de laatste brief onthult de afzender — en daarna is hij in het
+  bos te vinden.
 
 ## Wat is nieuw in 5.1.0 — het jaar rond en je eigen plek
 

@@ -635,7 +635,7 @@ test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'M
   // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
   const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
   const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(standen.length, 22, `er horen tweeëntwintig schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  assert.strictEqual(standen.length, 23, `er horen drieëntwintig schermen achter 'Meer' te zitten, niet ${standen.length}`);
   for (const st of standen) {
     assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
   }
@@ -3055,4 +3055,165 @@ test("6. de foto van je beste missie wordt vervangen door een betere", () => {
   assert.ok(SPEL.includes("function tekenBesteMissieFoto"), "spel.js hoort de foto te tekenen");
   assert.ok(SPEL.includes("T.fotoNieuw"), "het spel hoort te laten zien dat de foto vervangen is");
   assert.ok(SPEL.includes("besteMissie"), "het huis hoort de beste missie op te halen");
+});
+
+// ---------------------------------------------------------------- v5.2.0: vijf doorlopende verhaallijnen
+
+test("het jaarverhaal heeft twaalf stukken en elk stuk is alleen in zijn eigen maand te lezen", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.jaarVerhaalLengte(), 12, "twaalf stukken, één per maand");
+  for (let m = 0; m < 12; m++) {
+    for (let i = 0; i < 12; i++) {
+      const mag = i <= m;   // stuk i ontgrendelt in maand i en blijft daarna open
+      assert.strictEqual(api.jaarStukOpen(i, m), mag,
+        `stuk ${i} hoort in maand ${m} ${mag ? "wel" : "niet"} te lezen zijn`);
+    }
+  }
+  // In januari alleen stuk 0; in december alle twaalf.
+  assert.strictEqual(api.jaarVerhaalVolledig(0), false, "het verhaal is in januari nog niet compleet");
+  assert.strictEqual(api.jaarVerhaalVolledig(11), true, "in december is het verhaal compleet");
+  // Elk stuk heeft een titel en een tekst.
+  const stukken = api.jaarStukken(11);
+  assert.strictEqual(stukken.length, 12);
+  for (const s of stukken) {
+    assert.ok(s.titel && s.titel.length > 4, `stuk ${s.i} mist een titel`);
+    assert.ok(s.tekst && s.tekst.length > 20, `stuk ${s.i} mist een tekst`);
+  }
+  // Gelezen stukken worden bewaard.
+  api.markeerJaarGelezen(3);
+  assert.ok(api.jaarGelezen().includes(3), "een gelezen stuk hoort bewaard te blijven");
+  assert.strictEqual(api.jaarStukken(11)[3].gelezen, true, "het stuk hoort als gelezen te gelden");
+});
+
+test("elk seizoensverhaal is alleen in zijn eigen seizoen te lezen", () => {
+  const api = laadExtra();
+  const seizoenen = ["lente", "zomer", "herfst", "winter"];
+  for (const s of seizoenen) {
+    const ver = api.seizoensverhaal(s);
+    assert.ok(ver && Array.isArray(ver.stukjes) && ver.stukjes.length === 5,
+      `seizoen ${s} hoort een verhaal van vijf stukjes te hebben`);
+    for (const tekst of ver.stukjes) assert.ok(tekst.length > 20, `seizoen ${s}: een stukje mist tekst`);
+  }
+  // Voorjaar = maart-mei (maand 2-4), zomer = juni-augustus (5-7),
+  // herfst = september-november (8-10), winter = december-februari.
+  const proef = {
+    lente: new Date(2027, 3, 15).getTime(),
+    zomer: new Date(2027, 6, 15).getTime(),
+    herfst: new Date(2027, 9, 15).getTime(),
+    winter: new Date(2027, 0, 15).getTime()
+  };
+  for (const eigen of seizoenen) {
+    for (const s of seizoenen) {
+      assert.strictEqual(api.seizoensverhaalLeesbaar(s, proef[eigen]), s === eigen,
+        `in ${eigen} hoort alleen het ${eigen}-verhaal te lezen te zijn, niet ${s}`);
+    }
+  }
+  // Gelezen stukjes per seizoen worden bewaard.
+  api.markeerSeizoensStukGelezen("lente", 2);
+  assert.strictEqual(api.seizoensStukGelezen("lente", 2), true, "een gelezen stukje hoort bewaard te blijven");
+  assert.strictEqual(api.seizoensStukGelezen("zomer", 2), false, "een stukje van een ander seizoen staat los");
+  assert.strictEqual(api.seizoensverhaalGelezen("lente"), 1, "één stukje van de lente gelezen");
+});
+
+test("de wolfstukjes ontgrendelen elk op hun eigen prestatie", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.wolfVerhaalLengte(), 5, "vijf stukken over de wolf");
+  const drempels = api.WOLF_DREMPELS;
+  assert.ok(drempels.length === 4, "vier drempels van baasmissies plus het laatste stuk");
+  // Zonder iets: niets open.
+  let open = api.wolfStukken({ bazen: 0, eindbaas: false }).map((s) => s.open);
+  assert.deepStrictEqual(open, [false, false, false, false, false], "zonder bazen is nog niets open");
+  // Precies op elke drempel: dat stuk (en de eerdere) open.
+  for (let k = 0; k < drempels.length; k++) {
+    open = api.wolfStukken({ bazen: drempels[k], eindbaas: false }).map((s) => s.open);
+    for (let i = 0; i < 4; i++) assert.strictEqual(open[i], i <= k,
+      `bij ${drempels[k]} bazen hoort stuk ${i} ${i <= k ? "open" : "dicht"} te zijn`);
+    assert.strictEqual(open[4], false, "het laatste stuk wacht op de eindbaas");
+  }
+  // Eén onder de drempel: nog dicht.
+  open = api.wolfStukken({ bazen: drempels[0] - 1, eindbaas: false }).map((s) => s.open);
+  assert.strictEqual(open[0], false, "nèt te weinig bazen: het eerste stuk is nog dicht");
+  // De eindbaas verslagen opent het laatste stuk.
+  open = api.wolfStukken({ bazen: 40, eindbaas: true }).map((s) => s.open);
+  assert.deepStrictEqual(open, [true, true, true, true, true], "na de eindbaas is alles open");
+  api.markeerWolfGelezen(0);
+  assert.ok(api.wolfGelezen().includes(0), "een gelezen wolfstuk hoort bewaard te blijven");
+});
+
+test("de keuzes in het keuzeverhaal leiden tot minstens drie verschillende aflopen", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.keuzeVerhaalLengte(), 5, "vijf stukken met elk een keuze");
+  for (const stuk of api.KEUZEVERHAAL) {
+    assert.strictEqual(stuk.opties.length, 2, `stuk ${stuk.i} hoort twee opties te hebben`);
+    assert.ok(stuk.vraag && stuk.vraag.length > 4, `stuk ${stuk.i} mist de vraag`);
+    assert.ok(stuk.opties.some((o) => o.warm), `stuk ${stuk.i} mist een warme optie`);
+  }
+  // Alle 2^5 = 32 keuzecombinaties langsgaan en de aflopen verzamelen.
+  const aflopen = new Set();
+  for (let mask = 0; mask < 32; mask++) {
+    const keuzes = {};
+    for (let i = 0; i < 5; i++) {
+      const opt = (mask & (1 << i)) ? api.KEUZEVERHAAL[i].opties[0] : api.KEUZEVERHAAL[i].opties[1];
+      keuzes[String(i)] = opt.sleutel;
+    }
+    const af = api.keuzeVerhaalAfloop(keuzes);
+    assert.ok(af && af.titel && af.tekst, "elke afloop hoort een titel en tekst te hebben");
+    assert.ok(af.tekst.length > 20, "de aflooptekst is te kort");
+    aflopen.add(af.sleutel);
+  }
+  assert.ok(aflopen.size >= 3, `er horen minstens drie verschillende aflopen te zijn, niet ${aflopen.size}`);
+  // De afloop komt ook terug in het bos, als zin van een personage.
+  for (const sleutel of aflopen) assert.ok(api.keuzeVerhaalBoszin(sleutel).length > 20,
+    `de afloop ${sleutel} mist een zin voor in het bos`);
+  // Alle keuzes gemaakt = het verhaal is compleet.
+  const api2 = laadExtra();
+  assert.strictEqual(api2.keuzeVerhaalCompleet(), false, "zonder keuzes is het verhaal niet compleet");
+  for (let i = 0; i < 5; i++) api2.zetKeuzeVerhaal(i, api2.KEUZEVERHAAL[i].opties[0].sleutel);
+  assert.strictEqual(api2.keuzeVerhaalCompleet(), true, "met alle keuzes is het verhaal compleet");
+});
+
+test("de brieven van de onbekende komen in de juiste volgorde en op de juiste tijd", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.ONBEKENDE_BRIEVEN.length, 10, "tien brieven");
+  // De drempels lopen op: latere brieven vragen meer missies en meer dagen.
+  for (let i = 1; i < api.ONBEKENDE_BRIEVEN.length; i++) {
+    assert.ok(api.ONBEKENDE_BRIEVEN[i].missies > api.ONBEKENDE_BRIEVEN[i - 1].missies,
+      "de missiedrempel hoort op te lopen");
+    assert.ok(api.ONBEKENDE_BRIEVEN[i].dagen > api.ONBEKENDE_BRIEVEN[i - 1].dagen,
+      "de dagendrempel hoort op te lopen");
+  }
+  // Een brief komt vrij op missies OF op tijd.
+  assert.strictEqual(api.onbekendeBriefOntgrendeld(0, { missies: 1, dagen: 0 }), true, "op missies");
+  assert.strictEqual(api.onbekendeBriefOntgrendeld(0, { missies: 0, dagen: 1 }), true, "op tijd");
+  assert.strictEqual(api.onbekendeBriefOntgrendeld(0, { missies: 0, dagen: 0 }), false, "nog niet");
+  // De volgorde: je leest pas brief i als alle vorige gelezen zijn.
+  const ruim = { missies: 999, dagen: 999 };
+  assert.strictEqual(api.onbekendeBriefLeesbaar(0, ruim), true, "brief 1 is te lezen");
+  assert.strictEqual(api.onbekendeBriefLeesbaar(1, ruim), false, "brief 2 wacht op brief 1");
+  assert.strictEqual(api.onbekendeBriefVoor(ruim).i, 0, "de eerste te lezen brief is brief 1");
+  api.markeerOnbekendeBrief(0);
+  assert.strictEqual(api.onbekendeBriefLeesbaar(1, ruim), true, "na brief 1 is brief 2 te lezen");
+  assert.strictEqual(api.onbekendeBriefVoor(ruim).i, 1, "nu is brief 2 aan de beurt");
+  // De laatste brief onthult de afzender; pas dan is hij in het bos te vinden.
+  assert.strictEqual(api.onbekendeAfzenderBekend(), false, "de afzender is nog onbekend");
+  for (let i = 0; i < 10; i++) api.markeerOnbekendeBrief(i);
+  assert.strictEqual(api.onbekendeAfzenderBekend(), true, "na de laatste brief is de afzender bekend");
+  assert.ok(api.ONBEKENDE_AFZENDER.naam && api.ONBEKENDE_AFZENDER.woon,
+    "de afzender hoort een naam en een woonplek te hebben");
+});
+
+test("het spel toont de verhaallijnen op een eigen scherm en op de boekenplank", () => {
+  assert.ok(SPEL.includes('T.stand === "verhalen"'), "het verhalenscherm hoort in de tekenlus te staan");
+  assert.ok(SPEL.includes("function tekenVerhalen"), "spel.js hoort het verhalenscherm te tekenen");
+  assert.ok(SPEL.includes("function openVerhaalReader"), "spel.js hoort een lezer te hebben");
+  assert.ok(SPEL.includes("verhaalLeesTik"), "de tik hoort het leesvenster te bedienen");
+  assert.ok(SPEL.includes("T.verhaalOpen"), "het scherm hoort een verhaal te kunnen openklappen");
+  assert.ok(SPEL.includes("tekenVerhaalPopup"), "het leesvenster hoort het bestaande verhaalvenster te gebruiken");
+  // De verhalen staan ook op de boekenplank zodra je stukken las.
+  const api = laadExtra();
+  api.markeerOnbekendeBrief(0);
+  const boeken = api.boekenLijst({ missies: 5, bazen: 0, eindbaas: false, dagen: 5, maand: 0 });
+  assert.ok(boeken.some((b) => b.id === "verhaal-brieven"), "gelezen brieven horen op de boekenplank te staan");
+  assert.ok(!api.boekenLijst().some((b) => b.id === "verhaal-brieven"),
+    "zonder stand blijven de doorlopende verhalen weg van de boekenplank");
 });
