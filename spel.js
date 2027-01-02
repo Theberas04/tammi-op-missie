@@ -359,11 +359,6 @@
     }
     return true;
   }
-  // Is dit een mini-spelletje (los van het bos-spelen)?
-  function isSpelletje(stand) {
-    return stand === "spelletjes" || stand === "spel_veer" || stand === "spel_touw"
-      || stand === "spel_wortel" || stand === "spel_sterren";
-  }
   // Zwaar terrein vertraagt Tammi, behalve met het zwemvest in haar zak.
   function zwaarNu() {
     return T.zwaarTerrein && !((T.voorraad && (T.voorraad.zwemvest | 0) > 0));
@@ -460,13 +455,6 @@
     pluisjes: [],          // zwevende zaadpluisjes (zomer)
     kevers: [],            // kevers op de grond
     vogel: null,           // een overvliegende vogel
-    // --- ronde 2: mini-spelletjes ---
-    spelScore: 0,          // score in het huidige mini-spel
-    spelKlaar: false,      // mini-spel afgelopen
-    katapult: null,
-    touw: null,
-    wortel: null,
-    sterrenspel: null,
     // --- ronde 3: verhaal en beloningen ---
     verhaalWacht: [],      // wachtrij met verhaal- en keuzepopups na een missie
     hoofdstukEinde: null,  // afsluitend scherm na de laatste missie van een hoofdstuk
@@ -570,13 +558,6 @@
     if (T.stand === "training") {
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
       if (k >= "1" && k <= "7") { trainingTik(parseInt(k, 10) - 1); return; }
-    }
-    if (T.stand === "spelletjes") {
-      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
-      if (k >= "1" && k <= "4") { startSpel(SPELLETJES[parseInt(k, 10) - 1].naam); return; }
-    }
-    if (T.stand === "spel_veer" || T.stand === "spel_touw" || T.stand === "spel_wortel" || T.stand === "spel_sterren") {
-      if (k === "escape" || k === "backspace") { T.stand = "spelletjes"; return; }
     }
     if (T.stand === "spelen" && (k === "1" || k === "2" || k === "3")) {
       // Met 1, 2 en 3 gebruik je de spullen die je bij je hebt.
@@ -1800,11 +1781,6 @@
     if (T.stand === "vlinders") { tekenVlinders(); return; }
     if (T.stand === "intro") { tekenIntro(); return; }
     if (T.stand === "training") { tekenTraining(); return; }
-    if (T.stand === "spelletjes") { tekenSpelletjes(); return; }
-    if (T.stand === "spel_veer") { tekenVeer(); return; }
-    if (T.stand === "spel_touw") { tekenTouw(); return; }
-    if (T.stand === "spel_wortel") { tekenWortel(); return; }
-    if (T.stand === "spel_sterren") { tekenSterrenspel(); return; }
     if (T.stand === "records") { tekenRecords(); return; }
     if (T.stand === "certificaat") { tekenCertificaat(); return; }
     if (T.stand === "thuis") { tekenThuis(); return; }
@@ -3090,10 +3066,10 @@
   }
 
   function kastVachtTegels() {
-    return raster(vachtenLijst().length, 3, Math.round(DH * 0.25), Math.round(DH * 0.58));
+    return raster(vachtenLijst().length, 3, Math.round(DH * 0.235), Math.round(DH * 0.60));
   }
   function kastSpulTegels() {
-    return raster(spullenLijst().length, 3, Math.round(DH * 0.71), Math.round(DH * 0.87));
+    return raster(spullenLijst().length, 3, Math.round(DH * 0.655), Math.round(DH * 0.925));
   }
   function kastCodeKnop() { return { x: DB / 2 - 72, y: DH - 20, b: 144, h: 18 }; }
 
@@ -3195,7 +3171,6 @@
       { label: "Stats", stand: "stats" },
       { label: "Dagboek", stand: "dagboek" },
       { label: "Kaart", stand: "kaart" },
-      { label: "Spellen", stand: "spelletjes" },
       { label: "Meer", stand: "meer" }
     ];
     var boven = rasterBoven();
@@ -3375,7 +3350,7 @@
     menuKop("Tammi's kast", muntenVan() + " munten", T.kiesHoofdstuk);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
     tekstPassend("Vachten", DB / 2, Math.round(DH * 0.215), 13, "#3c5a37", 700, DB - 30);
-    tekstPassend("Spullen", DB / 2, Math.round(DH * 0.675), 13, "#3c5a37", 700, DB - 30);
+    tekstPassend("Spullen", DB / 2, Math.round(DH * 0.635), 13, "#3c5a37", 700, DB - 30);
 
     var lijst = vachtenLijst();
     var heb = vachtLijst();
@@ -3393,15 +3368,16 @@
       var mx = t.x + t.b / 2;
       var portret = vachtBeeld("tammi-front", v.naam);
       if (portret && portret.width) {
-        var ph = Math.min(t.h * 0.46, 48);
+        var ph = Math.min(t.h * 0.44, 48);
         var pb = ph * (portret.width / portret.height);
-        s.drawImage(portret, mx - pb / 2, t.y + 10, pb, ph);
+        s.drawImage(portret, mx - pb / 2, t.y + Math.round(t.h * 0.08), pb, ph);
       }
-      tekstPassend(v.titel, mx, t.y + t.h * 0.70, 12, "#20401f", 700, t.b - 8);
+      tekstPassend(v.titel, mx, t.y + t.h * 0.74, Math.min(12, Math.max(9, t.h * 0.16)),
+        "#20401f", 700, t.b - 8);
       // Een vacht die je niet kunt kopen vertelt hoe je hem verdient.
       var prijsTekst = isGekozen ? "gedragen"
         : (bezit ? "kies deze" : (teKoop ? v.prijs + " munten" : "reeks van 7 dagen"));
-      tekstPassend(prijsTekst, mx, t.y + t.h - 8, 11,
+      tekstPassend(prijsTekst, mx, t.y + t.h * 0.90, Math.min(11, Math.max(8, t.h * 0.14)),
         isGekozen ? "#8a6a12" : (bezit ? "#2e6b2a" : (teKoop ? "#4c6a47" : "#8a6a12")), 600, t.b - 8);
     }
 
@@ -3414,12 +3390,16 @@
       var betaalbaar = sp.prijs <= muntenVan();
       tegelVlak(st, "rgba(255,255,255,0.94)", betaalbaar ? "rgba(52,90,44,0.45)" : "rgba(120,128,116,0.45)");
       var sx = st.x + st.b / 2;
-      tekstPassend(sp.titel, sx, st.y + 22, 13, "#20401f", 700, st.b - 8);
-      tekstPassend(sp.uitleg, sx, st.y + 38, 10, "#5a7755", 500, st.b - 8);
-      tekstPassend(sp.prijs + " munten", sx, st.y + 56, 12, betaalbaar ? "#2e6b2a" : "#8a6a12", 700, st.b - 8);
-      if ((voorraad[sp.naam] | 0) > 0) {
-        tekstPassend("in je zak: " + (voorraad[sp.naam] | 0), sx, st.y + st.h - 8, 10, "#8a6a12", 600, st.b - 8);
-      }
+      // De regels staan op verhoudingen van de tegel, zodat er nooit iets over
+      // elkaar heen valt — ook niet als er veel spullen zijn.
+      var mkTitel = Math.min(13, Math.max(9, st.h * 0.17));
+      var mkUitleg = Math.min(10, Math.max(8, st.h * 0.13));
+      var mkPrijs = Math.min(12, Math.max(9, st.h * 0.155));
+      tekstPassend(sp.titel, sx, st.y + st.h * 0.28, mkTitel, "#20401f", 700, st.b - 8);
+      tekstPassend(sp.uitleg, sx, st.y + st.h * 0.55, mkUitleg, "#5a7755", 500, st.b - 8);
+      var aantal = voorraad[sp.naam] | 0;
+      var prijsRegel = sp.prijs + " munten" + (aantal > 0 ? "  .  in je zak: " + aantal : "");
+      tekstPassend(prijsRegel, sx, st.y + st.h * 0.82, mkPrijs, betaalbaar ? "#2e6b2a" : "#8a6a12", 700, st.b - 8);
     }
 
     tekstPassend(AANRAAK ? "tik een vacht of een spul aan" : "tik aan om te kopen; Escape gaat terug",
@@ -4605,7 +4585,6 @@
       return;
     }
     if (T.stand === "spelen" || T.stand === "gehaald") spelStap(dt);
-    else if (isSpelletje(T.stand)) spelletjeStap(dt);
     werkBij(dt);
     teken();
     requestAnimationFrame(stap);
@@ -5349,18 +5328,6 @@
       }
       return;
     }
-    if (T.stand === "spelletjes") {
-      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
-      var spk = spelKnoppen();
-      for (var si3 = 0; si3 < spk.length; si3++) {
-        if (inTegel(spk[si3], p)) { startSpel(spk[si3].naam); return; }
-      }
-      return;
-    }
-    if (T.stand === "spel_veer") { veerTik(p); return; }
-    if (T.stand === "spel_touw") { touwTik(p); return; }
-    if (T.stand === "spel_wortel") { wortelTik(p); return; }
-    if (T.stand === "spel_sterren") { sterrenspelTik(p); return; }
     if (T.stand === "kast") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       // Code invoeren via een native prompt (werkt in WebView)
@@ -5543,7 +5510,7 @@
   }
 
   // ================================================================ ronde 2
-  // Trainingsschema en de vier mini-spelletjes.
+  // Trainingsschema en de natuur.
 
   // ---------------------------------------------------------------- training
   function trainingLijst() {
@@ -5586,338 +5553,6 @@
       DB / 2, DH - 12, 12, "#3c5a37", 500, DB - 16);
   }
 
-  // ---------------------------------------------------------------- spelletjes-menu
-  var SPELLETJES = [
-    { naam: "veer", label: "Veer-katapult", uitleg: "schiet de veer bij het doel" },
-    { naam: "touw", label: "Touwtje-knopen", uitleg: "tik de knopen in volgorde" },
-    { naam: "wortel", label: "Wortelvangen", uitleg: "vang wortels met je mandje" },
-    { naam: "sterren", label: "Sterren-tekenen", uitleg: "teken het sterrenbeeld na" }
-  ];
-  function spelKnoppen() {
-    var marge = Math.max(12, Math.round(DB * 0.04));
-    var gat = Math.max(8, Math.round(DB * 0.02));
-    var y = rasterBoven() + 12;
-    var h = Math.max(50, Math.min(84, Math.round(DH * 0.18)));
-    var b = (DB - 2 * marge - 3 * gat) / 4;
-    var uit = [];
-    for (var i = 0; i < 4; i++) {
-      uit.push({ naam: SPELLETJES[i].naam, label: SPELLETJES[i].label,
-        x: marge + i * (b + gat), y: y, b: b, h: h });
-    }
-    return uit;
-  }
-  function tekenSpelletjes() {
-    menuKop("Spelletjes", "vier kleine spellen om munten te verdienen", T.cursor);
-    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
-    var knoppen = spelKnoppen();
-    for (var i = 0; i < knoppen.length; i++) {
-      var k = knoppen[i];
-      tegelVlak(k, "rgba(255,255,255,0.9)", "rgba(52,90,44,0.4)");
-      tekstPassend(k.label, k.x + k.b / 2, k.y + k.h * 0.36 + 5, Math.min(15, k.b * 0.22), "#20401f", 700, k.b - 8);
-      tekstPassend(SPELLETJES[i].uitleg, k.x + k.b / 2, k.y + k.h * 0.68 + 5, Math.min(11, k.b * 0.16), "#3c5a37", 500, k.b - 8);
-    }
-    tekstPassend(AANRAAK ? "Kies een spelletje; je verdient munten." : "toets 1-4 kiest een spelletje, Escape gaat terug",
-      DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
-  }
-  function spelBeloon(munten) {
-    var m = Math.max(0, Math.round(munten));
-    if (m > 0 && VOORTGANG && VOORTGANG.zetMunten) VOORTGANG.zetMunten(m);
-    return m;
-  }
-  function startSpel(naam) {
-    klinkt("tik");
-    T.spelScore = 0; T.spelKlaar = false;
-    if (naam === "veer") { T.stand = "spel_veer"; veerStart(); }
-    else if (naam === "touw") { T.stand = "spel_touw"; touwStart(); }
-    else if (naam === "wortel") { T.stand = "spel_wortel"; wortelStart(); }
-    else if (naam === "sterren") { T.stand = "spel_sterren"; sterrenspelStart(); }
-  }
-  // De twee knoppen die elk spelletje aan het einde toont.
-  function spelEindeKnoppen() {
-    var b = 130, h = 34, y = Math.round(DH * 0.68);
-    return { opnieuw: { x: DB / 2 - b - 8, y: y, b: b, h: h }, terug: { x: DB / 2 + 8, y: y, b: b, h: h } };
-  }
-  function spelEindeTik(p, naam) {
-    var ek = spelEindeKnoppen();
-    if (inTegel(ek.opnieuw, p)) { startSpel(naam); return true; }
-    if (inTegel(ek.terug, p)) { klinkt("tik"); T.stand = "spelletjes"; return true; }
-    return false;
-  }
-  function spelEindeTeken(titel) {
-    var ek = spelEindeKnoppen();
-    s.fillStyle = "rgba(10,20,10,0.5)"; s.fillRect(0, 0, DB, DH);
-    tekstPassend(titel, DB / 2, DH * 0.42, 22, "#fff", 800, DB - 30);
-    tekstPassend("Je verdiende " + T.spelScore + " munten.", DB / 2, DH * 0.42 + 30, 15, "#ffe9a8", 700, DB - 30);
-    knopVlak(ek.opnieuw, "#2e6b2a", "#fff", "opnieuw");
-    knopVlak(ek.terug, "rgba(255,255,255,0.9)", "#2e6b2a", "terug");
-  }
-  function spelKop(titel, regel) {
-    var thema = themaVan(T.cursor);
-    var bg = s.createLinearGradient(0, 0, 0, DH);
-    bg.addColorStop(0, thema.kleur); bg.addColorStop(1, thema.kleur2);
-    s.fillStyle = bg; s.fillRect(0, 0, DB, DH);
-    tekstPassend(titel, DB / 2, 30, Math.min(24, DH * 0.045), "#20401f", 800, DB - 20);
-    if (regel) tekstPassend(regel, DB / 2, 52, 13, "#3c5a37", 600, DB - 24);
-    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
-  }
-
-  // ---------------------------------------------------------------- veer-katapult
-  function veerStart() {
-    T.katapult = { schoten: 3, score: 0, veer: null, doelX: 80 + Math.random() * (DB - 160),
-      grond: DH - 84, worp: 0 };
-  }
-  function veerTik(p) {
-    if (T.spelKlaar) { spelEindeTik(p, "veer"); return; }
-    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
-    var k = T.katapult; if (!k) return;
-    if (k.veer || k.schoten <= 0) return;
-    k.schoten--;
-    var cx = DB / 2, cy = k.grond;
-    var dx = p.x - cx, dy = p.y - cy;
-    var afs = Math.sqrt(dx * dx + dy * dy) || 1;
-    var kracht = 150 + Math.min(1, afs / (DB * 0.55)) * 230;
-    k.veer = { x: cx, y: cy, vx: dx / afs * kracht, vy: dy / afs * kracht };
-    klinkt("tik");
-  }
-  function veerStap(dt) {
-    var k = T.katapult; if (!k || T.spelKlaar) return;
-    if (!k.veer) return;
-    var v = k.veer;
-    v.vy += 560 * dt;
-    v.x += v.vx * dt; v.y += v.vy * dt;
-    if (v.x < 8 || v.x > DB - 8) v.vx = -v.vx;
-    if (v.y >= k.grond) {
-      var af = Math.abs(v.x - k.doelX);
-      var punten = Math.max(0, Math.round((1 - af / (DB * 0.5)) * 100));
-      k.score += punten;
-      klinkt(punten > 40 ? "vondst" : "tik");
-      k.veer = null;
-      if (k.schoten <= 0) {
-        T.spelKlaar = true;
-        T.spelScore = spelBeloon(Math.round(k.score / 10));
-      }
-    }
-  }
-  function tekenVeer() {
-    spelKop("Veer-katapult", "Schoten over: " + (T.katapult ? T.katapult.schoten : 0) + "   .   Score: " + (T.katapult ? T.katapult.score : 0));
-    var k = T.katapult; if (!k) return;
-    // doel
-    s.fillStyle = "rgba(255,255,255,0.9)";
-    s.fillRect(k.doelX - 30, k.grond - 60, 60, 60);
-    s.fillStyle = "#e2564a";
-    s.beginPath(); s.arc(k.doelX, k.grond - 30, 22, 0, 7); s.fill();
-    s.fillStyle = "#fff";
-    s.beginPath(); s.arc(k.doelX, k.grond - 30, 10, 0, 7); s.fill();
-    // grond
-    s.fillStyle = "rgba(60,110,60,0.6)";
-    s.fillRect(0, k.grond, DB, DH - k.grond);
-    // katapult
-    s.fillStyle = "#6b4a26";
-    s.fillRect(DB / 2 - 5, k.grond - 40, 10, 40);
-    s.beginPath(); s.moveTo(DB / 2 - 20, k.grond); s.lineTo(DB / 2 + 20, k.grond); s.lineTo(DB / 2, k.grond - 44); s.closePath(); s.fill();
-    // veer (in vlucht of klaar om te schieten)
-    var vp = k.veer || { x: DB / 2, y: k.grond - 40 };
-    s.strokeStyle = "#fff8d8"; s.lineWidth = 3; s.lineCap = "round";
-    s.beginPath(); s.moveTo(vp.x - 8, vp.y - 8); s.lineTo(vp.x + 8, vp.y + 8); s.stroke();
-    s.beginPath(); s.moveTo(vp.x - 8, vp.y + 8); s.lineTo(vp.x + 8, vp.y - 8); s.stroke();
-    if (!k.veer && !T.spelKlaar) tekstPassend("Tik om te mikken en te schieten", DB / 2, k.grond - 60, 13, "#20401f", 600, DB - 40);
-    if (T.spelKlaar) spelEindeTeken("Veer-katapult klaar!");
-  }
-
-  // ---------------------------------------------------------------- touwtje-knopen (simon)
-  function touwStart() {
-    var n = 6, knopen = [], marge = DB * 0.12;
-    for (var i = 0; i < n; i++) {
-      knopen.push({ x: marge + i * (DB - 2 * marge) / (n - 1), y: DH * 0.45,
-        r: Math.min(26, DB * 0.05) });
-    }
-    T.touw = { knopen: knopen, volgorde: [Math.floor(Math.random() * n)],
-      fase: "toon", toon: 0, toonT: 0.6, speler: 0, score: 0, knipper: -1 };
-  }
-  function touwStap(dt) {
-    var t = T.touw; if (!t || T.spelKlaar) return;
-    if (t.fase === "toon") {
-      t.toonT -= dt;
-      if (t.toonT <= 0) {
-        if (t.knipper >= 0) { t.knipper = -1; t.toonT = 0.25; }
-        else if (t.toon < t.volgorde.length) { t.knipper = t.volgorde[t.toon]; t.toon++; t.toonT = 0.5; klinkt("tik"); }
-        else { t.knipper = -1; t.fase = "invoer"; }
-      }
-    }
-  }
-  function touwTik(p) {
-    if (T.spelKlaar) { spelEindeTik(p, "touw"); return; }
-    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
-    var t = T.touw; if (!t || t.fase !== "invoer") return;
-    var beste = -1, bd = 1e9;
-    for (var i = 0; i < t.knopen.length; i++) {
-      var a = afstand(t.knopen[i].x, t.knopen[i].y, p.x, p.y);
-      if (a < bd) { bd = a; beste = i; }
-    }
-    if (beste < 0 || bd > t.knopen[beste].r + 18) return;
-    klinkt("tik");
-    if (beste === t.volgorde[t.speler]) {
-      t.speler++; t.score += 10;
-      if (t.speler >= t.volgorde.length) {
-        t.volgorde.push(Math.floor(Math.random() * t.knopen.length));
-        t.fase = "toon"; t.toon = 0; t.speler = 0; t.knipper = -1; t.toonT = 0.6;
-      }
-    } else {
-      T.spelKlaar = true;
-      T.spelScore = spelBeloon(Math.round(t.score / 5));
-    }
-  }
-  function tekenTouw() {
-    spelKop("Touwtje-knopen", "Fout is afgelopen. Score: " + (T.touw ? T.touw.score : 0));
-    var t = T.touw; if (!t) return;
-    // het touw
-    s.strokeStyle = "#a9865a"; s.lineWidth = 6;
-    s.beginPath(); s.moveTo(t.knopen[0].x, t.knopen[0].y); s.lineTo(t.knopen[t.knopen.length - 1].x, t.knopen[0].y); s.stroke();
-    for (var i = 0; i < t.knopen.length; i++) {
-      var kk = t.knopen[i];
-      var aan = (t.knipper === i);
-      s.fillStyle = aan ? "#ffd166" : "rgba(255,255,255,0.9)";
-      s.beginPath(); s.arc(kk.x, kk.y, kk.r, 0, 7); s.fill();
-      s.strokeStyle = "#6b4a26"; s.lineWidth = 2; s.beginPath(); s.arc(kk.x, kk.y, kk.r, 0, 7); s.stroke();
-      if (aan) { s.fillStyle = "#ffe9a8"; s.beginPath(); s.arc(kk.x, kk.y, kk.r * 0.5, 0, 7); s.fill(); }
-    }
-    var regel = t.fase === "toon" ? "Kijk goed..." : "Tik de knopen in dezelfde volgorde aan.";
-    if (!T.spelKlaar) tekstPassend(regel, DB / 2, DH * 0.7, 13, "#20401f", 600, DB - 40);
-    if (T.spelKlaar) spelEindeTeken("Helaas, fout!");
-  }
-
-  // ---------------------------------------------------------------- wortelvangen
-  function wortelStart() {
-    T.wortel = { mand: DB / 2, vallen: [], gevangen: 0, gemist: 0, timer: 0.6 };
-  }
-  function wortelTik(p) {
-    if (T.spelKlaar) { spelEindeTik(p, "wortel"); return; }
-    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
-    if (T.wortel) T.wortel.mand = Math.max(40, Math.min(DB - 40, p.x));
-  }
-  function wortelStap(dt) {
-    var w = T.wortel; if (!w || T.spelKlaar) return;
-    if (toetsen["arrowleft"] || toetsen["a"]) w.mand -= 300 * dt;
-    if (toetsen["arrowright"] || toetsen["d"]) w.mand += 300 * dt;
-    w.mand = Math.max(40, Math.min(DB - 40, w.mand));
-    w.timer -= dt;
-    if (w.timer <= 0) {
-      w.timer = Math.max(0.35, 0.95 - w.gevangen * 0.02);
-      w.vallen.push({ x: tussen(Math.random, 44, DB - 44), y: -24, vy: tussen(Math.random, 130, 200), rot: 0 });
-    }
-    var mandY = DH - 96;
-    for (var i = w.vallen.length - 1; i >= 0; i--) {
-      var v = w.vallen[i];
-      v.y += v.vy * dt; v.rot += dt * 3;
-      if (v.y >= mandY) {
-        if (Math.abs(v.x - w.mand) < 48) { w.gevangen++; klinkt("vondst"); }
-        else { w.gemist++; klinkt("tik"); }
-        w.vallen.splice(i, 1);
-        if (w.gemist >= 3) { T.spelKlaar = true; T.spelScore = spelBeloon(w.gevangen); }
-      } else if (v.y > DH + 30) {
-        w.vallen.splice(i, 1);
-      }
-    }
-  }
-  function tekenWortel() {
-    spelKop("Wortelvangen", "Gevangen: " + (T.wortel ? T.wortel.gevangen : 0) + "   .   Gemist: " + (T.wortel ? T.wortel.gemist : 0) + " van 3");
-    var w = T.wortel; if (!w) return;
-    s.fillStyle = "rgba(60,110,60,0.5)"; s.fillRect(0, DH - 60, DB, 60);
-    // mand
-    var mY = DH - 96;
-    s.fillStyle = "#a9865a";
-    s.beginPath();
-    s.moveTo(w.mand - 44, mY); s.lineTo(w.mand + 44, mY); s.lineTo(w.mand + 32, mY + 40); s.lineTo(w.mand - 32, mY + 40);
-    s.closePath(); s.fill();
-    s.strokeStyle = "#6b4a26"; s.lineWidth = 2; s.stroke();
-    // wortels
-    for (var i = 0; i < w.vallen.length; i++) {
-      var v = w.vallen[i];
-      s.save(); s.translate(v.x, v.y); s.rotate(v.rot);
-      s.fillStyle = "#e07b1f";
-      s.beginPath(); s.moveTo(0, -14); s.lineTo(9, 12); s.lineTo(-9, 12); s.closePath(); s.fill();
-      s.fillStyle = "#4a9040";
-      s.beginPath(); s.moveTo(-5, -14); s.lineTo(0, -24); s.lineTo(5, -14); s.closePath(); s.fill();
-      s.restore();
-    }
-    if (!T.spelKlaar) tekstPassend(AANRAAK ? "Sleep of tik waar het mandje moet" : "Pijltjes of A/D bewegen het mandje",
-      DB / 2, DH - 70, 12, "#e8f0d8", 600, DB - 20);
-    if (T.spelKlaar) spelEindeTeken("Drie gemist, klaar!");
-  }
-
-  // ---------------------------------------------------------------- sterren-tekenen
-  function sterrenspelStart() {
-    var n = 6, punten = [], rng = rnd(1000 + Math.floor(Math.random() * 9999));
-    for (var i = 0; i < n; i++) {
-      punten.push({ x: tussen(rng, DB * 0.16, DB * 0.84), y: tussen(rng, DH * 0.22, DH * 0.6), r: 16 });
-    }
-    T.sterrenspel = { punten: punten, volgorde: [Math.floor(Math.random() * n)],
-      fase: "toon", toon: 0, toonT: 0.7, speler: 0, score: 0, knipper: -1 };
-  }
-  function sterrenspelStap(dt) {
-    var t = T.sterrenspel; if (!t || T.spelKlaar) return;
-    if (t.fase === "toon") {
-      t.toonT -= dt;
-      if (t.toonT <= 0) {
-        if (t.knipper >= 0) { t.knipper = -1; t.toonT = 0.28; }
-        else if (t.toon < t.volgorde.length) { t.knipper = t.volgorde[t.toon]; t.toon++; t.toonT = 0.55; klinkt("tik"); }
-        else { t.knipper = -1; t.fase = "invoer"; }
-      }
-    }
-  }
-  function sterrenspelTik(p) {
-    if (T.spelKlaar) { spelEindeTik(p, "sterren"); return; }
-    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
-    var t = T.sterrenspel; if (!t || t.fase !== "invoer") return;
-    var beste = -1, bd = 1e9;
-    for (var i = 0; i < t.punten.length; i++) {
-      var a = afstand(t.punten[i].x, t.punten[i].y, p.x, p.y);
-      if (a < bd) { bd = a; beste = i; }
-    }
-    if (beste < 0 || bd > t.punten[beste].r + 18) return;
-    klinkt("tik");
-    if (beste === t.volgorde[t.speler]) {
-      t.speler++; t.score += 10;
-      if (t.speler >= t.volgorde.length) {
-        t.volgorde.push(Math.floor(Math.random() * t.punten.length));
-        t.fase = "toon"; t.toon = 0; t.speler = 0; t.knipper = -1; t.toonT = 0.7;
-      }
-    } else {
-      T.spelKlaar = true;
-      T.spelScore = spelBeloon(Math.round(t.score / 5));
-    }
-  }
-  function tekenSterrenspel() {
-    spelKop("Sterren-tekenen", "Fout is afgelopen. Score: " + (T.sterrenspel ? T.sterrenspel.score : 0));
-    var t = T.sterrenspel; if (!t) return;
-    // lijnen tussen het getoonde sterrenbeeld
-    s.strokeStyle = "rgba(255,255,255,0.5)"; s.lineWidth = 2;
-    s.beginPath();
-    for (var i = 0; i < t.volgorde.length; i++) {
-      var pp = t.punten[t.volgorde[i]];
-      if (i === 0) s.moveTo(pp.x, pp.y); else s.lineTo(pp.x, pp.y);
-    }
-    s.stroke();
-    for (var j = 0; j < t.punten.length; j++) {
-      var kk = t.punten[j];
-      var aan = (t.knipper === j);
-      sterVorm(kk.x, kk.y, aan ? kk.r * 1.4 : kk.r);
-      s.fillStyle = aan ? "#ffe9a8" : "rgba(255,255,255,0.85)"; s.fill();
-      s.strokeStyle = "rgba(200,180,90,0.6)"; s.lineWidth = 1; s.stroke();
-    }
-    var regel = t.fase === "toon" ? "Kijk naar het sterrenbeeld..." : "Teken het na in dezelfde volgorde.";
-    if (!T.spelKlaar) tekstPassend(regel, DB / 2, DH * 0.72, 13, "#204f1f", 600, DB - 40);
-    if (T.spelKlaar) spelEindeTeken("Helaas, fout!");
-  }
-
-  // De mini-spelletjes krijgen hun eigen stap in de tekenlus.
-  function spelletjeStap(dt) {
-    if (T.stand === "spel_veer") veerStap(dt);
-    else if (T.stand === "spel_touw") touwStap(dt);
-    else if (T.stand === "spel_wortel") wortelStap(dt);
-    else if (T.stand === "spel_sterren") sterrenspelStap(dt);
-  }
-
   window.spelOpnieuw = function () {
     T.score = 0; T.totaal = 0;
     T.stand = "start";
@@ -5950,9 +5585,6 @@
     },
     menu: function () { return { stand: T.stand, cursor: T.cursor, hoofdstuk: T.kiesHoofdstuk }; },
     naar: function (stand) { T.stand = stand; return T.stand; },
-    spelletje: function (naam) { startSpel(naam); return T.stand; },
-    spelStap: function (dt) { spelletjeStap(dt || 0.016); },
-    spelKlaar: function () { return !!T.spelKlaar; },
     weer: function () { return T.dagWeer; },
     // De schil meldt hiermee dat de missie zojuist bewaard is (auto-opslaanstand).
     bewaard: function () { T.bewaardKort = 2.2; return true; },

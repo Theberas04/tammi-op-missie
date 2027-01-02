@@ -618,12 +618,12 @@ test("de mastercode TAMMI-ALLES blijft altijd werken", () => {
     "TAMMI-ALLES hoort ook de verjaardagsvacht te geven");
 });
 
-test("het startmenu houdt het rustig: 5 knoppen in de balk, de rest achter 'Meer'", () => {
+test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'Meer'", () => {
   // De secundaire balk hoort niet vol te staan met twaalf kleine woordjes.
   const balk = SPEL.slice(SPEL.indexOf("function secundairKnoppen"),
                           SPEL.indexOf("function meerKnoppen"));
   const labels = [...balk.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(labels.length, 5, `de balk hoort vijf knoppen te hebben, niet ${labels.length}`);
+  assert.strictEqual(labels.length, 4, `de balk hoort vier knoppen te hebben, niet ${labels.length}`);
   assert.ok(labels.includes("Meer"), "de balk hoort een 'Meer'-knop te hebben");
   assert.ok(labels.includes("Stats") && labels.includes("Dagboek") && labels.includes("Kaart"),
     "Stats, Dagboek en Kaart horen direct bereikbaar te zijn");
@@ -836,22 +836,21 @@ test("het trainingsschema kent zeven dagen en wordt bewaard", () => {
   assert.ok(SPEL.includes('T.stand === "training"'), "het trainingsscherm hoort een eigen stand te hebben");
 });
 
-test("de vier mini-spelletjes en de natuur zitten in het spel", () => {
-  for (const fn of ["tekenVeer", "tekenTouw", "tekenWortel", "tekenSterrenspel"]) {
-    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+test("de mini-spelletjes zijn eruit gehaald, de natuur is er nog", () => {
+  // Op verzoek van Tom zijn de vier mini-spelletjes verwijderd. Ze mogen nergens
+  // meer opduiken: geen scherm, geen functie, geen ingang in het menu.
+  for (const weg of ["tekenVeer", "tekenTouw", "tekenWortel", "tekenSterrenspel",
+                     "spel_veer", "spel_touw", "spel_wortel", "spel_sterren",
+                     "SPELLETJES", "startSpel", "spelBeloon", "spelKnoppen"]) {
+    assert.ok(!SPEL.includes(weg), `de mini-spelletjes horen weg te zijn, maar ${weg} staat nog in spel.js`);
   }
-  for (const stand of ["spel_veer", "spel_touw", "spel_wortel", "spel_sterren"]) {
-    assert.ok(SPEL.includes('"' + stand + '"'), `de stand ${stand} ontbreekt`);
-  }
-  assert.ok(SPEL.includes("SPELLETJES"), "de spellijst hoort er te zijn");
-  assert.ok(SPEL.includes("startSpel"), "een spelletje hoort te kunnen starten");
-  assert.ok(SPEL.includes("spelBeloon"), "een spelletje hoort munten uit te delen");
-  assert.ok(SPEL.includes("VOORTGANG.zetMunten"), "munten horen via de schil te gaan");
+  // En ze horen ook niet meer in de balk van het startscherm te staan.
+  assert.ok(!SPEL.includes('"Spellen"') && !SPEL.includes('"Spelletjes"'),
+    "de knop naar de spelletjes hoort uit de balk te zijn");
+  // De natuur is gebleven.
   for (const term of ["T.bladeren", "T.pluisjes", "T.kevers", "T.vogel"]) {
     assert.ok(SPEL.includes(term), `de natuur mist ${term}`);
   }
-  assert.ok(SPEL.includes("Sleep om te lopen") || SPEL.includes("spelletjes"),
-    "de spellijst hoort bereikbaar te zijn vanaf het startscherm");
 });
 
 // ---------------------------------------------------------------- ronde 3: verhaal en beloningen
