@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-3.1.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-3.2.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -18,7 +18,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-3.1.0.apk` van de
+Download `Tammi-op-missie-Android-3.2.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -337,6 +337,33 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 3.2.0 — spelmechanieken en mini-spelletjes
+
+* **Wisselend weer per dag.** Het weer in het bos hangt af van de dag (droog, regen,
+  mist, sneeuw of wind) — elke dag anders, maar wel vaststaand. Het weer is te zien in
+  het menu, op het missiescherm en in de missie zelf, bovenop het vaste thema van het
+  hoofdstuk. Regen geeft meer plassen, mist een kleiner zicht, sneeuw een witte gloed en
+  wind laat de bladeren waaien.
+* **Diep-bos-zone.** Sommige missies hebben een donkerder deel, omrand met hoge bomen.
+  Binnen de zone is het zicht kleiner, maar zijn schatten dubbel zoveel punten waard.
+* **Honger.** Tammi krijgt langzaam honger tijdens een missie; boven de zeventig loopt ze
+  vijftien procent langzamer. Bessenstruiken in de wereld laten de honger weer zakken.
+  In de HUD staat een hongerbalkje.
+* **Rookbom-tegenstander.** In de laatste tien hoofdstukken verschijnt soms een donkere
+  das die rondloopt en rookwolken gooit. In de rook zie je even niets. Hij verdwijnt na
+  drie worpen of als Tammi hem raakt.
+* **Labyrint-modus.** Elke achtste baasmissie (hoofdstuk 8, 16, 24, ...) is een doolhof
+  van hagen met doorgangen; de schatten liggen in de doorgangen.
+* **Regenboogbel.** Soms hangt er een bel in het bos. Raak hem aan voor twintig seconden
+  dubbele punten per schat.
+* **Trainingsschema.** Nieuw scherm met een weekschema van zeven dagen, elk met een
+  oefening. Haal je de oefening, dan zet je een vinkje. Je ziet "X van 7 deze week".
+* **Natuur en meer.** Dwarrelende bladeren, zwevende zaadpluisjes, kevers die wegschieten
+  als Tammi dichtbij komt, en af en toe een overvliegende vogel.
+* **Vier mini-spelletjes** vanaf het startscherm (knop "Spelletjes"): **Veer-katapult**,
+  **Touwtje-knopen**, **Wortelvangen** en **Sterren-tekenen**. Elk spel heeft een score,
+  een einde en levert munten op.
 
 ## Herkomst
 

@@ -213,7 +213,9 @@
         // Elke laatste missie van een hoofdstuk is de baas: dezelfde aantallen,
         // maar alle schatten zijn grote schatten die langer graven en veel meer
         // punten geven.
-        baas: (nr === PER_HOOFDSTUK - 1)
+        baas: (nr === PER_HOOFDSTUK - 1),
+        // Elke achtste baasmissie is een doolhof (hoofdstuk 8, 16, 24, ...).
+        labyrint: (nr === PER_HOOFDSTUK - 1) && ((hs % 8) === 7)
       });
     }
     return uit;
@@ -306,6 +308,37 @@
   function themaNu() {
     return themaVan(MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0);
   }
+
+  // ---------------------------------------------------------------- dag-weer (ronde 2)
+  // Het weer van vandaag hangt af van de dagnummer; het is een laag bovenop het
+  // vaste thema van het hoofdstuk.
+  function dagWeerNu() {
+    if (!REGELS || !REGELS.dagWeer) return "droog";
+    return REGELS.dagWeer(REGELS.dagNummer(Date.now()));
+  }
+  // ---------------------------------------------------------------- diep-bos-zone
+  function inDiep(x, y) {
+    var z = T.diep;
+    if (!z) return false;
+    var dx = x - z.x, dy = y - z.y;
+    return dx * dx + dy * dy <= z.r * z.r;
+  }
+  function isLabyrint() {
+    return !!(MISSIES[T.mi] && MISSIES[T.mi].labyrint);
+  }
+  // Staat er een muur (haag) op dit punt?
+  function muurVrij(x, y) {
+    for (var i = 0; i < T.muren.length; i++) {
+      var m = T.muren[i];
+      if (x > m.x && x < m.x + m.b && y > m.y && y < m.y + m.h) return false;
+    }
+    return true;
+  }
+  // Is dit een mini-spelletje (los van het bos-spelen)?
+  function isSpelletje(stand) {
+    return stand === "spelletjes" || stand === "spel_veer" || stand === "spel_touw"
+      || stand === "spel_wortel" || stand === "spel_sterren";
+  }
   // Zwaar terrein vertraagt Tammi, behalve met het zwemvest in haar zak.
   function zwaarNu() {
     return T.zwaarTerrein && !((T.voorraad && (T.voorraad.zwemvest | 0) > 0));
@@ -386,7 +419,28 @@
     dagboekTab: 0,         // 0=dagboek, 1=avontuurlogboek
     menuScroll: 0,         // scroll-offset (px) van de hoofdstukkenlijst
     menuSleep: null,       // touch-sleep voor scrollen
-    menuTik: null          // rij die op pointerup geopend wordt (tik, geen veeg)
+    menuTik: null,         // rij die op pointerup geopend wordt (tik, geen veeg)
+    // --- ronde 2: spelmechanieken ---
+    dagWeer: "droog",      // het weer van vandaag (laag over het thema-again)
+    honger: 0,             // 0 (vol) tot 100 (rammelend)
+    bessen: [],            // bessenstruiken die de honger laten zakken
+    diep: null,            // diep-bos-zone { x, y, r }
+    das: null,             // rookbom-tegenstander (donkere das)
+    rook: 0,               // seconden dat het zicht door rook belemmerd is
+    bel: null,             // regenboogbel { x, y, op }
+    dubbelTimer: 0,        // seconden dubbele punten per schat
+    muren: [],             // labyrint-hagen (blokken)
+    bladeren: [],          // dwarrelende bladeren (herfst)
+    pluisjes: [],          // zwevende zaadpluisjes (zomer)
+    kevers: [],            // kevers op de grond
+    vogel: null,           // een overvliegende vogel
+    // --- ronde 2: mini-spelletjes ---
+    spelScore: 0,          // score in het huidige mini-spel
+    spelKlaar: false,      // mini-spel afgelopen
+    katapult: null,
+    touw: null,
+    wortel: null,
+    sterrenspel: null
   };
 
   var toetsen = {};
@@ -447,6 +501,17 @@
     }
     if (T.stand === "intro") {
       if (k === "escape" || k === "backspace" || k === "enter" || e.key === " ") { T.stand = "missies"; return; }
+    }
+    if (T.stand === "training") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+      if (k >= "1" && k <= "7") { trainingTik(parseInt(k, 10) - 1); return; }
+    }
+    if (T.stand === "spelletjes") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+      if (k >= "1" && k <= "4") { startSpel(SPELLETJES[parseInt(k, 10) - 1].naam); return; }
+    }
+    if (T.stand === "spel_veer" || T.stand === "spel_touw" || T.stand === "spel_wortel" || T.stand === "spel_sterren") {
+      if (k === "escape" || k === "backspace") { T.stand = "spelletjes"; return; }
     }
     if (T.stand === "spelen" && (k === "1" || k === "2" || k === "3")) {
       // Met 1, 2 en 3 gebruik je de spullen die je bij je hebt.
@@ -738,9 +803,160 @@
     T.oorkonde = null;
     T.briefPopup = null;
 
+    // --- ronde 2: spelmechanieken ---
+    // Wisselend weer per dag (laag bovenop het thema van het hoofdstuk).
+    T.dagWeer = dagWeerNu();
+    T.honger = 0;
+    T.dubbelTimer = 0;
+    T.rook = 0;
+
+    // Bessenstruiken: een paar per missie. Opeten laat de honger zakken.
+    T.bessen = [];
+    var rbess = rnd(1000 + i * 555);
+    var aantalBes = 3 + Math.floor(rbess() * 3);
+    for (var be = 0; be < aantalBes; be++) {
+      var bx2 = tussen(rbess, 140, m.b - 140), by2 = tussen(rbess, 140, m.h - 140);
+      if (afstand(bx2, by2, m.b / 2, m.h / 2) < 160) continue;
+      T.bessen.push({ x: bx2, y: by2, op: false });
+    }
+
+    // Diep-bos-zone: een donkerder deel met dubbel zoveel punten per schat.
+    T.diep = null;
+    if (m.b > 1400 && m.h > 1000) {
+      var rz = rnd(1000 + i * 222);
+      T.diep = { x: tussen(rz, m.b * 0.28, m.b * 0.72), y: tussen(rz, m.h * 0.28, m.h * 0.72),
+        r: tussen(rz, 210, 330) };
+    }
+
+    // Labyrint: bij elke achtste baasmissie een doolhof van hagen.
+    T.muren = [];
+    if (MISSIES[i].labyrint) maakLabyrint(rnd(1000 + i * 333));
+
+    // Rookbom-tegenstander: in de laatste tien hoofdstukken verschijnt hij soms.
+    T.das = null;
+    if (m.hoofdstuk >= HOOFDSTUKKEN.length - 10) {
+      var rdas = rnd(1000 + i * 777);
+      if (rdas() < 0.45) {
+        T.das = { x: tussen(rdas, m.b * 0.3, m.b * 0.7), y: tussen(rdas, m.h * 0.3, m.h * 0.7),
+          worpen: 0, timer: tussen(rdas, 2.5, 5), richting: rdas() < 0.5 ? 1 : -1 };
+      }
+    }
+
+    // Regenboogbel: soms hangt er een bel in het bos (twintig seconden dubbele punten).
+    T.bel = null;
+    var rbel = rnd(1000 + i * 444);
+    if (i > 0 && rbel() < 1 / 10) {
+      T.bel = { x: tussen(rbel, 160, m.b - 160), y: tussen(rbel, 160, m.h - 160), op: false };
+    }
+
+    // Natuur: bladeren, zaadpluisjes, kevers en af en toe een vogel.
+    maakNatuur(i);
+
+    // Houd alles buiten de hagen van het doolhof (en Tammi zelf ook).
+    if (T.muren.length > 0) {
+      var midden = { x: m.b / 2, y: m.h / 2 };
+      losVanMuur(midden, 40);
+      T.tammi.x = midden.x; T.tammi.y = midden.y;
+      for (var sv = 0; sv < T.schatten.length; sv++) losVanMuur(T.schatten[sv], 26);
+      for (var bv = 0; bv < T.bessen.length; bv++) losVanMuur(T.bessen[bv], 24);
+      if (T.bel) losVanMuur(T.bel, 24);
+      if (T.diep) losVanMuur(T.diep, 0);
+      if (T.grot) losVanMuur(T.grot, 24);
+      if (T.ruine) losVanMuur(T.ruine, 24);
+      if (T.munt) losVanMuur(T.munt, 24);
+      if (T.eikel) losVanMuur(T.eikel, 24);
+    }
+
     T.stand = "spelen";
     klinkt("blaf");
     Speelhal.bezig(0);
+  }
+
+  // ---------------------------------------------------------------- labyrint (ronde 2)
+  // Een doolhof van hagen met doorgangen. De schatten liggen tussen de hagen.
+  function maakLabyrint(r) {
+    T.muren = [];
+    var m = MISSIES[T.mi];
+    var marge = 80;
+    var dik = 20;
+    var kolommen = Math.max(3, Math.min(6, Math.round(m.b / 340)));
+    var rijen = Math.max(3, Math.min(5, Math.round(m.h / 320)));
+    var celB = (m.b - 2 * marge) / kolommen;
+    var celH = (m.h - 2 * marge) / rijen;
+    // Horizontale hagen per rij, elk met twee doorgangen.
+    for (var j = 1; j < rijen; j++) {
+      var y = marge + j * celH;
+      var gat1 = Math.floor(r() * kolommen) % kolommen;
+      var gat2 = (gat1 + 1 + Math.floor(r() * (kolommen - 1))) % kolommen;
+      for (var k = 0; k < kolommen; k++) {
+        if (k === gat1 || k === gat2) continue;
+        T.muren.push({ x: marge + k * celB + 6, y: y - dik / 2, b: celB - 12, h: dik });
+      }
+    }
+    // Verticale hagen in sommige kolommen, met een flinke doorgang.
+    for (var v = 1; v < kolommen; v++) {
+      if (r() < 0.4) continue;
+      var x = marge + v * celB;
+      var gatRij = Math.floor(r() * rijen);
+      for (var jr = 0; jr < rijen; jr++) {
+        if (jr === gatRij) continue;
+        T.muren.push({ x: x - dik / 2, y: marge + jr * celH + 8, b: dik, h: celH - 16 });
+      }
+    }
+  }
+  // Duw een punt (schat, bes, Tammi) uit een haag, zodat niets in een muur staat.
+  function losVanMuur(o, marge) {
+    var poging = 0;
+    while (poging < 200) {
+      var m = null;
+      for (var i = 0; i < T.muren.length; i++) {
+        var w = T.muren[i];
+        if (o.x > w.x - marge && o.x < w.x + w.b + marge &&
+            o.y > w.y - marge && o.y < w.y + w.h + marge) { m = w; break; }
+      }
+      if (!m) return o;
+      var mcx = m.x + m.b / 2, mcy = m.y + m.h / 2;
+      var dx = o.x - mcx, dy = o.y - mcy;
+      if (Math.abs(dx / (m.b + 1)) > Math.abs(dy / (m.h + 1))) {
+        o.x = dx >= 0 ? m.x + m.b + marge + 2 : m.x - marge - 2;
+      } else {
+        o.y = dy >= 0 ? m.y + m.h + marge + 2 : m.y - marge - 2;
+      }
+      o.x = Math.max(20, Math.min(T.wereld.b - 20, o.x));
+      o.y = Math.max(20, Math.min(T.wereld.h - 20, o.y));
+      poging++;
+    }
+    return o;
+  }
+
+  // ---------------------------------------------------------------- natuur (ronde 2)
+  // Dwarrelende bladeren (herfst), zwevende zaadpluisjes (zomer), kevers op de
+  // grond en af en toe een overvliegende vogel. Alles met paden getekend.
+  function maakNatuur(i) {
+    var m = MISSIES[i];
+    var hs = m.hoofdstuk;
+    var herfst = (hs % 4) === 2;
+    var zomer = (hs % 4) === 1;
+    T.bladeren = []; T.pluisjes = []; T.kevers = []; T.vogel = null;
+    var r = rnd(1000 + i * 611);
+    var aantalBl = Math.round((herfst ? 30 : 12) + m.b * m.h / 95000);
+    for (var b = 0; b < aantalBl; b++) {
+      T.bladeren.push({ x: tussen(r, 100, m.b - 100), y: tussen(r, 100, m.h - 100),
+        vx: tussen(r, -26, 26), vy: tussen(r, 10, 34), rot: tussen(r, 0, 6.28),
+        rotv: tussen(r, -2, 2), maat: tussen(r, 4, 7),
+        kleur: kies(r, ["#b4732a", "#c98a3a", "#8a5a24", "#a8642a"]) });
+    }
+    var aantalPl = Math.round((zomer ? 26 : 9) + m.b * m.h / 115000);
+    for (var p = 0; p < aantalPl; p++) {
+      T.pluisjes.push({ x: tussen(r, 100, m.b - 100), y: tussen(r, 100, m.h - 100),
+        vx: tussen(r, -14, 14), vy: tussen(r, -22, -6), maat: tussen(r, 3, 6) });
+    }
+    var aantalK = Math.max(3, Math.round(m.b * m.h / 130000));
+    for (var k2 = 0; k2 < aantalK; k2++) {
+      T.kevers.push({ x: tussen(r, 120, m.b - 120), y: tussen(r, 120, m.h - 120),
+        hoek: tussen(r, 0, 6.28), weg: 0, basis: tussen(r, 10, 20) });
+    }
+    T.vogel = { aktief: false, timer: tussen(r, 5, 14), x: 0, y: tussen(r, 60, 200), vx: 0 };
   }
 
   // voorgerekende bosbodem: gras, mos, bladeren, zandpaadjes en zonnevlekken
@@ -1123,6 +1339,114 @@
   var KLEUR_VLINDER = ["#f4d03f", "#c0392b", "#e67e22", "#d35400",
                        "#f5f5dc", "#e8b04b", "#7d5a2a", "#ff8c42"];
 
+  // ---------------------------------------------------------------- ronde 2: werelddecor
+  // Diep-bos-zone: donkergroene waas met een rand van hoge bomen.
+  function tekenDiepZone() {
+    var z = T.diep;
+    var g = s.createRadialGradient(z.x, z.y, z.r * 0.2, z.x, z.y, z.r);
+    g.addColorStop(0, "rgba(10,40,14,0.42)");
+    g.addColorStop(0.7, "rgba(14,48,18,0.30)");
+    g.addColorStop(1, "rgba(20,60,24,0)");
+    s.fillStyle = g;
+    s.beginPath(); s.arc(z.x, z.y, z.r, 0, Math.PI * 2); s.fill();
+    var n = Math.max(10, Math.round(z.r / 26));
+    for (var i = 0; i < n; i++) {
+      var a = i / n * Math.PI * 2;
+      var tx = z.x + Math.cos(a) * z.r;
+      var ty = z.y + Math.sin(a) * z.r;
+      var h = 46 + (i % 3) * 12;
+      s.fillStyle = "#24421f";
+      s.beginPath(); s.moveTo(tx, ty - h); s.lineTo(tx - 13, ty + 6); s.lineTo(tx + 13, ty + 6); s.closePath(); s.fill();
+      s.fillStyle = "rgba(20,40,18,0.9)";
+      s.fillRect(tx - 2, ty + 4, 4, 8);
+    }
+  }
+  // Labyrint-hagen: donkergroene blokken.
+  function tekenHagen() {
+    for (var i = 0; i < T.muren.length; i++) {
+      var m = T.muren[i];
+      s.fillStyle = "#1f3a1c";
+      rond(m.x + m.b / 2, m.y + m.h / 2, m.b / 2, m.h / 2, 5); s.fill();
+      s.fillStyle = "rgba(80,120,60,0.5)";
+      rond(m.x + m.b / 2, m.y + 3, Math.max(2, m.b / 2 - 2), 3, 3); s.fill();
+    }
+  }
+  // Bessenstruik.
+  function tekenBes(b) {
+    if (b.op) return;
+    s.fillStyle = "#2e6b2a";
+    s.beginPath(); s.arc(b.x, b.y - 6, 15, 0, 7); s.fill();
+    s.fillStyle = "#8a3b2a";
+    for (var i = 0; i < 6; i++) {
+      var a = i / 6 * Math.PI * 2;
+      s.beginPath(); s.arc(b.x + Math.cos(a) * 9, b.y - 6 + Math.sin(a) * 8, 3, 0, 7); s.fill();
+    }
+  }
+  // Regenboogbel met een klein regenboogje erboven.
+  function tekenBel(b) {
+    if (b.op) return;
+    var zweef = Math.sin(T.tammi.loop * 2) * 4;
+    var kleuren = ["#e2564a", "#e9a93c", "#f0d94a", "#4a9040", "#3a76c4", "#7a4aa8"];
+    for (var i = 0; i < kleuren.length; i++) {
+      s.strokeStyle = kleuren[i]; s.lineWidth = 2;
+      s.beginPath();
+      s.arc(b.x - 12 + i * 4, b.y - 30 + zweef, 10 + i * 0.4, Math.PI, 0);
+      s.stroke();
+    }
+    s.fillStyle = "#7fd14f";
+    s.beginPath(); s.arc(b.x, b.y + zweef, 10, 0, 7); s.fill();
+    s.strokeStyle = "rgba(40,80,30,0.7)"; s.lineWidth = 1.5; s.stroke();
+    s.fillStyle = "#cfe6c3";
+    s.beginPath(); s.arc(b.x - 3, b.y - 3 + zweef, 3, 0, 7); s.fill();
+  }
+  // De donkere das (rookbom-tegenstander).
+  function tekenDas(d) {
+    s.fillStyle = "rgba(25,45,20,0.22)";
+    s.beginPath(); s.ellipse(d.x, d.y + 6, 22, 7, 0, 0, 7); s.fill();
+    s.fillStyle = "#2a2620";
+    s.beginPath(); s.ellipse(d.x, d.y, 22, 14, 0, 0, 7); s.fill();
+    s.beginPath(); s.arc(d.x + d.richting * 16, d.y - 4, 9, 0, 7); s.fill();
+    s.fillStyle = "#e8e6dc";
+    s.fillRect(d.x + d.richting * 16 - 1.5, d.y - 13, 3, 18);
+    s.fillStyle = "#1a1712";
+    s.beginPath(); s.arc(d.x - d.richting * 20, d.y, 4, 0, 7); s.fill();
+    s.beginPath(); s.arc(d.x + d.richting * 19, d.y - 6, 1.6, 0, 7); s.fill();
+  }
+  // Natuur: bladeren, pluisjes, kevers en de vogel (in wereld-coordinaten).
+  function tekenNatuur() {
+    for (var i = 0; i < T.bladeren.length; i++) {
+      var b = T.bladeren[i];
+      s.save(); s.translate(b.x, b.y); s.rotate(b.rot);
+      s.fillStyle = b.kleur;
+      s.beginPath(); s.ellipse(0, 0, b.maat, b.maat * 0.6, 0, 0, 7); s.fill();
+      s.restore();
+    }
+    for (var p = 0; p < T.pluisjes.length; p++) {
+      var pl = T.pluisjes[p];
+      s.strokeStyle = "rgba(255,255,255,0.55)"; s.lineWidth = 1;
+      s.beginPath(); s.arc(pl.x, pl.y, pl.maat, 0, 7); s.stroke();
+      s.fillStyle = "rgba(255,255,255,0.5)";
+      s.beginPath(); s.arc(pl.x, pl.y, pl.maat * 0.4, 0, 7); s.fill();
+    }
+    for (var k = 0; k < T.kevers.length; k++) {
+      var kv = T.kevers[k];
+      s.save(); s.translate(kv.x, kv.y); s.rotate(kv.hoek);
+      s.fillStyle = "#3b2f1e";
+      s.beginPath(); s.ellipse(0, 0, 6, 3.4, 0, 0, 7); s.fill();
+      s.fillStyle = "#1a140c";
+      s.beginPath(); s.arc(6, 0, 2.4, 0, 7); s.fill();
+      s.restore();
+    }
+    if (T.vogel && T.vogel.aktief) {
+      var v = T.vogel;
+      s.strokeStyle = "#243018"; s.lineWidth = 2;
+      var w = Math.sin((performance.now ? performance.now() : 0) / 120) * 6;
+      s.beginPath();
+      s.moveTo(v.x - 10, v.y + w); s.lineTo(v.x, v.y); s.lineTo(v.x + 10, v.y + w);
+      s.stroke();
+    }
+  }
+
   // ---------------------------------------------------------------- tekenen
   function teken() {
     s.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -1142,6 +1466,12 @@
     if (T.stand === "fossielen") { tekenFossielen(); return; }
     if (T.stand === "vlinders") { tekenVlinders(); return; }
     if (T.stand === "intro") { tekenIntro(); return; }
+    if (T.stand === "training") { tekenTraining(); return; }
+    if (T.stand === "spelletjes") { tekenSpelletjes(); return; }
+    if (T.stand === "spel_veer") { tekenVeer(); return; }
+    if (T.stand === "spel_touw") { tekenTouw(); return; }
+    if (T.stand === "spel_wortel") { tekenWortel(); return; }
+    if (T.stand === "spel_sterren") { tekenSterrenspel(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
     var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
@@ -1152,6 +1482,10 @@
     s.translate(-cx + schudx, -cy + schudy);
 
     s.drawImage(T.bodem, 0, 0);
+
+    // Diep-bos-zone en labyrint-hagen liggen op de bodem.
+    if (T.diep) tekenDiepZone();
+    if (T.muren.length) tekenHagen();
 
     // graafplekken
     for (var i = 0; i < T.schatten.length; i++) if (T.schatten[i].gat > 0) tekenGat(T.schatten[i]);
@@ -1289,6 +1623,14 @@
     // vlinders fladderen rond
     for (var vfl = 0; vfl < T.vlinders.length; vfl++) tekenVlinderInWereld(T.vlinders[vfl]);
 
+    // bessenstruiken, de regenboogbel en de donkere das
+    for (var bsv = 0; bsv < T.bessen.length; bsv++) tekenBes(T.bessen[bsv]);
+    if (T.bel) tekenBel(T.bel);
+    if (T.das) tekenDas(T.das);
+
+    // natuur: bladeren, pluisjes, kevers en de vogel
+    tekenNatuur();
+
     // vonken bij een vondst
     for (var vk = 0; vk < T.vonken.length; vk++) {
       var V = T.vonken[vk];
@@ -1403,6 +1745,29 @@
       s.restore();
     }
 
+    // --- ronde 2: dag-weer en zicht ---
+    // Diep bos of mist: kleiner zicht (donkere rand rond het midden).
+    var zichtExtra = 0;
+    if (T.diep && inDiep(T.tammi.x, T.tammi.y)) zichtExtra = 0.42;
+    if (T.dagWeer === "mist") zichtExtra = Math.max(zichtExtra, 0.34);
+    if (zichtExtra > 0) {
+      var kz = s.createRadialGradient(DB / 2, DH / 2, DH * (0.34 - zichtExtra * 0.45),
+                                      DB / 2, DH / 2, DH * 0.95);
+      kz.addColorStop(0, "rgba(0,0,0,0)");
+      kz.addColorStop(1, "rgba(6,14,8," + (Math.min(0.9, zichtExtra * 1.5)).toFixed(3) + ")");
+      s.fillStyle = kz; s.fillRect(0, 0, DB, DH);
+    }
+    // sneeuw: witte gloed; regen: koele zweem.
+    if (T.dagWeer === "sneeuw") { s.fillStyle = "rgba(240,246,255,0.10)"; s.fillRect(0, 0, DB, DH); }
+    if (T.dagWeer === "regen") { s.fillStyle = "rgba(150,180,210,0.10)"; s.fillRect(0, 0, DB, DH); }
+    // rook: een grijs waas dat het zicht belemmert.
+    if (T.rook > 0) {
+      var rookA = Math.min(1, T.rook) * 0.82;
+      s.fillStyle = "rgba(158,158,156," + rookA.toFixed(3) + ")";
+      s.fillRect(0, 0, DB, DH);
+      tekst("Rook. Je ziet even niets.", DB / 2, DH * 0.5, 20, "rgba(60,60,60,0.92)", 800, "center");
+    }
+
     // zachte verdonkering aan de randen, dat geeft het bos diepte
     var vg = s.createRadialGradient(DB / 2, DH / 2, DH * 0.34, DB / 2, DH / 2, DH * 0.9);
     vg.addColorStop(0, "rgba(0,0,0,0)");
@@ -1515,6 +1880,23 @@
       s.beginPath(); s.moveTo(9, 0); s.lineTo(-5, -5); s.lineTo(-5, 5); s.closePath(); s.fill();
       s.restore();
       tekst(T.wind.richting === 1 ? "+" : "-", wxpos, wypos + 4, 9, "#fff", 700, "center");
+    }
+
+    // --- ronde 2: hongerbalkje en het weer van vandaag (alleen tijdens spelen) ---
+    if (T.stand === "spelen") {
+      var hpx = 62, hpw = 108;
+      s.fillStyle = "rgba(18,24,16,0.55)";
+      rond(hpx + hpw / 2, 74, hpw / 2, 7, 7); s.fill();
+      var hdl = Math.max(0, Math.min(1, T.honger / 100));
+      s.fillStyle = T.honger > 70 ? "#e2564a" : (T.honger > 40 ? "#f0b429" : "#7fd14f");
+      rond(hpx + hpw / 2, 74, (hpw / 2) * hdl, 7, 7); s.fill();
+      tekst("Honger", hpx + hpw / 2, 94, 11, "#f2f6ea", 700, "center");
+    }
+    var weerKleur = T.dagWeer === "regen" ? "#9fc4e8" : T.dagWeer === "sneeuw" ? "#eaf1ff"
+      : T.dagWeer === "mist" ? "#d8ded8" : T.dagWeer === "wind" ? "#cfe6c3" : "#e8f0d8";
+    tekst("Weer: " + T.dagWeer, 58, 110, 12, weerKleur, 700, "left");
+    if (T.dubbelTimer > 0) {
+      tekst("Dubbel " + Math.ceil(T.dubbelTimer) + "s", 58, 126, 12, "#ffd166", 700, "left");
     }
     if (AANRAAK) {
       // De knoppen staan rechtsonder; de hint staat gecentreerd in de vrije
@@ -1961,6 +2343,8 @@
     var reeks = (VOORTGANG && VOORTGANG.reeks) ? VOORTGANG.reeks() : 0;
     var nodig = (REGELS && REGELS.REEKS_VOOR_VACHT) || 7;
     if (reeks > 0) onder += "  \u00b7  reeks " + reeks + (reeks >= nodig ? " \u2713" : "/" + nodig);
+    // Het weer van vandaag staat ook in het menu.
+    onder += "  \u00b7  weer " + dagWeerNu();
     menuKop("Tammi op missie", onder, T.cursor);
 
     // Actieknoppen: Verder, Dag, Kast
@@ -2111,6 +2495,8 @@
     } else {
       onder += "  .  kies een missie";
     }
+    // Het weer van vandaag staat ook op het missiescherm.
+    onder += "  .  weer " + T.dagWeer;
     menuKop(HOOFDSTUKKEN[hs], onder, hs);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
     var hk = hoofdstukKnoppen();
@@ -2376,7 +2762,9 @@
       { label: "Kaart", stand: "kaart" },
       { label: "Sterren", stand: "sterrenkaart" },
       { label: "Agenda", stand: "agenda" },
-      { label: "Bieb", stand: "bieb" }
+      { label: "Bieb", stand: "bieb" },
+      { label: "Spelletjes", stand: "spelletjes" },
+      { label: "Training", stand: "training" }
     ];
     var boven = rasterBoven();
     var hoog = menuRijBoven() - boven;
@@ -3167,6 +3555,7 @@
       return;
     }
     if (T.stand === "spelen" || T.stand === "gehaald") spelStap(dt);
+    else if (isSpelletje(T.stand)) spelletjeStap(dt);
     werkBij(dt);
     teken();
     requestAnimationFrame(stap);
@@ -3196,8 +3585,15 @@
       var vaart = (zwaarNu() ? Math.round(232 * 0.7) : 232) * windFactor;
       // Regenpakje: in de regen loopt Tammi twintig procent sneller.
       if (themaNu().weer === "regen" && T.voorraad && (T.voorraad.regenpakje | 0) > 0) vaart *= 1.2;
-      t.x += dx * vaart * dt;
-      t.y += dy * vaart * dt;
+      // Honger boven zeventig: Tammi loopt vijftien procent langzamer.
+      if (T.honger > 70) vaart *= 0.85;
+      var nx = t.x + dx * vaart * dt, ny = t.y + dy * vaart * dt;
+      // Labyrint: hagen houden Tammi tegen (per as proberen, zodat ze glijdt).
+      if (T.muren.length === 0) { t.x = nx; t.y = ny; }
+      else {
+        if (muurVrij(nx, t.y)) t.x = nx;
+        if (muurVrij(t.x, ny)) t.y = ny;
+      }
       t.hoek = Math.atan2(dy, dx) + Math.PI / 2;
       if (dx > 0.08) t.kijk = 1; else if (dx < -0.08) t.kijk = -1;
       t.vaart = vaart;
@@ -3266,6 +3662,110 @@
       }
     }
 
+    // --- ronde 2: spelmechanieken ---
+    // Honger: loopt langzaam op over de missietijd.
+    var hongerTempo = 100 / Math.max(30, MISSIES[T.mi].tijd);
+    T.honger = Math.min(100, T.honger + dt * hongerTempo * (zwaarNu() ? 1.3 : 1));
+
+    // Bessenstruiken: opeten laat de honger flink zakken.
+    if (T.bessen.length > 0) {
+      for (var bi = T.bessen.length - 1; bi >= 0; bi--) {
+        var BES = T.bessen[bi];
+        if (BES.op) continue;
+        if (afstand(t.x, t.y, BES.x, BES.y) < 40) {
+          BES.op = true;
+          T.honger = Math.max(0, T.honger - 35);
+          meldKort("Bessen gegeten. De honger zakt.");
+          klinkt("vondst");
+          T.bessen.splice(bi, 1);
+        }
+      }
+    }
+
+    // Regenboogbel: aanraken geeft twintig seconden dubbele punten.
+    if (T.bel && !T.bel.op && afstand(t.x, t.y, T.bel.x, T.bel.y) < 40) {
+      T.bel.op = true;
+      T.dubbelTimer = 20;
+      klinkt("munt");
+      meldKort("Regenboogbel! Twintig seconden dubbele punten.");
+    }
+    if (T.dubbelTimer > 0) T.dubbelTimer = Math.max(0, T.dubbelTimer - dt);
+
+    // Rookbom-tegenstander: loopt rond en gooit af en toe een rookwolk.
+    if (T.rook > 0) T.rook = Math.max(0, T.rook - dt);
+    if (T.das) {
+      var das = T.das;
+      das.x += das.richting * 42 * dt;
+      if (das.x < 120) das.richting = 1;
+      if (das.x > T.wereld.b - 120) das.richting = -1;
+      // Hij raakt Tammi aan: dan verdwijnt hij.
+      if (afstand(t.x, t.y, das.x, das.y) < 44) {
+        T.score += 120;
+        meldKort("Je jaagt de das weg! +120 punten.");
+        klinkt("vondst");
+        T.das = null;
+      } else {
+        das.timer -= dt;
+        if (das.timer <= 0 && das.worpen < 3) {
+          das.worpen++;
+          das.timer = tussen(Math.random, 4, 7);
+          T.rook = 2;
+          T.score += 0;
+          klinkt("graven");
+          for (var rv2 = 0; rv2 < 16; rv2++) {
+            var ra = rv2 / 16 * Math.PI * 2;
+            T.vonken.push({ x: das.x, y: das.y, vx: Math.cos(ra) * tussen(Math.random, 30, 90),
+              vy: Math.sin(ra) * tussen(Math.random, 30, 90), r: tussen(Math.random, 2, 4),
+              kleur: "#9a9a9a", leven: 1 });
+          }
+        }
+        if (das.worpen >= 3) T.das = null;
+      }
+    }
+
+    // Natuur: bladeren dwarrelen, pluisjes zweven, kevers schieten weg, vogel vliegt.
+    for (var bli = 0; bli < T.bladeren.length; bli++) {
+      var BL = T.bladeren[bli];
+      var windX = T.dagWeer === "wind" ? 66 : 1;
+      BL.x += BL.vx * windX * dt; BL.y += BL.vy * dt; BL.rot += BL.rotv * dt;
+      if (BL.y > T.wereld.h - 40) { BL.y = 40; BL.x = tussen(Math.random, 100, T.wereld.b - 100); }
+      if (BL.x < 40) BL.x = T.wereld.b - 40; if (BL.x > T.wereld.b - 40) BL.x = 40;
+    }
+    for (var pi = 0; pi < T.pluisjes.length; pi++) {
+      var PL = T.pluisjes[pi];
+      PL.x += PL.vx * dt; PL.y += PL.vy * dt;
+      if (PL.y < 30) { PL.y = T.wereld.h - 30; PL.x = tussen(Math.random, 100, T.wereld.b - 100); }
+    }
+    for (var ki = 0; ki < T.kevers.length; ki++) {
+      var KV = T.kevers[ki];
+      if (KV.weg > 0) { KV.weg = Math.max(0, KV.weg - dt); continue; }
+      // Kever loopt; komt Tammi dichtbij, dan schiet hij weg.
+      if (afstand(t.x, t.y, KV.x, KV.y) < 90) {
+        KV.weg = 1;
+        KV.hoek = Math.atan2(KV.y - t.y, KV.x - t.x);
+      } else {
+        KV.hoek += tussen(Math.random, -0.6, 0.6);
+        KV.x += Math.cos(KV.hoek) * KV.basis * dt;
+        KV.y += Math.sin(KV.hoek) * KV.basis * dt;
+      }
+    }
+    if (T.vogel) {
+      if (!T.vogel.aktief) {
+        T.vogel.timer -= dt;
+        if (T.vogel.timer <= 0) {
+          T.vogel.aktief = true;
+          T.vogel.vx = tussen(Math.random, 60, 130) * (Math.random() < 0.5 ? -1 : 1);
+          T.vogel.x = T.vogel.vx > 0 ? -30 : T.wereld.b + 30;
+          T.vogel.y = tussen(Math.random, 60, 200);
+        }
+      } else {
+        T.vogel.x += T.vogel.vx * dt;
+        if (T.vogel.x < -50 || T.vogel.x > T.wereld.b + 50) {
+          T.vogel.aktief = false; T.vogel.timer = tussen(Math.random, 6, 16);
+        }
+      }
+    }
+
     // tijd
     T.tijd -= dt;
     if (T.tijd <= 0) {
@@ -3327,6 +3827,10 @@
           T.comboTijd = nu2;
           var comboVerst = Math.min(T.comboN, 5);
           var punten = ((doel.groot ? 250 : 100) + Math.round(T.tijd)) * comboVerst;
+          // Diep-bos-zone: schatten in de donkere strook zijn dubbel zoveel waard.
+          if (inDiep(doel.x, doel.y)) punten *= 2;
+          // Regenboogbel: twintig seconden dubbele punten per schat.
+          if (T.dubbelTimer > 0) punten *= 2;
           T.score += punten;
           Speelhal.bezig(T.totaal + T.score);
           T.schud = 0.35; T.tint = 0.6;
@@ -3646,6 +4150,26 @@
     if (T.stand === "intro") {
       klinkt("tik"); T.stand = "missies"; return;
     }
+    if (T.stand === "training") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      var trk = trainingRijen();
+      for (var ti = 0; ti < trk.length; ti++) {
+        if (inTegel(trk[ti], p)) { trainingTik(ti); return; }
+      }
+      return;
+    }
+    if (T.stand === "spelletjes") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      var spk = spelKnoppen();
+      for (var si3 = 0; si3 < spk.length; si3++) {
+        if (inTegel(spk[si3], p)) { startSpel(spk[si3].naam); return; }
+      }
+      return;
+    }
+    if (T.stand === "spel_veer") { veerTik(p); return; }
+    if (T.stand === "spel_touw") { touwTik(p); return; }
+    if (T.stand === "spel_wortel") { wortelTik(p); return; }
+    if (T.stand === "spel_sterren") { sterrenspelTik(p); return; }
     if (T.stand === "kast") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       // Code invoeren via een native prompt (werkt in WebView)
@@ -3799,6 +4323,382 @@
     Speelhal.bezig(T.totaal);
   }
 
+  // ================================================================ ronde 2
+  // Trainingsschema en de vier mini-spelletjes.
+
+  // ---------------------------------------------------------------- training
+  function trainingLijst() {
+    return (window.TammiExtra && window.TammiExtra.TRAINING) ? window.TammiExtra.TRAINING : [];
+  }
+  function trainingRijen() {
+    var boven = rasterBoven() + 8;
+    var h = Math.max(30, Math.min(44, Math.round((DH - boven - 70) / 7)));
+    var marge = Math.max(12, Math.round(DB * 0.05));
+    var b = DB - 2 * marge;
+    var uit = [];
+    for (var i = 0; i < 7; i++) uit.push({ x: marge, y: boven + i * (h + 4), b: b, h: h });
+    return uit;
+  }
+  function trainingTik(dag) {
+    if (!window.TammiExtra || !window.TammiExtra.trainingVinkje) return;
+    if (window.TammiExtra.trainingVinkje(dag)) klinkt("vondst");
+    else klinkt("tik");
+  }
+  function tekenTraining() {
+    var gehaald = (window.TammiExtra && window.TammiExtra.trainingDezeWeek) ? window.TammiExtra.trainingDezeWeek() : 0;
+    menuKop("Trainingsschema", gehaald + " van 7 deze week", T.cursor);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var lijst = trainingLijst();
+    var rijen = trainingRijen();
+    var vandaag = (window.TammiExtra && window.TammiExtra.weekdagVan) ? window.TammiExtra.weekdagVan() : 0;
+    for (var i = 0; i < rijen.length; i++) {
+      var t = rijen[i];
+      var gedaan = (window.TammiExtra && window.TammiExtra.trainingGehaald) ? window.TammiExtra.trainingGehaald(i) : false;
+      var isVandaag = (i === vandaag);
+      tegelVlak(t, gedaan ? "rgba(214,236,205,0.96)" : (isVandaag ? "rgba(255,247,225,0.96)" : "rgba(255,255,255,0.88)"),
+        isVandaag ? "#e9a93c" : "rgba(52,90,44,0.28)");
+      var d = lijst[i] || { dag: "dag " + (i + 1), oefening: "" };
+      tekst(d.dag, t.x + 14, t.y + t.h / 2 + 5, Math.min(15, t.h * 0.42), "#20401f", 800, "left");
+      tekst(d.oefening, t.x + 118, t.y + t.h / 2 + 5, Math.min(13, t.h * 0.36), "#3c5a37", 500, "left");
+      if (gedaan) tekenVink(t.x + t.b - 24, t.y + t.h / 2, t.h * 0.34, "#2e6b2a");
+      if (isVandaag) tekst("vandaag", t.x + t.b - 70, t.y + t.h / 2 + 5, 11, "#b07a1c", 700, "center");
+    }
+    tekstPassend(AANRAAK ? "tik een dag aan om een vinkje te zetten" : "toets 1-7 zet een vinkje, Escape gaat terug",
+      DB / 2, DH - 12, 12, "#3c5a37", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- spelletjes-menu
+  var SPELLETJES = [
+    { naam: "veer", label: "Veer-katapult", uitleg: "schiet de veer bij het doel" },
+    { naam: "touw", label: "Touwtje-knopen", uitleg: "tik de knopen in volgorde" },
+    { naam: "wortel", label: "Wortelvangen", uitleg: "vang wortels met je mandje" },
+    { naam: "sterren", label: "Sterren-tekenen", uitleg: "teken het sterrenbeeld na" }
+  ];
+  function spelKnoppen() {
+    var marge = Math.max(12, Math.round(DB * 0.04));
+    var gat = Math.max(8, Math.round(DB * 0.02));
+    var y = rasterBoven() + 12;
+    var h = Math.max(50, Math.min(84, Math.round(DH * 0.18)));
+    var b = (DB - 2 * marge - 3 * gat) / 4;
+    var uit = [];
+    for (var i = 0; i < 4; i++) {
+      uit.push({ naam: SPELLETJES[i].naam, label: SPELLETJES[i].label,
+        x: marge + i * (b + gat), y: y, b: b, h: h });
+    }
+    return uit;
+  }
+  function tekenSpelletjes() {
+    menuKop("Spelletjes", "vier kleine spellen om munten te verdienen", T.cursor);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var knoppen = spelKnoppen();
+    for (var i = 0; i < knoppen.length; i++) {
+      var k = knoppen[i];
+      tegelVlak(k, "rgba(255,255,255,0.9)", "rgba(52,90,44,0.4)");
+      tekstPassend(k.label, k.x + k.b / 2, k.y + k.h * 0.36 + 5, Math.min(15, k.b * 0.22), "#20401f", 700, k.b - 8);
+      tekstPassend(SPELLETJES[i].uitleg, k.x + k.b / 2, k.y + k.h * 0.68 + 5, Math.min(11, k.b * 0.16), "#3c5a37", 500, k.b - 8);
+    }
+    tekstPassend(AANRAAK ? "Kies een spelletje; je verdient munten." : "toets 1-4 kiest een spelletje, Escape gaat terug",
+      DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
+  }
+  function spelBeloon(munten) {
+    var m = Math.max(0, Math.round(munten));
+    if (m > 0 && VOORTGANG && VOORTGANG.zetMunten) VOORTGANG.zetMunten(m);
+    return m;
+  }
+  function startSpel(naam) {
+    klinkt("tik");
+    T.spelScore = 0; T.spelKlaar = false;
+    if (naam === "veer") { T.stand = "spel_veer"; veerStart(); }
+    else if (naam === "touw") { T.stand = "spel_touw"; touwStart(); }
+    else if (naam === "wortel") { T.stand = "spel_wortel"; wortelStart(); }
+    else if (naam === "sterren") { T.stand = "spel_sterren"; sterrenspelStart(); }
+  }
+  // De twee knoppen die elk spelletje aan het einde toont.
+  function spelEindeKnoppen() {
+    var b = 130, h = 34, y = Math.round(DH * 0.68);
+    return { opnieuw: { x: DB / 2 - b - 8, y: y, b: b, h: h }, terug: { x: DB / 2 + 8, y: y, b: b, h: h } };
+  }
+  function spelEindeTik(p, naam) {
+    var ek = spelEindeKnoppen();
+    if (inTegel(ek.opnieuw, p)) { startSpel(naam); return true; }
+    if (inTegel(ek.terug, p)) { klinkt("tik"); T.stand = "spelletjes"; return true; }
+    return false;
+  }
+  function spelEindeTeken(titel) {
+    var ek = spelEindeKnoppen();
+    s.fillStyle = "rgba(10,20,10,0.5)"; s.fillRect(0, 0, DB, DH);
+    tekstPassend(titel, DB / 2, DH * 0.42, 22, "#fff", 800, DB - 30);
+    tekstPassend("Je verdiende " + T.spelScore + " munten.", DB / 2, DH * 0.42 + 30, 15, "#ffe9a8", 700, DB - 30);
+    knopVlak(ek.opnieuw, "#2e6b2a", "#fff", "opnieuw");
+    knopVlak(ek.terug, "rgba(255,255,255,0.9)", "#2e6b2a", "terug");
+  }
+  function spelKop(titel, regel) {
+    var thema = themaVan(T.cursor);
+    var bg = s.createLinearGradient(0, 0, 0, DH);
+    bg.addColorStop(0, thema.kleur); bg.addColorStop(1, thema.kleur2);
+    s.fillStyle = bg; s.fillRect(0, 0, DB, DH);
+    tekstPassend(titel, DB / 2, 30, Math.min(24, DH * 0.045), "#20401f", 800, DB - 20);
+    if (regel) tekstPassend(regel, DB / 2, 52, 13, "#3c5a37", 600, DB - 24);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+  }
+
+  // ---------------------------------------------------------------- veer-katapult
+  function veerStart() {
+    T.katapult = { schoten: 3, score: 0, veer: null, doelX: 80 + Math.random() * (DB - 160),
+      grond: DH - 84, worp: 0 };
+  }
+  function veerTik(p) {
+    if (T.spelKlaar) { spelEindeTik(p, "veer"); return; }
+    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
+    var k = T.katapult; if (!k) return;
+    if (k.veer || k.schoten <= 0) return;
+    k.schoten--;
+    var cx = DB / 2, cy = k.grond;
+    var dx = p.x - cx, dy = p.y - cy;
+    var afs = Math.sqrt(dx * dx + dy * dy) || 1;
+    var kracht = 150 + Math.min(1, afs / (DB * 0.55)) * 230;
+    k.veer = { x: cx, y: cy, vx: dx / afs * kracht, vy: dy / afs * kracht };
+    klinkt("tik");
+  }
+  function veerStap(dt) {
+    var k = T.katapult; if (!k || T.spelKlaar) return;
+    if (!k.veer) return;
+    var v = k.veer;
+    v.vy += 560 * dt;
+    v.x += v.vx * dt; v.y += v.vy * dt;
+    if (v.x < 8 || v.x > DB - 8) v.vx = -v.vx;
+    if (v.y >= k.grond) {
+      var af = Math.abs(v.x - k.doelX);
+      var punten = Math.max(0, Math.round((1 - af / (DB * 0.5)) * 100));
+      k.score += punten;
+      klinkt(punten > 40 ? "vondst" : "tik");
+      k.veer = null;
+      if (k.schoten <= 0) {
+        T.spelKlaar = true;
+        T.spelScore = spelBeloon(Math.round(k.score / 10));
+      }
+    }
+  }
+  function tekenVeer() {
+    spelKop("Veer-katapult", "Schoten over: " + (T.katapult ? T.katapult.schoten : 0) + "   .   Score: " + (T.katapult ? T.katapult.score : 0));
+    var k = T.katapult; if (!k) return;
+    // doel
+    s.fillStyle = "rgba(255,255,255,0.9)";
+    s.fillRect(k.doelX - 30, k.grond - 60, 60, 60);
+    s.fillStyle = "#e2564a";
+    s.beginPath(); s.arc(k.doelX, k.grond - 30, 22, 0, 7); s.fill();
+    s.fillStyle = "#fff";
+    s.beginPath(); s.arc(k.doelX, k.grond - 30, 10, 0, 7); s.fill();
+    // grond
+    s.fillStyle = "rgba(60,110,60,0.6)";
+    s.fillRect(0, k.grond, DB, DH - k.grond);
+    // katapult
+    s.fillStyle = "#6b4a26";
+    s.fillRect(DB / 2 - 5, k.grond - 40, 10, 40);
+    s.beginPath(); s.moveTo(DB / 2 - 20, k.grond); s.lineTo(DB / 2 + 20, k.grond); s.lineTo(DB / 2, k.grond - 44); s.closePath(); s.fill();
+    // veer (in vlucht of klaar om te schieten)
+    var vp = k.veer || { x: DB / 2, y: k.grond - 40 };
+    s.strokeStyle = "#fff8d8"; s.lineWidth = 3; s.lineCap = "round";
+    s.beginPath(); s.moveTo(vp.x - 8, vp.y - 8); s.lineTo(vp.x + 8, vp.y + 8); s.stroke();
+    s.beginPath(); s.moveTo(vp.x - 8, vp.y + 8); s.lineTo(vp.x + 8, vp.y - 8); s.stroke();
+    if (!k.veer && !T.spelKlaar) tekstPassend("Tik om te mikken en te schieten", DB / 2, k.grond - 60, 13, "#20401f", 600, DB - 40);
+    if (T.spelKlaar) spelEindeTeken("Veer-katapult klaar!");
+  }
+
+  // ---------------------------------------------------------------- touwtje-knopen (simon)
+  function touwStart() {
+    var n = 6, knopen = [], marge = DB * 0.12;
+    for (var i = 0; i < n; i++) {
+      knopen.push({ x: marge + i * (DB - 2 * marge) / (n - 1), y: DH * 0.45,
+        r: Math.min(26, DB * 0.05) });
+    }
+    T.touw = { knopen: knopen, volgorde: [Math.floor(Math.random() * n)],
+      fase: "toon", toon: 0, toonT: 0.6, speler: 0, score: 0, knipper: -1 };
+  }
+  function touwStap(dt) {
+    var t = T.touw; if (!t || T.spelKlaar) return;
+    if (t.fase === "toon") {
+      t.toonT -= dt;
+      if (t.toonT <= 0) {
+        if (t.knipper >= 0) { t.knipper = -1; t.toonT = 0.25; }
+        else if (t.toon < t.volgorde.length) { t.knipper = t.volgorde[t.toon]; t.toon++; t.toonT = 0.5; klinkt("tik"); }
+        else { t.knipper = -1; t.fase = "invoer"; }
+      }
+    }
+  }
+  function touwTik(p) {
+    if (T.spelKlaar) { spelEindeTik(p, "touw"); return; }
+    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
+    var t = T.touw; if (!t || t.fase !== "invoer") return;
+    var beste = -1, bd = 1e9;
+    for (var i = 0; i < t.knopen.length; i++) {
+      var a = afstand(t.knopen[i].x, t.knopen[i].y, p.x, p.y);
+      if (a < bd) { bd = a; beste = i; }
+    }
+    if (beste < 0 || bd > t.knopen[beste].r + 18) return;
+    klinkt("tik");
+    if (beste === t.volgorde[t.speler]) {
+      t.speler++; t.score += 10;
+      if (t.speler >= t.volgorde.length) {
+        t.volgorde.push(Math.floor(Math.random() * t.knopen.length));
+        t.fase = "toon"; t.toon = 0; t.speler = 0; t.knipper = -1; t.toonT = 0.6;
+      }
+    } else {
+      T.spelKlaar = true;
+      T.spelScore = spelBeloon(Math.round(t.score / 5));
+    }
+  }
+  function tekenTouw() {
+    spelKop("Touwtje-knopen", "Fout is afgelopen. Score: " + (T.touw ? T.touw.score : 0));
+    var t = T.touw; if (!t) return;
+    // het touw
+    s.strokeStyle = "#a9865a"; s.lineWidth = 6;
+    s.beginPath(); s.moveTo(t.knopen[0].x, t.knopen[0].y); s.lineTo(t.knopen[t.knopen.length - 1].x, t.knopen[0].y); s.stroke();
+    for (var i = 0; i < t.knopen.length; i++) {
+      var kk = t.knopen[i];
+      var aan = (t.knipper === i);
+      s.fillStyle = aan ? "#ffd166" : "rgba(255,255,255,0.9)";
+      s.beginPath(); s.arc(kk.x, kk.y, kk.r, 0, 7); s.fill();
+      s.strokeStyle = "#6b4a26"; s.lineWidth = 2; s.beginPath(); s.arc(kk.x, kk.y, kk.r, 0, 7); s.stroke();
+      if (aan) { s.fillStyle = "#ffe9a8"; s.beginPath(); s.arc(kk.x, kk.y, kk.r * 0.5, 0, 7); s.fill(); }
+    }
+    var regel = t.fase === "toon" ? "Kijk goed..." : "Tik de knopen in dezelfde volgorde aan.";
+    if (!T.spelKlaar) tekstPassend(regel, DB / 2, DH * 0.7, 13, "#20401f", 600, DB - 40);
+    if (T.spelKlaar) spelEindeTeken("Helaas, fout!");
+  }
+
+  // ---------------------------------------------------------------- wortelvangen
+  function wortelStart() {
+    T.wortel = { mand: DB / 2, vallen: [], gevangen: 0, gemist: 0, timer: 0.6 };
+  }
+  function wortelTik(p) {
+    if (T.spelKlaar) { spelEindeTik(p, "wortel"); return; }
+    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
+    if (T.wortel) T.wortel.mand = Math.max(40, Math.min(DB - 40, p.x));
+  }
+  function wortelStap(dt) {
+    var w = T.wortel; if (!w || T.spelKlaar) return;
+    if (toetsen["arrowleft"] || toetsen["a"]) w.mand -= 300 * dt;
+    if (toetsen["arrowright"] || toetsen["d"]) w.mand += 300 * dt;
+    w.mand = Math.max(40, Math.min(DB - 40, w.mand));
+    w.timer -= dt;
+    if (w.timer <= 0) {
+      w.timer = Math.max(0.35, 0.95 - w.gevangen * 0.02);
+      w.vallen.push({ x: tussen(Math.random, 44, DB - 44), y: -24, vy: tussen(Math.random, 130, 200), rot: 0 });
+    }
+    var mandY = DH - 96;
+    for (var i = w.vallen.length - 1; i >= 0; i--) {
+      var v = w.vallen[i];
+      v.y += v.vy * dt; v.rot += dt * 3;
+      if (v.y >= mandY) {
+        if (Math.abs(v.x - w.mand) < 48) { w.gevangen++; klinkt("vondst"); }
+        else { w.gemist++; klinkt("tik"); }
+        w.vallen.splice(i, 1);
+        if (w.gemist >= 3) { T.spelKlaar = true; T.spelScore = spelBeloon(w.gevangen); }
+      } else if (v.y > DH + 30) {
+        w.vallen.splice(i, 1);
+      }
+    }
+  }
+  function tekenWortel() {
+    spelKop("Wortelvangen", "Gevangen: " + (T.wortel ? T.wortel.gevangen : 0) + "   .   Gemist: " + (T.wortel ? T.wortel.gemist : 0) + " van 3");
+    var w = T.wortel; if (!w) return;
+    s.fillStyle = "rgba(60,110,60,0.5)"; s.fillRect(0, DH - 60, DB, 60);
+    // mand
+    var mY = DH - 96;
+    s.fillStyle = "#a9865a";
+    s.beginPath();
+    s.moveTo(w.mand - 44, mY); s.lineTo(w.mand + 44, mY); s.lineTo(w.mand + 32, mY + 40); s.lineTo(w.mand - 32, mY + 40);
+    s.closePath(); s.fill();
+    s.strokeStyle = "#6b4a26"; s.lineWidth = 2; s.stroke();
+    // wortels
+    for (var i = 0; i < w.vallen.length; i++) {
+      var v = w.vallen[i];
+      s.save(); s.translate(v.x, v.y); s.rotate(v.rot);
+      s.fillStyle = "#e07b1f";
+      s.beginPath(); s.moveTo(0, -14); s.lineTo(9, 12); s.lineTo(-9, 12); s.closePath(); s.fill();
+      s.fillStyle = "#4a9040";
+      s.beginPath(); s.moveTo(-5, -14); s.lineTo(0, -24); s.lineTo(5, -14); s.closePath(); s.fill();
+      s.restore();
+    }
+    if (!T.spelKlaar) tekstPassend(AANRAAK ? "Sleep of tik waar het mandje moet" : "Pijltjes of A/D bewegen het mandje",
+      DB / 2, DH - 70, 12, "#e8f0d8", 600, DB - 20);
+    if (T.spelKlaar) spelEindeTeken("Drie gemist, klaar!");
+  }
+
+  // ---------------------------------------------------------------- sterren-tekenen
+  function sterrenspelStart() {
+    var n = 6, punten = [], rng = rnd(1000 + Math.floor(Math.random() * 9999));
+    for (var i = 0; i < n; i++) {
+      punten.push({ x: tussen(rng, DB * 0.16, DB * 0.84), y: tussen(rng, DH * 0.22, DH * 0.6), r: 16 });
+    }
+    T.sterrenspel = { punten: punten, volgorde: [Math.floor(Math.random() * n)],
+      fase: "toon", toon: 0, toonT: 0.7, speler: 0, score: 0, knipper: -1 };
+  }
+  function sterrenspelStap(dt) {
+    var t = T.sterrenspel; if (!t || T.spelKlaar) return;
+    if (t.fase === "toon") {
+      t.toonT -= dt;
+      if (t.toonT <= 0) {
+        if (t.knipper >= 0) { t.knipper = -1; t.toonT = 0.28; }
+        else if (t.toon < t.volgorde.length) { t.knipper = t.volgorde[t.toon]; t.toon++; t.toonT = 0.55; klinkt("tik"); }
+        else { t.knipper = -1; t.fase = "invoer"; }
+      }
+    }
+  }
+  function sterrenspelTik(p) {
+    if (T.spelKlaar) { spelEindeTik(p, "sterren"); return; }
+    if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "spelletjes"; return; }
+    var t = T.sterrenspel; if (!t || t.fase !== "invoer") return;
+    var beste = -1, bd = 1e9;
+    for (var i = 0; i < t.punten.length; i++) {
+      var a = afstand(t.punten[i].x, t.punten[i].y, p.x, p.y);
+      if (a < bd) { bd = a; beste = i; }
+    }
+    if (beste < 0 || bd > t.punten[beste].r + 18) return;
+    klinkt("tik");
+    if (beste === t.volgorde[t.speler]) {
+      t.speler++; t.score += 10;
+      if (t.speler >= t.volgorde.length) {
+        t.volgorde.push(Math.floor(Math.random() * t.punten.length));
+        t.fase = "toon"; t.toon = 0; t.speler = 0; t.knipper = -1; t.toonT = 0.7;
+      }
+    } else {
+      T.spelKlaar = true;
+      T.spelScore = spelBeloon(Math.round(t.score / 5));
+    }
+  }
+  function tekenSterrenspel() {
+    spelKop("Sterren-tekenen", "Fout is afgelopen. Score: " + (T.sterrenspel ? T.sterrenspel.score : 0));
+    var t = T.sterrenspel; if (!t) return;
+    // lijnen tussen het getoonde sterrenbeeld
+    s.strokeStyle = "rgba(255,255,255,0.5)"; s.lineWidth = 2;
+    s.beginPath();
+    for (var i = 0; i < t.volgorde.length; i++) {
+      var pp = t.punten[t.volgorde[i]];
+      if (i === 0) s.moveTo(pp.x, pp.y); else s.lineTo(pp.x, pp.y);
+    }
+    s.stroke();
+    for (var j = 0; j < t.punten.length; j++) {
+      var kk = t.punten[j];
+      var aan = (t.knipper === j);
+      sterVorm(kk.x, kk.y, aan ? kk.r * 1.4 : kk.r);
+      s.fillStyle = aan ? "#ffe9a8" : "rgba(255,255,255,0.85)"; s.fill();
+      s.strokeStyle = "rgba(200,180,90,0.6)"; s.lineWidth = 1; s.stroke();
+    }
+    var regel = t.fase === "toon" ? "Kijk naar het sterrenbeeld..." : "Teken het na in dezelfde volgorde.";
+    if (!T.spelKlaar) tekstPassend(regel, DB / 2, DH * 0.72, 13, "#204f1f", 600, DB - 40);
+    if (T.spelKlaar) spelEindeTeken("Helaas, fout!");
+  }
+
+  // De mini-spelletjes krijgen hun eigen stap in de tekenlus.
+  function spelletjeStap(dt) {
+    if (T.stand === "spel_veer") veerStap(dt);
+    else if (T.stand === "spel_touw") touwStap(dt);
+    else if (T.stand === "spel_wortel") wortelStap(dt);
+    else if (T.stand === "spel_sterren") sterrenspelStap(dt);
+  }
+
   window.spelOpnieuw = function () {
     T.score = 0; T.totaal = 0;
     T.stand = "start";
@@ -3831,6 +4731,10 @@
     },
     menu: function () { return { stand: T.stand, cursor: T.cursor, hoofdstuk: T.kiesHoofdstuk }; },
     naar: function (stand) { T.stand = stand; return T.stand; },
+    spelletje: function (naam) { startSpel(naam); return T.stand; },
+    spelStap: function (dt) { spelletjeStap(dt || 0.016); },
+    spelKlaar: function () { return !!T.spelKlaar; },
+    weer: function () { return T.dagWeer; },
     zet: function (n) { T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0)); },
     start: function (n) {
       if (typeof n === "number") T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0));

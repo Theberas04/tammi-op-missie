@@ -87,6 +87,16 @@
     return (dag | 0) !== (bewaard | 0);
   }
 
+  // ------------------------------------------------------------ wisselend weer per dag
+  // Het weer in het bos hangt af van de dagnummer: elke dag anders, maar wel
+  // vaststaand (dezelfde dag geeft altijd hetzelfde weer). Vijf weersoorten.
+  var WEER = ["droog", "regen", "mist", "sneeuw", "wind"];
+
+  function dagWeer(dag) {
+    var ruis = Math.imul(((dag | 0) + 17) ^ 0x85ebca6b, 2654435761) >>> 0;
+    return WEER[ruis % WEER.length];
+  }
+
   // ---------------------------------------------------------------- de dagreeks
   // Speel je de dagelijkse missie op zeven dagen achter elkaar, dan loopt de reeks
   // mee en verdien je de sterrenvacht. Sla je een dag over, dan breekt de reeks.
@@ -238,6 +248,8 @@
     dagNummer: dagNummer,
     dagMissie: dagMissie,
     dagDubbel: dagDubbel,
+    WEER: WEER,
+    dagWeer: dagWeer,
     beloning: beloning,
     REEKS_VOOR_VACHT: REEKS_VOOR_VACHT,
     reeksBijwerken: reeksBijwerken,

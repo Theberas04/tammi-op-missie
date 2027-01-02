@@ -737,3 +737,96 @@ test("de bril is een keuzelijst met vier soorten", () => {
   assert.ok(PAGINA.includes('id="inst-bril"'), "de pagina hoort een bril-keuze te hebben");
   assert.ok(/<select id="inst-bril">/.test(PAGINA), "de bril hoort een keuzelijst te zijn");
 });
+
+// ---------------------------------------------------------------- ronde 2: spelmechanieken
+
+test("het weer wisselt per dag maar staat vast", () => {
+  assert.ok(REGELS.dagWeer, "voortgang.js hoort het dag-weer te kennen");
+  assert.deepStrictEqual(REGELS.WEER, ["droog", "regen", "mist", "sneeuw", "wind"]);
+  const gezien = new Set();
+  for (let d = 0; d < 400; d++) {
+    const w = REGELS.dagWeer(d);
+    assert.ok(REGELS.WEER.includes(w), `dag ${d}: onbekend weer ${w}`);
+    assert.strictEqual(REGELS.dagWeer(d), w, `dag ${d}: het weer hoort vast te staan`);
+    gezien.add(w);
+  }
+  assert.strictEqual(gezien.size, 5, "alle vijf weersoorten horen voor te komen");
+  assert.ok(SPEL.includes("dagWeerNu"), "het spel hoort het dag-weer te gebruiken");
+  assert.ok(SPEL.includes("T.dagWeer"), "het spel hoort het weer te onthouden");
+});
+
+test("de diep-bos-zone geeft dubbel punten", () => {
+  assert.ok(SPEL.includes("function inDiep"), "de diep-bos-zone hoort er te zijn");
+  assert.ok(SPEL.includes("T.diep"), "het spel hoort de zone te onthouden");
+  assert.ok(SPEL.includes("tekenDiepZone"), "de zone hoort getekend te worden");
+  assert.ok(/inDiep\(doel\.x, doel\.y\)\) punten \*= 2/.test(SPEL), "schatten in de zone horen dubbel te tellen");
+});
+
+test("de honger loopt op en bessen stillen hem", () => {
+  assert.ok(SPEL.includes("T.honger"), "het spel hoort de honger te kennen");
+  assert.ok(SPEL.includes("T.bessen"), "er horen bessenstruiken te zijn");
+  assert.ok(SPEL.includes("T.honger > 70"), "boven zeventig hoort Tammi langzamer te lopen");
+  assert.ok(SPEL.includes("vaart *= 0.85"), "de honger hoort vijftien procent langzamer te maken");
+  assert.ok(SPEL.includes("Honger"), "de hongerbalk hoort in de HUD te staan");
+});
+
+test("de rookbom-tegenstander verschijnt in de laatste tien hoofdstukken", () => {
+  assert.ok(SPEL.includes("T.das"), "de das hoort in het spel te zitten");
+  assert.ok(SPEL.includes("T.rook"), "de rook hoort in het spel te zitten");
+  assert.ok(SPEL.includes("HOOFDSTUKKEN.length - 10"), "de das hoort alleen in de laatste tien hoofdstukken");
+  assert.ok(SPEL.includes("worpen < 3"), "de das hoort na drie worpen te verdwijnen");
+});
+
+test("elke achtste baas is een doolhof", () => {
+  const { MISSIES } = leesMissies();
+  MISSIES.forEach((m, i) => {
+    const hoort = m.baas && (m.hoofdstuk % 8) === 7;
+    assert.strictEqual(!!m.labyrint, hoort, `missie ${i + 1}: de doolhofvlag klopt niet`);
+  });
+  const doolhoven = MISSIES.filter((m) => m.labyrint);
+  assert.ok(doolhoven.length >= 1, "er horen doolhofmissies te zijn");
+  assert.strictEqual(doolhoven[0].hoofdstuk, 7, "de eerste doolhof hoort hoofdstuk 8 te zijn");
+  assert.ok(SPEL.includes("maakLabyrint"), "het spel hoort het doolhof te bouwen");
+  assert.ok(SPEL.includes("T.muren"), "de hagen horen bijgehouden te worden");
+  assert.ok(SPEL.includes("tekenHagen"), "de hagen horen getekend te worden");
+  assert.ok(SPEL.includes("muurVrij"), "Tammi hoort niet door de hagen te kunnen");
+});
+
+test("de regenboogbel geeft twintig seconden dubbele punten", () => {
+  assert.ok(SPEL.includes("T.bel"), "de bel hoort in het spel te zitten");
+  assert.ok(SPEL.includes("T.dubbelTimer = 20"), "de bel hoort twintig seconden dubbele punten te geven");
+  assert.ok(SPEL.includes("1 / 10"), "de bel hoort zeldzaam te zijn");
+  assert.ok(/T\.dubbelTimer > 0\) punten \*= 2/.test(SPEL), "de dubbele punten horen echt te tellen");
+});
+
+test("het trainingsschema kent zeven dagen en wordt bewaard", () => {
+  const api = laadExtra();
+  assert.ok(Array.isArray(api.TRAINING) && api.TRAINING.length === 7, "zeven trainingsdagen");
+  for (const d of api.TRAINING) assert.ok(d.dag && d.oefening, "elke dag hoort een oefening te hebben");
+  assert.strictEqual(api.trainingDezeWeek(), 0, "een verse week begint op nul");
+  assert.strictEqual(api.trainingVinkje(2), true, "een vinkje zetten lukt");
+  assert.strictEqual(api.trainingVinkje(2), false, "twee keer dezelfde dag telt maar één keer");
+  assert.strictEqual(api.trainingDezeWeek(), 1, "één dag gedaan is één van zeven");
+  assert.strictEqual(api.trainingGehaald(2), true);
+  assert.ok(EXTRA_BRON.includes("tammi.training"), "het schema hoort onder tammi.training te staan");
+  assert.ok(SPEL.includes("tekenTraining"), "het spel hoort het trainingsscherm te tekenen");
+  assert.ok(SPEL.includes('T.stand === "training"'), "het trainingsscherm hoort een eigen stand te hebben");
+});
+
+test("de vier mini-spelletjes en de natuur zitten in het spel", () => {
+  for (const fn of ["tekenVeer", "tekenTouw", "tekenWortel", "tekenSterrenspel"]) {
+    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+  }
+  for (const stand of ["spel_veer", "spel_touw", "spel_wortel", "spel_sterren"]) {
+    assert.ok(SPEL.includes('"' + stand + '"'), `de stand ${stand} ontbreekt`);
+  }
+  assert.ok(SPEL.includes("SPELLETJES"), "de spellijst hoort er te zijn");
+  assert.ok(SPEL.includes("startSpel"), "een spelletje hoort te kunnen starten");
+  assert.ok(SPEL.includes("spelBeloon"), "een spelletje hoort munten uit te delen");
+  assert.ok(SPEL.includes("VOORTGANG.zetMunten"), "munten horen via de schil te gaan");
+  for (const term of ["T.bladeren", "T.pluisjes", "T.kevers", "T.vogel"]) {
+    assert.ok(SPEL.includes(term), `de natuur mist ${term}`);
+  }
+  assert.ok(SPEL.includes("Sleep om te lopen") || SPEL.includes("spelletjes"),
+    "de spellijst hoort bereikbaar te zijn vanaf het startscherm");
+});

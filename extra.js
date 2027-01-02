@@ -419,6 +419,60 @@
     } catch (e) { return SCHAT_SOORTEN.map(function (naam) { return { naam: naam, aantal: 0 }; }); }
   }
 
+  // ---------------------------------------------------------------- trainingsschema
+  // Een weekschema met zeven dagen, elk met een oefening. Haal je de oefening van
+  // een dag, dan zet je een vinkje. Per week wordt bijgehouden hoeveel dagen al
+  // gedaan zijn. Opgeslagen onder tammi.training.
+  var TRAINING = [
+    { dag: "maandag", oefening: "Graaf tien schatten" },
+    { dag: "dinsdag", oefening: "Haal een missie met drie sterren" },
+    { dag: "woensdag", oefening: "Raap de mysterieuze eikel op" },
+    { dag: "donderdag", oefening: "Haal twee missies" },
+    { dag: "vrijdag", oefening: "Vang een vlinder" },
+    { dag: "zaterdag", oefening: "Versla een baas" },
+    { dag: "zondag", oefening: "Speel de dagmissie" }
+  ];
+  var S_TRAINING = "tammi.training";
+  function training() {
+    try {
+      var data = JSON.parse(localStorage.getItem(S_TRAINING) || "{}");
+      if (!data || typeof data !== "object") return {};
+      return data;
+    } catch (e) { return {}; }
+  }
+  // Weeknummer sinds het begin (elke zeven dagen een nieuwe week).
+  function weekNummer(nu) { return Math.floor(((nu || 0) / 86400000) / 7); }
+  function weekSleutel(nu) { return "w" + weekNummer(nu); }
+  // Welke weekdag is het vandaag? Maandag = 0, zondag = 6.
+  function weekdagVan(nu) {
+    var d = new Date(typeof nu === "number" ? nu : Date.now()).getDay();
+    return (d + 6) % 7;
+  }
+  function trainingGehaald(dag, nu) {
+    var d = dag | 0;
+    if (d < 0 || d > 6) return false;
+    return !!training()[weekSleutel(nu) + "-" + d];
+  }
+  function trainingVinkje(dag, nu) {
+    var d = dag | 0;
+    if (d < 0 || d > 6) return false;
+    try {
+      var data = training();
+      var sleutel = weekSleutel(nu) + "-" + d;
+      if (data[sleutel]) return false;
+      data[sleutel] = 1;
+      localStorage.setItem(S_TRAINING, JSON.stringify(data));
+      return true;
+    } catch (e) { return false; }
+  }
+  function trainingDezeWeek(nu) {
+    var data = training();
+    var wk = weekSleutel(nu);
+    var uit = 0;
+    for (var d = 0; d < 7; d++) if (data[wk + "-" + d]) uit++;
+    return uit;
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -459,5 +513,13 @@
     voegVlinderToe: voegVlinderToe,
     bieb: bieb,
     voegBiebToe: voegBiebToe,
+    // Trainingsschema (ronde 2)
+    TRAINING: TRAINING,
+    training: training,
+    trainingGehaald: trainingGehaald,
+    trainingVinkje: trainingVinkje,
+    trainingDezeWeek: trainingDezeWeek,
+    weekdagVan: weekdagVan,
+    weekSleutel: weekSleutel,
   };
 })();
