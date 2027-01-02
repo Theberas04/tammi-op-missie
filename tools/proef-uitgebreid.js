@@ -220,6 +220,9 @@ function standen() {
     { naam: "certificaat" }, { naam: "intro" }, { naam: "afgelopen" }, { naam: "spelen" },
     { naam: "stenen" }, { naam: "sterrenhemel" }, { naam: "boswinkel" },
     { naam: "stenen-kras", zet: (T) => { T.stand = "stenen"; T.steenKras = "kwarts"; T.krasStreken = [1, 1, 1]; } },
+    { naam: "bewoners" },
+    { naam: "boswacht" },
+    { naam: "spelen+ballon", zet: (T) => { T.stand = "spelen"; T.bezoeker = { naam: "sven", tijd: 5, tekst: "" }; T.ballon = { naam: "Sven", tekst: "Hé Tammi! Ik heb drie eikels verstopt. Vind jij ze?", tijd: 5 }; } },
     { naam: "gehaald", zet: (T) => { T.stand = "gehaald"; T.schatten = 12; T.totaal = 25; T.score = 4000; T.gedaan = 25; } },
     { naam: "gehaald+brief", zet: (T) => { T.stand = "gehaald"; T.briefPopup = { tekst: "Lieve Tammi, ik weet wie jij bent. Ik heb lang op je gewacht. Zoek me op bij de oudste boom. - Een vriend." }; } },
     { naam: "gehaald+verhaal", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "scene", titel: "De gevallen beuk", tekst: "Een oude beuk was over het pad gevallen, omgevallen in de storm van gisteren. Tammi kroop eronderdoor om te kijken wat er lag en vond een spoor in het natte mos." }]; } },
@@ -326,7 +329,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
     "medailles", "schattenboek", "intro", "kaart", "sterrenkaart", "agenda", "bieb", "fossielen",
     "vlinders", "training", "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records",
     "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken",
-    "stenen", "sterrenhemel", "boswinkel"]);
+    "stenen", "sterrenhemel", "boswinkel", "bewoners", "boswacht"]);
   const TOETSEN = ["escape", "enter", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "1", "2", "7"];
   const spel = laadSpel(412, 915);
   const EB = doekB, EH = doekH;

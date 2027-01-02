@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
 import android.util.Log;
 import android.view.View;
 import android.view.ViewGroup;
@@ -24,6 +25,8 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.webkit.WebViewAssetLoader;
+
+import java.util.Locale;
 
 /**
  * De app om Tammi op missie: één WebView met de spellenbundel erin.
@@ -44,6 +47,8 @@ public class MainActivity extends Activity {
     private boolean schermGewenst = false;
     /** Controleert automatisch op updates bij het opstarten. */
     private Bijwerken bijwerken;
+    /** De stem van het toestel, voor het voorlezen van de tekstballonnen. */
+    private SpraakBrug spraak;
 
     /**
      * De brug waar het spel om vraagt: zolang een missie loopt hoort het scherm aan
@@ -66,6 +71,63 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * De brug voor het voorlezen: de stem van het toestel spreekt de tekstballonnen uit.
+     * Staat er geen Nederlandse stem op het toestel, dan gebeurt er niets en blijft de
+     * tekstballon gewoon staan — het spel mag hier nooit op blijven hangen.
+     */
+    private class SpraakBrug implements TextToSpeech.OnInitListener {
+        private TextToSpeech tts;
+        private boolean nederlands = false;
+
+        SpraakBrug() {
+            try {
+                tts = new TextToSpeech(MainActivity.this, this);
+            } catch (Exception fout) {
+                Log.w(TAG, "spraak niet beschikbaar", fout);
+            }
+        }
+
+        @Override
+        public void onInit(int status) {
+            if (status != TextToSpeech.SUCCESS || tts == null) { nederlands = false; return; }
+            try {
+                int r = tts.setLanguage(new Locale("nl", "NL"));
+                nederlands = (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED);
+                if (!nederlands) Log.i(TAG, "geen Nederlandse stem gevonden; alleen tekst");
+            } catch (Exception fout) {
+                nederlands = false;
+                Log.w(TAG, "taal instellen mislukt", fout);
+            }
+        }
+
+        @JavascriptInterface
+        public void spreek(final String tekst) {
+            if (tekst == null || tekst.trim().isEmpty()) return;
+            runOnUiThread(() -> {
+                try {
+                    if (tts == null || !nederlands) return;
+                    tts.speak(tekst, TextToSpeech.QUEUE_FLUSH, null, "tammi");
+                } catch (Exception fout) {
+                    Log.w(TAG, "spreken mislukt", fout);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            runOnUiThread(() -> {
+                try { if (tts != null) tts.stop(); } catch (Exception fout) { /* stil */ }
+            });
+        }
+
+        void sluit() {
+            try {
+                if (tts != null) { tts.stop(); tts.shutdown(); }
+            } catch (Exception fout) { /* stil */ }
+        }
+    }
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -82,6 +144,8 @@ public class MainActivity extends Activity {
         webView.getSettings().setMediaPlaybackRequiresUserGesture(false);
         webView.setBackgroundColor(0xFF173228);
         webView.addJavascriptInterface(new SchermBrug(), "TammiApp");
+        spraak = new SpraakBrug();
+        webView.addJavascriptInterface(spraak, "TammiSpraak");
         bijwerken = new Bijwerken(this, webView);
         webView.addJavascriptInterface(bijwerken, "TammiUpdate");
         webView.setWebViewClient(new WebViewClient() {
@@ -197,6 +261,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (spraak != null) spraak.sluit();
         if (webView != null) {
             webView.stopLoading();
             webView.destroy();

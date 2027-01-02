@@ -597,7 +597,13 @@
     ondergrond: "",        // de grond onder Tammi's poten (mos, zand, steen, water, sneeuw, bladeren)
     stapTeller: 0,         // afstand sinds de vorige voetstap
     voetsporen: [],        // de pootafdrukken die Tammi achterlaat
-    geheugenDecor: null    // een decorstuk dat uit een keuze volgt (de vos of de eekhoorn)
+    geheugenDecor: null,   // een decorstuk dat uit een keuze volgt (de vos of de eekhoorn)
+    // --- ronde 9: de personages met een eigen stem ---
+    ballon: null,          // de tekstballon die nu te zien is { naam, tekst, tijd }
+    meeloper: null,        // wie er naast Tammi meeloopt (de boswachter)
+    meeloperTijd: 0,       // hoe lang de meeloper nog meegaat (seconden)
+    knikker: null,         // Boris' glimmende knikker (zeldzaam, bij de beek)
+    bewonerCursor: 0       // welke bewoner in het bewoners-overzicht onder de hand ligt
   };
 
   var toetsen = {};
@@ -687,6 +693,15 @@
     }
     if (T.stand === "boswinkel") {
       if (k === "escape" || k === "backspace") { T.stand = "kast"; return; }
+    }
+    if (T.stand === "bewoners") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+      if (k === "arrowup" || k === "w") { T.bewonerCursor = Math.max(0, T.bewonerCursor - 1); return; }
+      if (k === "arrowdown" || k === "s") { T.bewonerCursor = Math.min(bewonerLijst().length - 1, T.bewonerCursor + 1); return; }
+      if (k === "enter" || e.key === " ") { var bl = bewonerLijst(); if (bl[T.bewonerCursor]) bewonerTik(bl[T.bewonerCursor].sleutel); return; }
+    }
+    if (T.stand === "boswacht") {
+      if (k === "escape" || k === "backspace") { T.stand = "bewoners"; return; }
     }
     if (T.stand === "boeken") {
       if (T.boekOpen && (k === "escape" || k === "backspace" || k === "enter" || e.key === " ")) { T.boekOpen = null; return; }
@@ -829,17 +844,33 @@
     T.dag = false; T.gepauzeerd = false;
     // Zwaar terrein: de laatste 5 missies van elk hoofdstuk.
     T.zwaarTerrein = ((T.mi % PER_HOOFDSTUK) >= PER_HOOFDSTUK - 5);
-    // Zeldzame gastpersonages: Sven (elke 15 missies), Boris (elke 25), de Oude Uil (bij baas).
+    // Zeldzame gastpersonages: Sven (elke 15 missies), Boris (elke 25), de Oude Uil
+    // (bij een baas, maar ALLEEN als het donker is). Elk praat met zijn eigen stem via
+    // een tekstballon. De boswachter loopt af en toe mee en vertelt een stukje uit zijn
+    // dagboek; Mayra groet je en weet hoe ver je al bent.
     T.bezoeker = null;
+    T.ballon = null;
+    T.meeloper = null;
+    T.meeloperTijd = 0;
     if (T.mi > 0 && (T.mi % 15) === 13) {
-      T.bezoeker = { naam: "sven", tijd: 4,
-        tekst: "Dag Tammi! Ik heb iets verstopt hier in de buurt..." };
+      T.bezoeker = { naam: "sven", tijd: 4.5, tekst: personageZin("sven", T.mi) };
     } else if (T.mi > 0 && (T.mi % 25) === 11) {
-      T.bezoeker = { naam: "boris", tijd: 4,
-        tekst: "Ssst. Ik weet waar een schat ligt." };
-    } else if (MISSIES[T.mi] && MISSIES[T.mi].baas) {
-      T.bezoeker = { naam: "uil", tijd: 5,
-        tekst: "Dit is de zwaarste missie tot nu toe, Tammi." };
+      T.bezoeker = { naam: "boris", tijd: 4.5, tekst: personageZin("boris", T.mi) };
+    } else if (MISSIES[T.mi] && MISSIES[T.mi].baas && isDonker()) {
+      T.bezoeker = { naam: "uil", tijd: 5.5, tekst: personageZin("uil", T.mi) };
+    }
+    if (T.bezoeker) toonBallon(T.bezoeker.naam, T.bezoeker.tekst, T.bezoeker.tijd);
+    // De boswachter loopt af en toe mee met zijn schriftje.
+    if (!T.bezoeker && T.mi > 3 && (T.mi % 17) === 5) {
+      T.meeloper = "boswachter";
+      T.meeloperTijd = 10;
+      toonBallon("boswachter", wachterVerhaal(), 8);
+      if (window.TammiExtra && window.TammiExtra.markeerWachter) window.TammiExtra.markeerWachter("hoofdstuk");
+    }
+    // Mayra groet je aan het begin (wanneer ze meeloopt) en weet hoe ver je bent.
+    if (!T.bezoeker && !T.meeloper && MISSIES[T.mi] && MISSIES[T.mi].mayra) {
+      toonBallon("mayra", personageZin("mayra", T.mi), 5);
+      if (window.TammiExtra && window.TammiExtra.markeerWachter) window.TammiExtra.markeerWachter("mayra");
     }
 
     var r = rnd(1000 + i * 977);
@@ -1011,6 +1042,22 @@
         T.eikel = { x: ex5, y: ey5, op: false }; break;
       }
       if (T.eikel) T.lagen.push({ y: T.eikel.y, eikel: T.eikel });
+    }
+
+    // Boris' knikker: zeldzaam (~1 op 14 missies) glimt er iets bij de beek. Alleen
+    // zolang je hem nog niet gevonden hebt.
+    T.knikker = null;
+    var rk7 = rnd(1000 + i * 607);
+    var heeftKnik = !!(window.TammiExtra && window.TammiExtra.heeftKnikker && window.TammiExtra.heeftKnikker());
+    if (i > 0 && rk7() < 1 / 14 && !heeftKnik) {
+      var pog7 = 0;
+      while (pog7 < 800) {
+        pog7++;
+        var kx7 = tussen(rk7, 120, m.b - 120), ky7 = tussen(rk7, 120, m.h - 120);
+        if (afstand(kx7, ky7, m.b / 2, m.h / 2) < 200) continue;
+        T.knikker = { x: kx7, y: ky7, op: false }; break;
+      }
+      if (T.knikker) T.lagen.push({ y: T.knikker.y, knikker: T.knikker });
     }
 
     // Vlinders: zeldzaam (~1 op 8 missies) fladderen er een of twee rond.
@@ -1644,6 +1691,25 @@
     s.beginPath(); s.moveTo(-2, 10); s.lineTo(0, 13); s.lineTo(2, 10); s.closePath(); s.fill();
     s.restore();
   }
+  // Boris' glimmende knikker: een klein glazen knikker die het licht vangt.
+  function tekenKnikker(k) {
+    if (k.op) return;
+    schaduw(k.x, k.y + 1, 8, 3, 0.2);
+    var puls = 0.7 + 0.3 * Math.sin(T.tammi.loop * 2.4);
+    var gl = s.createRadialGradient(k.x, k.y - 7, 0, k.x, k.y - 7, 22);
+    gl.addColorStop(0, "rgba(180,240,255," + (0.5 * puls).toFixed(3) + ")");
+    gl.addColorStop(1, "rgba(120,200,255,0)");
+    s.fillStyle = gl;
+    s.beginPath(); s.arc(k.x, k.y - 7, 22, 0, 7); s.fill();
+    s.save(); s.translate(k.x, k.y - 8);
+    s.fillStyle = "#7fd4e8";
+    s.beginPath(); s.arc(0, 0, 8, 0, 7); s.fill();
+    s.fillStyle = "#bfeef6";
+    s.beginPath(); s.arc(-2, -2, 3.5, 0, 7); s.fill();
+    s.strokeStyle = "rgba(255,255,255,0.8)"; s.lineWidth = 1;
+    s.beginPath(); s.arc(-2.5, -2.5, 5, Math.PI, Math.PI * 1.6); s.stroke();
+    s.restore();
+  }
   // De tien stenen en mineralen, elk met een eigen tekening. Alles met paden, geen
   // plaatjes (de app is volledig offline). De maat is de halve breedte.
   function tekenSteen(naam, x, y, maat) {
@@ -2210,6 +2276,8 @@
     if (T.stand === "stenen") { tekenStenen(); return; }
     if (T.stand === "sterrenhemel") { tekenSterrenhemel(); return; }
     if (T.stand === "boswinkel") { tekenBoswinkel(); return; }
+    if (T.stand === "bewoners") { tekenBewoners(); return; }
+    if (T.stand === "boswacht") { tekenBoswacht(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
     var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
@@ -2330,6 +2398,10 @@
         tekenEikel(it.eikel);
         continue;
       }
+      if (it.knikker) {
+        tekenKnikker(it.knikker);
+        continue;
+      }
       if (it.steen) {
         if (!it.steen.op) tekenSteen(it.steen.naam, it.steen.x, it.steen.y, 13);
         continue;
@@ -2373,6 +2445,8 @@
 
     // Gastpersonage naast of boven Tammi
     if (T.bezoeker && T.bezoeker.tijd > 0) tekenBezoeker();
+    // De boswachter loopt mee en vertelt onderweg.
+    if (T.meeloper && T.meeloperTijd > 0) tekenMeeloper();
 
     // vlinders fladderen rond
     for (var vfl = 0; vfl < T.vlinders.length; vfl++) tekenVlinderInWereld(T.vlinders[vfl]);
@@ -2577,6 +2651,8 @@
     }
 
     tekenHud();
+    // De tekstballon van een personage zweeft boven het speelveld.
+    tekenBallonWereld();
     if (T.stand === "gehaald") tekenGehaald();
     if (T.stand === "afgelopen") tekenAfgelopen();
     if (T.gepauzeerd && T.stand === "spelen") tekenPauze();
@@ -3678,6 +3754,140 @@
     return { x: 16 + half, y: DH - 18, b: half, h: 16 };
   }
 
+  // ---------------------------------------------------------------- personages met een stem (ronde 9)
+  // De personages praten met een tekstballon (met paden getekend, geen emoji). Staat
+  // 'voorlezen' in het instellingenpaneel aan, dan spreekt de telefoon dezelfde tekst
+  // uit via de Java-brug (window.TammiSpraak, net als de andere koppelingen tussen spel
+  // en app). Het spel mag hier NOOIT op blijven hangen: lukt het voorlezen niet of staat
+  // er geen Nederlandse stem op het toestel, dan blijft de ballon gewoon staan.
+  function voorleesAan() {
+    try { return !!(window.TammiInst && window.TammiInst.voorlezen && window.TammiInst.voorlezen()); }
+    catch (e) { return false; }
+  }
+  function stopSpraak() {
+    try { if (window.TammiSpraak && window.TammiSpraak.stop) window.TammiSpraak.stop(); }
+    catch (e) { /* nooit laten hangen */ }
+  }
+  function spreekBallon(naam, tekst) {
+    if (!voorleesAan()) return;
+    var zin = String(tekst || "");
+    if (!zin) return;
+    try {
+      if (window.TammiSpraak && window.TammiSpraak.spreek) window.TammiSpraak.spreek(naam + ". " + zin);
+    } catch (e) { /* nooit laten hangen */ }
+  }
+  // Een ballon tonen bij het personage; de tekst wordt desgewenst voorgelezen.
+  function toonBallon(sleutel, tekst, sec) {
+    var X = window.TammiExtra;
+    var p = (X && X.persoon) ? X.persoon(sleutel) : null;
+    var naam = p ? p.naam : sleutel;
+    T.ballon = { naam: naam, sleutel: sleutel, tekst: tekst, tijd: (sec || 5) };
+    spreekBallon(naam, tekst);
+  }
+  function praatStop() {
+    T.ballon = null;
+    T.meeloper = null;
+    T.meeloperTijd = 0;
+    stopSpraak();
+  }
+  // De naam van de speler invullen (de naam-herinnering). Zonder naam blijft het "Tammi".
+  function naamVan() {
+    try { return (window.TammiInst && window.TammiInst.naamTammi) ? window.TammiInst.naamTammi() : "Tammi"; }
+    catch (e) { return "Tammi"; }
+  }
+  function personageZin(sleutel, i) {
+    var X = window.TammiExtra;
+    var zin = (X && X.persoonZin) ? X.persoonZin(sleutel, i) : "";
+    return (X && X.metNaam) ? X.metNaam(zin, naamVan()) : zin;
+  }
+  // Een stukje uit het dagboek van de boswachter om onderweg te vertellen.
+  function wachterVerhaal() {
+    var X = window.TammiExtra;
+    var lijnen = (X && X.wachterLijnen) ? X.wachterLijnen() : [];
+    if (lijnen.length === 0) return "Ik schrijf alles op in mijn schriftje.";
+    var kies = lijnen[Math.abs(Math.floor(T.tijd * 7 + T.mi)) % lijnen.length];
+    return kies.tekst;
+  }
+  // Is het donker? Alleen dan praat de oude uil.
+  function isDonker() {
+    try {
+      if (!window.TammiInst) return false;
+      if (window.TammiInst.nachtActief && window.TammiInst.nachtActief()) return true;
+      if (window.TammiInst.donkerSpel && window.TammiInst.donkerSpel()) return true;
+    } catch (e) { /* stil */ }
+    return false;
+  }
+  // De tekstballon: een rond kaartje met een staartje en de naam van wie er praat.
+  // Getekend met paden. De tekst wikkelt en de kaart groeit mee met de tekst.
+  function tekenBallon(cx, top, naam, zin, maxB) {
+    if (!zin) return 0;
+    var rand = Math.max(12, Math.round(maxB * 0.05));
+    var w = wikkelRegels(zin, 13, 600, maxB - 2 * rand - 6);
+    var regelhoogte = 17;
+    var naamH = 22;
+    var h = naamH + w.regels.length * regelhoogte + rand;
+    // kaart
+    s.fillStyle = "rgba(255,255,250,0.96)";
+    rond(cx, top + h / 2, maxB / 2, h / 2, 12); s.fill();
+    s.strokeStyle = "rgba(52,90,44,0.45)"; s.lineWidth = 2;
+    rond(cx, top + h / 2, maxB / 2, h / 2, 12); s.stroke();
+    // staartje onderaan (wijst naar beneden, naar wie praat)
+    s.fillStyle = "rgba(255,255,250,0.96)";
+    s.beginPath();
+    s.moveTo(cx - 12, top + h - 1); s.lineTo(cx - 2, top + h + 13); s.lineTo(cx + 7, top + h - 1);
+    s.closePath(); s.fill();
+    // naam van wie er praat
+    tekst(naam, cx, top + 16, 13, "#2e6b2a", 800, "center");
+    // scheidslijntje
+    s.strokeStyle = "rgba(52,90,44,0.28)"; s.lineWidth = 1;
+    s.beginPath(); s.moveTo(cx - maxB / 2 + rand, top + naamH); s.lineTo(cx + maxB / 2 - rand, top + naamH); s.stroke();
+    // de tekst, gecentreerd
+    for (var i = 0; i < w.regels.length; i++) {
+      tekst(w.regels[i], cx, top + naamH + (i + 1) * regelhoogte - 4, 13, "#20401f", 600, "center");
+    }
+    return h + 13;
+  }
+  function tekenBallonWereld() {
+    if (!T.ballon || T.ballon.tijd <= 0) return;
+    var maxB = Math.min(DB - 20, Math.max(200, DB * 0.86));
+    tekenBallon(DB / 2, 136, T.ballon.naam, T.ballon.tekst, maxB);
+  }
+  // De boswachter die met Tammi meeloopt: een mens met een groene pet, een jas en
+  // laarzen. Alles met paden.
+  function tekenMeeloper() {
+    if (!T.meeloper || T.meeloperTijd <= 0) return;
+    s.save();
+    s.globalAlpha = Math.min(1, T.meeloperTijd);
+    s.translate(T.tammi.x - 58, T.tammi.y + 8);
+    var loop = Math.sin(T.tammi.loop * 2);
+    // benen + laarzen
+    s.strokeStyle = "#4a3a25"; s.lineWidth = 5; s.lineCap = "round";
+    s.beginPath(); s.moveTo(-5, -14); s.lineTo(-6 + loop * 3, 0); s.stroke();
+    s.beginPath(); s.moveTo(5, -14); s.lineTo(6 - loop * 3, 0); s.stroke();
+    s.fillStyle = "#2f2618";
+    s.beginPath(); s.ellipse(-6 + loop * 3, 0, 4, 2.5, 0, 0, 7); s.fill();
+    s.beginPath(); s.ellipse(6 - loop * 3, 0, 4, 2.5, 0, 0, 7); s.fill();
+    // jas
+    s.fillStyle = "#3f6b3a";
+    rond(0, -26, 12, 15, 6); s.fill();
+    s.fillStyle = "#35592f";
+    rond(0, -26, 12, 15, 6); s.stroke();
+    // arm
+    s.strokeStyle = "#3f6b3a"; s.lineWidth = 5;
+    s.beginPath(); s.moveTo(9, -32); s.lineTo(14 + loop * 2, -22); s.stroke();
+    // hoofd
+    s.fillStyle = "#e8b98a";
+    s.beginPath(); s.arc(0, -46, 7, 0, 7); s.fill();
+    // de pet (boswachterspet): rand + bol, met een klein embleem
+    s.fillStyle = "#2e5230";
+    s.beginPath(); s.ellipse(0, -50, 11, 3.4, 0, 0, 7); s.fill();
+    s.fillStyle = "#356a38";
+    s.beginPath(); s.arc(0, -53, 7, Math.PI, 0); s.fill();
+    s.fillStyle = "#d9b23c";
+    s.beginPath(); s.arc(0, -52, 1.8, 0, 7); s.fill();
+    s.restore();
+  }
+
   // ---------------------------------------------------------------- gastpersonages
   // Sven de eekhoorn, Boris de wasbeer en de Oude Uil verschijnen kort bij Tammi.
   function tekenBezoeker() {
@@ -3703,11 +3913,6 @@
       s.fillStyle = "#6b1a0a"; s.beginPath(); s.arc(18, -27, 1.2, 0, 7); s.fill();
       s.strokeStyle = "#c8682e"; s.lineWidth = 4; s.lineCap = "round";
       s.beginPath(); s.moveTo(-8, -12); s.quadraticCurveTo(-24, -30, -18, -44); s.stroke();
-      // Praatwolkje rechts
-      s.fillStyle = "rgba(255,255,246,0.96)";
-      rond(84, -32, 78, 17, 10); s.fill();
-      s.beginPath(); s.moveTo(10, -22); s.lineTo(6, -14); s.lineTo(20, -18); s.closePath(); s.fill();
-      tekstPassend(b.tekst, 84, -28, 9, "#2c3a24", 600, 148);
 
     } else if (b.naam === "boris") {
       // Wasbeertje: grijs met zwart masker
@@ -3725,11 +3930,6 @@
       s.beginPath(); s.arc(-7, -29, 1, 0, 7); s.fill();
       s.strokeStyle = "#888"; s.lineWidth = 4; s.lineCap = "round";
       s.beginPath(); s.moveTo(10, -10); s.quadraticCurveTo(26, -24, 20, -36); s.stroke();
-      // Praatwolkje links
-      s.fillStyle = "rgba(255,255,246,0.96)";
-      rond(-84, -32, 78, 17, 10); s.fill();
-      s.beginPath(); s.moveTo(-10, -22); s.lineTo(-6, -14); s.lineTo(-20, -18); s.closePath(); s.fill();
-      tekstPassend(b.tekst, -84, -28, 9, "#2c3a24", 600, 148);
 
     } else {
       // De Oude Uil: boven Tammi
@@ -3749,10 +3949,6 @@
       s.fillStyle = "#6B4E10";
       s.beginPath(); s.ellipse(-16, -10, 6, 14, -0.4, 0, 7); s.fill();
       s.beginPath(); s.ellipse(16, -10, 6, 14, 0.4, 0, 7); s.fill();
-      // Praatwolkje boven
-      s.fillStyle = "rgba(255,255,246,0.96)";
-      rond(0, -62, 86, 17, 10); s.fill();
-      tekstPassend(b.tekst, 0, -58, 9, "#2c3a24", 600, 164);
     }
 
     s.restore();
@@ -4341,9 +4537,134 @@
       tekst(heeft ? String(i + 1) : "?", cx + cel / 2, cy + ch / 2 + 5, Math.min(15, cel * 0.5),
         heeft ? "#6a4a12" : "#7a827a", 700, "center");
     }
-    tekstPassend("Elke twintigste missie laat een perkamentstuk achter.", DB / 2, DH - 28, 12, "#3c5a37", 500, DB - 24);
+    tekstPassend("Elke twintigste missie laat een perkamentstuk achter.", DB / 2, DH - 66, 12, "#3c5a37", 500, DB - 24);
+    knopVlak(kaartBewonerKnop(), "rgba(255,255,255,0.92)", "#2e6b2a", "Bewoners van het bos");
     tekstPassend(AANRAAK ? "tik Terug om terug te gaan" : "Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
   }
+  // De knop op de kaart die naar de bewoners leidt.
+  function kaartBewonerKnop() {
+    var b = Math.min(220, DB - 40);
+    return { x: (DB - b) / 2, y: DH - 58, b: b, h: 32 };
+  }
+
+  // ---------------------------------------------------------------- bewoners van het bos
+  // Elk personage woont ergens in het bos; hier staat waar, met zijn kleine verzoek.
+  function bewonerLijst() {
+    var X = window.TammiExtra || {};
+    var orde = ["sven", "boris", "mayra", "uil", "boswachter", "vlek"];
+    var uit = [];
+    for (var i = 0; i < orde.length; i++) {
+      var p = X.persoon ? X.persoon(orde[i]) : null;
+      if (!p) continue;
+      uit.push({ sleutel: orde[i], naam: p.naam, woon: p.woon });
+    }
+    return uit;
+  }
+  function bewonersRijen() {
+    var lijst = bewonerLijst();
+    var boven = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 8);
+    var onder = DH - 26;
+    var marge = 12, tussen = 6;
+    var h = Math.min(82, (onder - boven - (lijst.length - 1) * tussen) / Math.max(1, lijst.length));
+    var uit = [];
+    for (var i = 0; i < lijst.length; i++) {
+      uit.push({ x: marge, y: boven + i * (h + tussen), b: DB - 2 * marge, h: h, sleutel: lijst[i].sleutel });
+    }
+    return uit;
+  }
+  function bewonerVerzoek(sleutel) {
+    var X = window.TammiExtra || {};
+    var alle = X.VERZOEKEN || [];
+    for (var v = 0; v < alle.length; v++) if (alle[v].wie === sleutel) return alle[v];
+    return null;
+  }
+  function tekenBewoners() {
+    var X = window.TammiExtra || {};
+    menuKop("Bewoners van het bos", "ieder dier woont ergens", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var rijen = bewonersRijen();
+    for (var i = 0; i < rijen.length; i++) {
+      var t = rijen[i];
+      var p = X.persoon(rijen[i].sleutel);
+      var verzoek = bewonerVerzoek(rijen[i].sleutel);
+      var gedaan = !!(verzoek && X.verzoekGedaan && X.verzoekGedaan(verzoek.id));
+      var aanvaard = !!(verzoek && X.verzoekAanvaard && X.verzoekAanvaard(verzoek.id));
+      var klaar = !!(verzoek && X.verzoekKlaar && X.verzoekKlaar(verzoek.id));
+      var rand = gedaan ? "rgba(52,90,44,0.55)" : "rgba(52,90,44,0.25)";
+      tegelVlak(t, gedaan ? "rgba(214,236,205,0.94)" : "rgba(255,255,255,0.9)", rand);
+      var maxB = t.b - 20, midX = t.x + t.b / 2;
+      tekst(p.naam, midX, t.y + t.h * 0.30 + 4, Math.min(15, Math.max(11, t.h * 0.24)), "#20401f", 800, "center");
+      tekstPassend("Hier woont " + p.naam + " " + p.woon, midX, t.y + t.h * 0.58 + 4, Math.min(12, Math.max(10, t.h * 0.19)), "#5a7755", 500, maxB);
+      var regel = "tik om te groeten", kleur = "#3c5a37";
+      if (verzoek) {
+        if (gedaan) { regel = "verzoek gedaan — dank je wel"; kleur = "#2e6b2a"; }
+        else if (!aanvaard) { regel = "klusje: tik om te doen"; }
+        else if (klaar) { regel = "klaar! tik voor je beloning"; kleur = "#b07a1c"; }
+        else { try { regel = "bezig: " + verzoek.voortgang(X); } catch (e) { regel = "bezig"; } }
+      } else if (rijen[i].sleutel === "boswachter") {
+        regel = "tik voor zijn dagboek";
+      }
+      tekstPassend(regel, midX, t.y + t.h * 0.83 + 3, Math.min(11, Math.max(10, t.h * 0.17)), kleur, 600, maxB);
+    }
+    tekstPassend(AANRAAK ? "tik een bewoner aan" : "Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+  function bewonerTik(sleutel) {
+    var X = window.TammiExtra || {};
+    var p = X.persoon ? X.persoon(sleutel) : null;
+    if (sleutel === "boswachter") { klinkt("tik"); T.stand = "boswacht"; return; }
+    var verzoek = bewonerVerzoek(sleutel);
+    if (!verzoek) {
+      var zin = personageZin(sleutel, Math.floor(Date.now() / 60000));
+      meldKort((p ? p.naam + ": " : "") + zin);
+      klinkt("tik");
+      return;
+    }
+    if (X.verzoekGedaan(verzoek.id)) { meldKort("Dat verzoek is al gedaan. Dank je wel!"); klinkt("tik"); return; }
+    if (!X.verzoekAanvaard(verzoek.id)) {
+      X.aanvaardVerzoek(verzoek.id);
+      meldKort(p.naam + ": " + verzoek.vraag);
+      klinkt("tik");
+      return;
+    }
+    if (X.verzoekKlaar(verzoek.id)) {
+      X.rondVerzoekAf(verzoek.id);
+      if (verzoek.munten && VOORTGANG && VOORTGANG.zetMunten) VOORTGANG.zetMunten(verzoek.munten);
+      meldKort(p.naam + ": " + verzoek.beloon + " (+" + verzoek.munten + " munten)");
+      klinkt("medaille");
+      if (X.markeerWachter) X.markeerWachter(verzoek.id === "vlek-bessen" ? "vlek" : "boris");
+      return;
+    }
+    try { meldKort(p.naam + ": nog bezig — " + verzoek.voortgang(X)); } catch (e) { meldKort(p.naam + ": nog bezig."); }
+    klinkt("tik");
+  }
+
+  // ---------------------------------------------------------------- dagboek van de boswachter
+  // Het schrift van de boswachter. De volledige versie met bladeren staat ook op de
+  // boekenplank; hier zie je de regels die er al in staan.
+  function tekenBoswacht() {
+    var X = window.TammiExtra || {};
+    var lijnen = (X.wachterLijnen ? X.wachterLijnen() : []);
+    menuKop("Het dagboek van de boswachter", lijnen.length + " regels geschreven", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    // Een schrift-papier als achtergrond.
+    var boven = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 8);
+    var kaart = { x: 16, y: boven, b: DB - 32, h: DH - 30 - boven };
+    s.fillStyle = "#fdfbf3";
+    rond(kaart.x + kaart.b / 2, kaart.y + kaart.h / 2, kaart.b / 2, kaart.h / 2, 10); s.fill();
+    s.strokeStyle = "rgba(150,180,210,0.3)"; s.lineWidth = 1;
+    for (var gy = kaart.y + 16; gy < kaart.y + kaart.h - 6; gy += 18) {
+      s.beginPath(); s.moveTo(kaart.x + 8, gy); s.lineTo(kaart.x + kaart.b - 8, gy); s.stroke();
+    }
+    var y = kaart.y + 26;
+    for (var i = 0; i < lijnen.length; i++) {
+      var n = tekstGewikkeld(lijnen[i].tekst, DB / 2, y, 12, "#20401f", 500, kaart.b - 36, 15);
+      y += n * 15 + 12;
+      if (y > kaart.y + kaart.h - 14) break;
+    }
+    tekstPassend(AANRAAK ? "de hele tekst staat op de boekenplank · tik Terug" : "de hele tekst staat op de boekenplank · Escape gaat terug",
+      DB / 2, DH - 12, 10, "#5a7755", 500, DB - 16);
+  }
+
 
   // ---------------------------------------------------------------- tekenSterrenkaart
   function tekenSterrenkaart() {
@@ -5812,7 +6133,7 @@
       s.strokeStyle = "rgba(233,169,60,0.8)"; s.lineWidth = 1.5;
       s.beginPath(); s.moveTo(t.x + 4, t.y + t.h * 0.14); s.lineTo(t.x + t.b - 4, t.y + t.h * 0.14); s.stroke();
       var regelH = Math.max(9, Math.min(11, t.b * 0.16));
-      tekstGewikkeld(bk.titel, t.cx, t.y + t.h * 0.42, Math.min(11, Math.max(8, t.b * 0.15)), "#fff6dc", 700, t.b - 10, regelH);
+      tekstGewikkeld(bk.kort || bk.titel, t.cx, t.y + t.h * 0.42, Math.min(11, Math.max(8, t.b * 0.15)), "#fff6dc", 700, t.b - 10, regelH);
       if (isGelezen) tekenVink(t.x + t.b - 10, t.y + t.h - 12, 8, "#fff6dc");
       else tekst("nieuw", t.cx, t.y + t.h - 8, 8, "rgba(255,246,220,0.85)", 600, "center");
     }
@@ -6332,6 +6653,22 @@
       }
     }
 
+    // Boris' knikker oppakken: hij glimt en is van Boris (die hem kwijt was).
+    if (T.knikker && !T.knikker.op && afstand(t.x, t.y, T.knikker.x, T.knikker.y) < 36) {
+      T.knikker.op = true;
+      if (window.TammiExtra && window.TammiExtra.vindKnikker) window.TammiExtra.vindKnikker();
+      if (window.TammiExtra && window.TammiExtra.markeerWachter) window.TammiExtra.markeerWachter("knikker");
+      meldKort("Een glimmende knikker! Die is van Boris.");
+      klinkt("vondst");
+      for (var kvo = 0; kvo < 12; kvo++) {
+        var kva = kvo / 12 * Math.PI * 2;
+        T.vonken.push({ x: T.knikker.x, y: T.knikker.y - 6,
+          vx: Math.cos(kva) * tussen(Math.random, 40, 120),
+          vy: Math.sin(kva) * tussen(Math.random, 40, 120) - 30,
+          r: tussen(Math.random, 1.4, 2.6), kleur: "#bfeef6", leven: 1 });
+      }
+    }
+
     // Vlinders vangen: raak ze aan (loop erdoorheen of tik erop).
     if (T.vlinders.length > 0) {
       var vlLijst3 = (window.TammiExtra && window.TammiExtra.VLINDERS) ? window.TammiExtra.VLINDERS : [];
@@ -6431,6 +6768,7 @@
         if (afstand(t.x, t.y, BES.x, BES.y) < 40) {
           BES.op = true;
           T.honger = Math.max(0, T.honger - 35);
+          if (window.TammiExtra && window.TammiExtra.voegBesToe) window.TammiExtra.voegBesToe();
           meldKort("Bessen gegeten. De honger zakt.");
           klinkt("vondst");
           T.bessen.splice(bi, 1);
@@ -6855,6 +7193,13 @@
     if (T.tint > 0) T.tint = Math.max(0, T.tint - dt * 1.1);
     // Gastpersonage aftellen
     if (T.bezoeker && T.bezoeker.tijd > 0) T.bezoeker.tijd = Math.max(0, T.bezoeker.tijd - dt);
+    // Tekstballon aftellen; is de tijd om, dan verdwijnt hij en stopt het voorlezen.
+    if (T.ballon && T.ballon.tijd > 0) {
+      T.ballon.tijd = Math.max(0, T.ballon.tijd - dt);
+      if (T.ballon.tijd <= 0) { T.ballon = null; stopSpraak(); }
+    }
+    // De meeloper (de boswachter) gaat na een tijdje weer verder.
+    if (T.meeloperTijd > 0) T.meeloperTijd = Math.max(0, T.meeloperTijd - dt);
   }
 
   // ---------------------------------------------------------------- aanraking
@@ -6969,6 +7314,7 @@
     }
     if (T.stand === "kaart" || T.stand === "sterrenkaart" || T.stand === "agenda" || T.stand === "bieb") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      if (T.stand === "kaart" && inTegel(kaartBewonerKnop(), p)) { klinkt("tik"); T.stand = "bewoners"; return; }
       return;
     }
     if (T.stand === "fossielen" || T.stand === "vlinders") {
@@ -7060,6 +7406,18 @@
     if (T.stand === "boswinkel") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "kast"; return; }
       winkelTik(p);
+      return;
+    }
+    if (T.stand === "bewoners") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      var brj = bewonersRijen();
+      for (var bri = 0; bri < brj.length; bri++) {
+        if (inTegel(brj[bri], p)) { T.bewonerCursor = bri; bewonerTik(brj[bri].sleutel); return; }
+      }
+      return;
+    }
+    if (T.stand === "boswacht") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "bewoners"; return; }
       return;
     }
     if (T.stand === "boeken") {
@@ -7284,6 +7642,9 @@
     if (GELUID && GELUID.stopMelodie) GELUID.stopMelodie();
     if (GELUID && GELUID.stopBosgeluid) GELUID.stopBosgeluid();
     if (GELUID && GELUID.stopBaasMuziek) GELUID.stopBaasMuziek();
+    // Stop het voorlezen en haal de ballon weg als je de missie verlaat of naar het
+    // menu teruggaat.
+    praatStop();
     if (window.TammiScherm) window.TammiScherm.aan(false);
   }
   function begin() {
@@ -7410,6 +7771,15 @@
     menu: function () { return { stand: T.stand, cursor: T.cursor, hoofdstuk: T.kiesHoofdstuk }; },
     naar: function (stand) { T.stand = stand; return T.stand; },
     weer: function () { return T.dagWeer; },
+    // Personages met een eigen stem (ronde 9): de ballon, het voorlezen en de naam.
+    ballon: function () { return T.ballon; },
+    praat: function (sleutel, tekst, sec) { toonBallon(sleutel, tekst, sec); return T.ballon; },
+    voorleesAan: function () { return voorleesAan(); },
+    stopPraat: function () { praatStop(); return true; },
+    naamVan: function () { return naamVan(); },
+    personageZin: function (sleutel, i) { return personageZin(sleutel, i); },
+    bewoners: function () { return bewonerLijst(); },
+    isDonker: function () { return isDonker(); },
     // De schil meldt hiermee dat de missie zojuist bewaard is (auto-opslaanstand).
     bewaard: function () { T.bewaardKort = 2.2; return true; },
     zet: function (n) { T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0)); },

@@ -20,7 +20,9 @@
     KOMPAS:     "tammi.kompas",
     RUSTIG_SPELEN: "tammi.rustig-spelen",  // timer loopt niet door / geen straf
     DONKER_SPEL:   "tammi.donker-spel",    // donkere wereld met een lichtcirkel
-    BOSGELUID:     "tammi.bosgeluid"       // vogels en wind tijdens het spelen
+    BOSGELUID:     "tammi.bosgeluid",      // vogels en wind tijdens het spelen
+    NAAM_TAMMI:    "tammi.naam-tammi",     // de naam die de personages gebruiken
+    VOORLEZEN:     "tammi.voorlezen"       // de telefoon leest de tekstballonnen voor
   };
 
   function lees(sleutel, standaard) {
@@ -114,6 +116,13 @@
     // Bosgeluid: een zachte laag met vogelgeluiden en wind tijdens het spelen.
     bosgeluid:    function ()  { return leesB(S.BOSGELUID, false); },
     zetBosgeluid: function (b) { schrijf(S.BOSGELUID, b ? "1" : "0"); },
+    // De naam van de speler (Tammi's naam). De personages gebruiken die af en toe in
+    // hun zin. Zonder naam blijft het "Tammi".
+    naamTammi:    function ()  { return (lees(S.NAAM_TAMMI, "Tammi") || "Tammi"); },
+    zetNaamTammi: function (n) { schrijf(S.NAAM_TAMMI, String(n).trim().slice(0, 20) || "Tammi"); },
+    // Voorlezen: de telefoon spreekt de tekstballonnen uit. Staat STANDAARD UIT.
+    voorlezen:    function ()  { return leesB(S.VOORLEZEN, false); },
+    zetVoorlezen: function (b) { schrijf(S.VOORLEZEN, b ? "1" : "0"); },
     verjaardag:    function ()  { return lees(S.VERJAARDAG, ""); },
     zetVerjaardag: function (v) { schrijf(S.VERJAARDAG, String(v).replace(/[^0-9-]/g, "").slice(0, 5)); },
     isVerjaardag:       function ()  { return isJaardag(lees(S.VERJAARDAG, "")); },

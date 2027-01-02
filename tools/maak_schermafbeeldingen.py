@@ -80,12 +80,19 @@ SCHERMEN = [
     ("16b-stenen-kras", "stenen", "stenenkras"),
     ("16c-sterrenhemel", "sterrenhemel", "sterrenhemel"),
     ("16d-boswinkel", "boswinkel", "boswinkelrijk"),
+    # Ronde 9: de personages met een stem.
+    ("16f-tekstballon", "spelen", "tekstballon"),
+    ("16g-bewoners", "bewoners", "bewoners"),
+    ("16h-dagboek-boswachter", "boswacht", "boswacht"),
     # Als laatste: de seizoenen van de tuin (die zetten het seizoen tijdelijk vast).
     ("17-tuin-planten", "tuin", "tuinplanten"),
     ("18-tuin-lente", "tuin", "tuinlente"),
     ("19-tuin-zomer", "tuin", "tuinzomer"),
     ("20-tuin-herfst", "tuin", "tuinherfst"),
     ("21-tuin-winter", "tuin", "tuinwinter"),
+    # Helemaal als laatste: het instellingenpaneel (dat blijft anders openstaan).
+    ("22-instellingen", "start", "instellingen"),
+    ("23-instellingen-onder", "start", "instellingenonder"),
 ]
 
 # De tuin met planten in verschillende groeistadia (voor de foto's per seizoen).
@@ -181,6 +188,20 @@ ZET = {
                " E.zetTweedeling(3,'naarHuis'); E.zetTweedeling(0,'help');"),
     "spelengeheugen": ("var E=window.TammiExtra; E.zetTweedeling(3,'naarHuis'); E.zetTweedeling(0,'help');"
                " window.TammiOpname.start(0); T.stand='spelen';"),
+    # Ronde 9: de personages met een stem.
+    "tekstballon": ("T.stand='spelen'; T.meeloper=null;"
+               " T.bezoeker={naam:'sven', tijd:6, tekst:''};"
+               " T.ballon={naam:'Sven', tekst:'Hé Tammi! Ik heb drie eikels verstopt. Vind jij ze?', tijd:6};"),
+    "bewoners": ("T.stand='bewoners'; var E=window.TammiExtra;"
+               " E.aanvaardVerzoek('sven-eikels'); E.voegEikelToe(); E.voegEikelToe();"
+               " E.markeerWachter('eerste-schat'); E.markeerWachter('mayra');"),
+    "boswacht": ("T.stand='boswacht'; var E=window.TammiExtra;"
+               " ['eerste-schat','eerste-baas','mayra','sven','boris'].forEach(function(id){ E.markeerWachter(id); });"),
+    "instellingen": ("T.stand='start';"
+               " try { var p=document.getElementById('inst-paneel'); if(p){ p.classList.remove('verborgen'); } } catch(e) {}"),
+    "instellingenonder": ("T.stand='start';"
+               " try { var p=document.getElementById('inst-paneel'); if(p){ p.classList.remove('verborgen');"
+               " var k=p.querySelector('.inst-inhoud'); if(k){ k.scrollTop = k.scrollHeight; } } } catch(e) {}"),
 }
 
 

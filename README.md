@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.0.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.1.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,38 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.1.0 — de personages krijgen een stem
+
+De dieren in het bos praten nu echt, en de telefoon kan het voorlezen:
+
+* **Tekstballonnen met een naam.** Elk personage — Sven, Boris, de oude uil, Mayra, de
+  boswachter en Vlek — verschijnt met een nette ballon (met paden getekend, geen plaatjes) en
+  de naam van wie er praat. Elk dier heeft minstens vier zinnen in zijn eigen toon: Sven kort en
+  druk, Boris over glimmende dingen, de uil rustig en langzaam. In het menu zie je nu ook een
+  knop om alle schermen te tonen (stand `boswacht`).
+* **De oude uil praat alleen als het donker is** — bij nacht of in de donkere modus. Anders laat
+  hij zich niet horen.
+* **Voorlezen (standaard UIT).** In het instellingenpaneel staat een schakelaar *"Voorlezen van
+  wat de personages zeggen"*. Staat hij aan, dan spreekt de telefoon de tekst van de ballon uit
+  in het Nederlands via de spraak van Android (`TextToSpeech`), doorgegeven aan de pagina met
+  dezelfde Java-brug als het scherm-aan en de self-update (`window.TammiSpraak`). Staat er geen
+  Nederlandse stem op het toestel, of lukt het voorlezen niet, dan blijft de ballon gewoon
+  staan — het spel loopt nooit vast op het voorlezen. Verlaat je de missie of ga je naar het
+  menu, dan stopt het praten meteen.
+* **Het dagboek van de boswachter.** Een schrift dat stukje bij stukje groeit: elke keer dat je
+  iets bijzonders meemaakt komt er een regel met de datum bij. Je leest het op de boekenplank
+  (als eerste boek, met bladeren) en op zijn eigen scherm.
+* **Ieder dier woont ergens.** Op de kaart staat een knop *Bewoners van het bos*; daar lees je
+  *"Hier woont Sven in de hoge eik"* enzovoort, met hun kleine verzoek: Sven om drie eikels,
+  Boris om zijn glimmende knikker (die je bij de beek vindt), en Vlek die ziek is en met drie
+  bessen weer opknapt. Doe je een verzoek, dan krijg je munten en een weetje terug; doe je niets,
+  dan is er niets aan de hand.
+* **De boswachter loopt mee.** Af en toe loopt hij een stukje met je mee tijdens een missie en
+  vertelt een stukje uit zijn dagboek.
+* **Naam-herinnering.** In de instellingen vul je je eigen naam (Tammi's naam) in; de personages
+  gebruiken die af en toe in hun zin — *"Dag <naam>, de eik bij de plas heeft op je gewacht."*
+  Zonder naam blijft het "Tammi".
 
 ## Wat is nieuw in 4.0.0 — het spel klinkt, en het bos heeft een geheugen
 

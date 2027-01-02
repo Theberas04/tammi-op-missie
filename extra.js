@@ -1163,6 +1163,10 @@
   // je het in het spel bent tegengekomen (een gevonden brief of gezien verhaal).
   function boekenLijst() {
     var uit = [];
+    // Het dagboek van de boswachter staat altijd op de plank; het groeit stukje bij stukje.
+    uit.push({ id: "dagboek-boswachter", soort: "dagboek",
+      titel: "Het dagboek van de boswachter", kort: "Dagboek",
+      tekst: wachterTekst().join(" "), scenes: wachterTekst(), gevonden: true });
     for (var i = 0; i < BRIEVEN.length; i++) {
       uit.push({ id: "brief-" + BRIEVEN[i].na, soort: "brief",
         titel: "Brief van een vriend " + (i + 1), tekst: BRIEVEN[i].tekst,
@@ -1420,6 +1424,212 @@
     return beste;
   }
 
+  // ---------------------------------------------------------------- personages (ronde 9)
+  // Elk personage heeft een eigen stem. De zinnen staan hier als losse regels, zodat ze
+  // later door ingesproken stemmen vervangen kunnen worden zonder de tekenfunctie te
+  // raken. "{naam}" en het woord "Tammi" worden door de naam van de speler vervangen
+  // (zie metNaam), zodat de personages de speler af en toe bij naam noemen.
+  // Sven praat kort en druk, Boris over glimmende dingen, de oude uil rustig en langzaam
+  // (alleen als het donker is), Mayra vriendelijk en wetend, de boswachter bedachtzaam.
+  var PERSONAGES = {
+    sven: {
+      naam: "Sven",
+      woon: "in de hoge eik",
+      zin: [
+        "Hé Tammi! Ik heb drie eikels verstopt. Vind jij ze?",
+        "Die dikke boom daar? Daar zit altijd wat onder.",
+        "Je bent al ver! Ik zie je bijna elke dag.",
+        "Wacht even, ik rook net iets lekkers. Jij ook?",
+        "Ik moet nog twee nootjes begraven, maar jij mag eerst!"
+      ]
+    },
+    boris: {
+      naam: "Boris",
+      woon: "in de holte onder de beuk",
+      zin: [
+        "Kijk, dit lepeltje glimt. Mijn hele hol ligt vol glimmende dingen.",
+        "Glimmend water vind ik het mooist. Nog mooier dan munten.",
+        "Ssst... ik hoorde een munt rollen. Of was dat mijn maag?",
+        "Alles wat glimt bewaar ik. Jij toch ook?",
+        "Ruik je dat? Nee? Nou, ik ruik glinster."
+      ]
+    },
+    uil: {
+      naam: "De oude uil",
+      woon: "in de holle stam",
+      alleenDonker: true,
+      zin: [
+        "Zoek niet te ver, Tammi. Kijk eens onder je poten.",
+        "Als het donker is, hoor je meer dan je ziet.",
+        "Rustig maar. Het bos haast zich nooit.",
+        "Ik zie jou wel, ook als jij mij niet ziet."
+      ]
+    },
+    mayra: {
+      naam: "Mayra",
+      woon: "op het bospad",
+      zin: [
+        "Goedemorgen, Tammi. Alweer een missie — jij houdt van doorwerken.",
+        "Het is stil in het bos vandaag. Mooi stil.",
+        "Kijk daar, tussen de varens. Ik denk dat er iets ligt.",
+        "Dag {naam}, de eik bij de plas heeft op je gewacht."
+      ]
+    },
+    boswachter: {
+      naam: "De boswachter",
+      woon: "in de wachthut",
+      zin: [
+        "Een bos groeit langzaam, maar één dag kan al veel veranderen.",
+        "Ik tel de bomen niet. Ik kijk of ze gelukkig staan.",
+        "Loop maar rustig door. Ik houd het pad in het oog."
+      ]
+    },
+    vlek: {
+      naam: "Vlek",
+      woon: "onder de oude stronk",
+      zin: [
+        "Ik voel me een beetje warm, Tammi.",
+        "Blijf je even bij me zitten? Dat helpt al."
+      ]
+    }
+  };
+  function persoon(sleutel) { return PERSONAGES[sleutel] || null; }
+  function persoonZinnen(sleutel) { var p = PERSONAGES[sleutel]; return p ? p.zin.slice() : []; }
+  function persoonZin(sleutel, i) {
+    var p = PERSONAGES[sleutel];
+    if (!p || p.zin.length === 0) return "";
+    var n = ((i | 0) % p.zin.length + p.zin.length) % p.zin.length;
+    return p.zin[n];
+  }
+  // De naam van de speler invullen: "{naam}" wordt de naam, en ook het woord "Tammi"
+  // wordt vervangen zodat de personages de speler bij naam noemen. Zonder naam blijft
+  // het "Tammi".
+  function metNaam(tekst, naam) {
+    var n = (naam && String(naam).trim()) || "Tammi";
+    return String(tekst || "").replace(/\{naam\}/g, n).replace(/Tammi/g, n);
+  }
+
+  // ---------------------------------------------------------------- dagboek van de boswachter
+  // Een schrift dat stukje bij stukje mag worden gelezen. Twee regels staan er altijd
+  // in; de rest komt erbij als je iets bijzonders meemaakt. Elke regel begint met de
+  // datum waarop hij geschreven is.
+  var WACHTER_DAGBOEK = [
+    { id: "start1", altijd: true, tekst: "12 april. Vandaag zag ik een hond de beek oversteken. Ze keek niet eens bang." },
+    { id: "start2", altijd: true, tekst: "3 mei. Het mos groeit harder dan vorig jaar. Ik denk dat de regen daar iets mee te maken heeft." },
+    { id: "eerste-schat", tekst: "18 mei. Er groef iemand bij de grote eik. Keurig dichtgemaakt. Netjes werk." },
+    { id: "eerste-baas", tekst: "2 juni. Ik hoorde iets groots hijgen in het diepe bos. Het liep weg toen ik floot." },
+    { id: "mayra", tekst: "9 juni. Dat meisje Mayra loopt weer mee. Ze weet meer van de paden dan ik." },
+    { id: "reeks", tekst: "21 juni. Zeven dagen op een rij in het bos. Zulk doorzettingsvermogen zie ik zelden." },
+    { id: "hoofdstuk", tekst: "5 juli. Een heel hoofdstuk afgerond. Ik heb een nieuw paaltje gezet bij het pad." },
+    { id: "vacht", tekst: "14 juli. Iemand draagt nu een andere vacht. Het staat goed, als ik eerlijk ben." },
+    { id: "uil", tekst: "30 juli. De oude uil zat weer op zijn tak. Hij zei niets, maar knikte." },
+    { id: "sven", tekst: "8 augustus. Sven heeft weer eikels verstopt. Hij is druk, maar het is een goed dier." },
+    { id: "boris", tekst: "17 augustus. Boris liet me zijn glimmende verzameling zien. Prachtig, al snap ik er niets van." },
+    { id: "steen", tekst: "2 september. Er lag een nieuwe steen op het pad. Iemand raapt ze op en legt ze terug. Fijn." },
+    { id: "vlinder", tekst: "11 september. De vlinders zijn laat dit jaar. Ik heb er zeven geteld bij de beek." },
+    { id: "vlek", tekst: "26 september. Vlek hoestte. Gelukkig kwam er iemand met bessen langs. Hij knapt al op." },
+    { id: "knikker", tekst: "3 oktober. Boris zocht zijn knikker bij de beek. Volgens mij ligt hij er nog." }
+  ];
+  var S_WACHTER = "tammi.wachter-dagboek";
+  function wachterGezien(id) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_WACHTER) || "{}");
+      return !!(lijst && typeof lijst === "object" && lijst[id]);
+    } catch (e) { return false; }
+  }
+  function markeerWachter(id) {
+    var regel = null;
+    for (var i = 0; i < WACHTER_DAGBOEK.length; i++) if (WACHTER_DAGBOEK[i].id === id) regel = WACHTER_DAGBOEK[i];
+    if (!regel) return false;
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_WACHTER) || "{}");
+      if (!lijst || typeof lijst !== "object") lijst = {};
+      if (lijst[id]) return false;
+      var d = new Date();
+      lijst[id] = d.getDate() + "-" + (d.getMonth() + 1) + "-" + d.getFullYear();
+      localStorage.setItem(S_WACHTER, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+  // De regels die je al mag lezen: de twee vaste regels plus alles wat je meemaakte.
+  function wachterLijnen() {
+    var uit = [];
+    for (var i = 0; i < WACHTER_DAGBOEK.length; i++) {
+      var r = WACHTER_DAGBOEK[i];
+      if (r.altijd || wachterGezien(r.id)) uit.push({ id: r.id, tekst: r.tekst, datum: wachterGezien(r.id) || null });
+    }
+    return uit;
+  }
+  function wachterTekst() {
+    return wachterLijnen().map(function (r) { return r.tekst; });
+  }
+
+  // ---------------------------------------------------------------- Boris' knikker
+  // Een zeldzaam vondstje bij de beek, net als de geheime munt. Raap je hem op, dan
+  // kan Boris' verzoek worden afgerond.
+  var S_KNIKKER = "tammi.knikker";
+  function heeftKnikker() { try { return localStorage.getItem(S_KNIKKER) === "1"; } catch (e) { return false; } }
+  function vindKnikker() { try { localStorage.setItem(S_KNIKKER, "1"); return true; } catch (e) { return false; } }
+
+  // ---------------------------------------------------------------- geplukte bessen (voor Vlek)
+  var S_BESSEN = "tammi.bessen";
+  function geplukteBessen() { try { return parseInt(localStorage.getItem(S_BESSEN) || "0", 10) || 0; } catch (e) { return 0; } }
+  function voegBesToe() { try { localStorage.setItem(S_BESSEN, String(geplukteBessen() + 1)); return true; } catch (e) { return false; } }
+
+  // ---------------------------------------------------------------- verzoeken van de personages
+  // Elk verzoek (een klein klusje) hoort bij een personage. `klaar` beoordeelt of het
+  // gedaan is, `voortgang` toont hoe ver je bent. Doe je niets, dan gebeurt er niets —
+  // er staat geen straf op.
+  var VERZOEKEN = [
+    { id: "sven-eikels", wie: "sven",
+      vraag: "Wil jij drie eikels voor me zoeken? Ik heb er honger van gekregen.",
+      klaar: function (api) { return api.eikels() >= 3; },
+      voortgang: function (api) { return Math.min(3, api.eikels()) + " van 3 eikels"; },
+      beloon: "Drie eikels! Jij bent de snelste van het bos. Hier, voor jou.",
+      munten: 40, weetje: "Eekhoorns verstoppen duizenden eikels per jaar en vinden er maar een paar terug." },
+    { id: "boris-knikker", wie: "boris",
+      vraag: "Ik ben mijn glimmende knikker kwijt. Kun je kijken bij de beek?",
+      klaar: function (api) { return api.heeftKnikker(); },
+      voortgang: function (api) { return api.heeftKnikker() ? "gevonden bij de beek" : "nog niet gevonden"; },
+      beloon: "Mijn knikker! Kijk hoe hij glimt in het licht. Neem deze munt.",
+      munten: 30, weetje: "Wasberen wassen hun eten niet echt; ze voelen er liever mee onder water." },
+    { id: "vlek-bessen", wie: "vlek",
+      vraag: "Vlek hoest. Breng hem drie bessen en blijf even bij hem zitten.",
+      klaar: function (api) { return api.geplukteBessen() >= 3; },
+      voortgang: function (api) { return Math.min(3, api.geplukteBessen()) + " van 3 bessen"; },
+      beloon: "Dank je, Tammi. Ik voel me alweer beter. Neem dit maar.",
+      munten: 35, weetje: "Bessen geven veel vitaminen; een ziek dier knapt er vaak van op." }
+  ];
+  var S_VERZOEK = "tammi.verzoeken";
+  function verzoekStatus() {
+    try {
+      var m = JSON.parse(localStorage.getItem(S_VERZOEK) || "{}");
+      return m && typeof m === "object" ? m : {};
+    } catch (e) { return {}; }
+  }
+  function verzoekAanvaard(id) { return !!verzoekStatus()[id]; }
+  function aanvaardVerzoek(id) {
+    var bestaat = VERZOEKEN.some(function (v) { return v.id === id; });
+    if (!bestaat) return false;
+    var m = verzoekStatus();
+    m[id] = "aanvaard";
+    try { localStorage.setItem(S_VERZOEK, JSON.stringify(m)); return true; } catch (e) { return false; }
+  }
+  function verzoekKlaar(id) {
+    var api = window.TammiExtra || {};
+    var v = null;
+    for (var i = 0; i < VERZOEKEN.length; i++) if (VERZOEKEN[i].id === id) v = VERZOEKEN[i];
+    if (!v || !verzoekAanvaard(id)) return false;
+    try { return !!v.klaar(api); } catch (e) { return false; }
+  }
+  function verzoekGedaan(id) { return verzoekStatus()[id] === "gedaan"; }
+  function rondVerzoekAf(id) {
+    if (!verzoekKlaar(id) || verzoekGedaan(id)) return false;
+    var m = verzoekStatus();
+    m[id] = "gedaan";
+    try { localStorage.setItem(S_VERZOEK, JSON.stringify(m)); return true; } catch (e) { return false; }
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -1547,6 +1757,28 @@
     FEESTDAGEN: FEESTDAGEN,
     paasDatum: paasDatum,
     feestOpDag: feestOpDag,
-    volgendeFeest: volgendeFeest
+    volgendeFeest: volgendeFeest,
+    // Ronde 9: de personages met een eigen stem, het dagboek van de boswachter en de
+    // kleine verzoeken.
+    PERSONAGES: PERSONAGES,
+    persoon: persoon,
+    persoonZinnen: persoonZinnen,
+    persoonZin: persoonZin,
+    metNaam: metNaam,
+    wachterLijnen: wachterLijnen,
+    wachterTekst: wachterTekst,
+    markeerWachter: markeerWachter,
+    wachterGezien: wachterGezien,
+    WACHTER_DAGBOEK: WACHTER_DAGBOEK,
+    heeftKnikker: heeftKnikker,
+    vindKnikker: vindKnikker,
+    geplukteBessen: geplukteBessen,
+    voegBesToe: voegBesToe,
+    VERZOEKEN: VERZOEKEN,
+    verzoekAanvaard: verzoekAanvaard,
+    aanvaardVerzoek: aanvaardVerzoek,
+    verzoekKlaar: verzoekKlaar,
+    verzoekGedaan: verzoekGedaan,
+    rondVerzoekAf: rondVerzoekAf
   };
 })();

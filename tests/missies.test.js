@@ -1402,11 +1402,13 @@ test("het weerbericht gebruikt het bestaande weer en geeft een voorspelling", ()
 test("de boekenplank bundelt de brieven en verhalen en houdt bij wat je las", () => {
   const api = laadExtra();
   const boeken = api.boekenLijst();
-  assert.strictEqual(boeken.length, api.GEHEIME_BRIEVEN.length + api.VERHALEN.length, "brieven plus verhalen");
+  // De brieven, de verhalen én het dagboek van de boswachter (dat staat er altijd).
+  assert.strictEqual(boeken.length, api.GEHEIME_BRIEVEN.length + api.VERHALEN.length + 1, "brieven plus verhalen plus het wachterdagboek");
+  assert.ok(boeken.some((b) => b.id === "dagboek-boswachter" && b.gevonden), "het dagboek van de boswachter staat op de plank");
   for (const b of boeken) assert.ok(b.id && b.titel && Array.isArray(b.scenes), `boek ${b.id} mist velden`);
   assert.ok(boeken.some((b) => b.soort === "brief") && boeken.some((b) => b.soort === "verhaal"),
     "zowel brieven als verhalen horen erin");
-  assert.ok(boeken.every((b) => !b.gevonden), "in het begin is nog niets gevonden");
+  assert.ok(boeken.filter((b) => b.soort !== "dagboek").every((b) => !b.gevonden), "in het begin is nog niets gevonden");
   assert.strictEqual(api.boekenGelezen().length, 0);
   api.markeerBoekGelezen("verhaal-x");
   assert.deepStrictEqual(api.boekenGelezen(), ["verhaal-x"]);
@@ -1701,4 +1703,142 @@ test("twee verhalen hebben een keuze met een zichtbaar gevolg", () => {
   assert.ok(SPEL.includes("geheugenRegels"), "het gevolg hoort op een scherm te staan");
   assert.ok(EXTRA_BRON.includes("tammi.tweedeling"), "de keuze hoort bewaard te worden");
 });
+
+// ---------------------------------------------------------------- ronde 9: personages met een stem
+
+function laadInst() {
+  const winkel = new Map();
+  const opslag = {
+    getItem: (k) => (winkel.has(k) ? winkel.get(k) : null),
+    setItem: (k, v) => winkel.set(k, String(v)),
+    removeItem: (k) => winkel.delete(k)
+  };
+  const documentStub = {
+    readyState: "complete", addEventListener() {},
+    body: { classList: { toggle() {} }, dataset: {} }, querySelector: () => null, querySelectorAll: () => []
+  };
+  const venster = {};
+  const fn = new Function("window", "localStorage", "document",
+    fs.readFileSync(path.join(WORTEL, "instellingen.js"), "utf8") + "\nreturn window.TammiInst;");
+  return fn(venster, opslag, documentStub);
+}
+
+test("elk personage heeft een eigen stem met minstens vier zinnen", () => {
+  const api = laadExtra();
+  for (const p of ["sven", "boris", "uil", "mayra"]) {
+    const per = api.PERSONAGES[p];
+    assert.ok(per && per.naam, `personage ${p} ontbreekt`);
+    assert.ok(Array.isArray(per.zin) && per.zin.length >= 4, `${p} hoort minstens vier zinnen te hebben`);
+  }
+  assert.ok(api.PERSONAGES.sven.zin.some((z) => /eikel/i.test(z)), "Sven praat over eikels");
+  assert.ok(api.PERSONAGES.boris.zin.some((z) => /glim/i.test(z)), "Boris praat over glimmende dingen");
+  assert.ok(api.PERSONAGES.uil.zin.some((z) => /donker/i.test(z)), "de uil praat rustig over het donker");
+  // De goedgekeurde zinnen staan er letterlijk in.
+  assert.ok(api.persoonZin("sven", 0).includes("drie eikels verstopt"),
+    "Svens goedgekeurde zin hoort er letterlijk in te staan");
+  assert.ok(api.persoonZin("boris", 0).includes("glimt") || api.persoonZin("boris", 1).includes("Glimmend water"),
+    "Boris' goedgekeurde zin hoort er letterlijk in te staan");
+});
+
+test("de ballonnen horen bij het juiste personage", () => {
+  const api = laadExtra();
+  // De tekst van elke zin hoort bij het personage dat hem uitspreekt.
+  assert.ok(api.persoonZin("sven", 0).includes("eikels"), "Svens zin hoort over eikels te gaan");
+  assert.ok(/glim/i.test(api.persoonZin("boris", 0)), "Boris' zin hoort over glimmen te gaan");
+  assert.ok(api.persoonZin("uil", 1).includes("donker"), "de uil hoort over het donker te praten");
+  assert.ok(api.persoon("sven").naam === "Sven" && api.persoon("boris").naam === "Boris",
+    "elk personage heeft zijn eigen naam");
+  // In spel.js komt de naam op de ballon uit het personage zelf, en de zin wordt per
+  // sleutel opgezocht (sven/boris/uil), niet los ingetikt.
+  assert.ok(SPEL.includes("function toonBallon"), "spel.js hoort een tekstballon te tonen");
+  assert.ok(/function toonBallon[\s\S]{0,320}naam: naam/.test(SPEL),
+    "de naam op de ballon hoort uit het personage te komen");
+  assert.ok(/function toonBallon[\s\S]{0,320}persoon\(sleutel\)/.test(SPEL),
+    "de ballon hoort bij de sleutel van het personage te horen");
+  assert.ok(SPEL.includes('personageZin("sven"') && SPEL.includes('personageZin("boris"'),
+    "de gastpersonages horen hun eigen zinnen te gebruiken");
+  assert.ok(SPEL.includes("function tekenBallon") && SPEL.includes("wikkelRegels"),
+    "de ballon hoort netjes met paden en tekstwikkeling getekend te worden");
+});
+
+test("de oude uil praat alleen als het donker is", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.PERSONAGES.uil.alleenDonker, true, "de uil is een nachtdier");
+  // De gastverschijning van de uil eist donkerte.
+  assert.ok(/MISSIES\[T\.mi\]\.baas && isDonker\(\)/.test(SPEL),
+    "de uil hoort alleen op te duiken als het donker is");
+  assert.ok(SPEL.includes("function isDonker"), "spel.js hoort te weten of het donker is");
+  assert.ok(SPEL.includes("nachtActief") && SPEL.includes("donkerSpel"),
+    "donker betekent: het is nacht of de donkere modus staat aan");
+});
+
+test("voorlezen staat UIT tenzij je het aanzet", () => {
+  const inst = laadInst();
+  assert.strictEqual(inst.voorlezen(), false, "voorlezen hoort standaard UIT te staan");
+  inst.zetVoorlezen(true);
+  assert.strictEqual(inst.voorlezen(), true, "aanzetten hoort te werken");
+  inst.zetVoorlezen(false);
+  assert.strictEqual(inst.voorlezen(), false, "uitzetten hoort te werken");
+  assert.ok(SPEL.includes("function voorleesAan") && SPEL.includes("if (!voorleesAan()) return;"),
+    "spel.js hoort niets voor te lezen als de schakelaar uit staat");
+  assert.ok(SPEL.includes("window.TammiSpraak"),
+    "het voorlezen hoort via de bestaande Java-brug te lopen");
+  assert.ok(SPEL.includes("stopSpraak"), "het praten hoort te stoppen als je de missie verlaat");
+});
+
+test("de naam-herinnering noemt de speler bij zijn naam", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.metNaam("Dag Tammi, kom je mee?", "Max"), "Dag Max, kom je mee?",
+    "de naam hoort in de zin te komen");
+  assert.strictEqual(api.metNaam("Dag {naam}.", "Max"), "Dag Max.", "ook {naam} hoort te werken");
+  assert.strictEqual(api.metNaam("Dag Tammi.", ""), "Dag Tammi.", "zonder naam blijft het Tammi");
+  const inst = laadInst();
+  assert.strictEqual(inst.naamTammi(), "Tammi", "zonder instelling heet de speler Tammi");
+  inst.zetNaamTammi("Max");
+  assert.strictEqual(inst.naamTammi(), "Max", "de naam hoort bewaard te worden");
+  assert.ok(SPEL.includes("metNaam") && SPEL.includes("naamTammi"),
+    "spel.js hoort de naam in de zinnen te vullen");
+});
+
+test("de personages vragen kleine klusjes en het dagboek van de boswachter groeit", () => {
+  const api = laadExtra();
+  // Het schrift begint met de goedgekeurde regels en groeit per meegemaakt moment.
+  const begin = api.wachterLijnen().length;
+  assert.ok(begin >= 2, "de twee vaste regels horen er al in te staan");
+  assert.ok(api.wachterLijnen().some((l) => /12 april/.test(l.tekst)), "de goedgekeurde regel staat erin");
+  assert.strictEqual(api.markeerWachter("eerste-schat"), true);
+  assert.strictEqual(api.wachterLijnen().length, begin + 1, "een meegemaakt moment komt erbij");
+  assert.strictEqual(api.markeerWachter("eerste-schat"), false, "hetzelfde moment maar één keer");
+  // Boris' knikker en Sven's verzoek werken met de bestaande verzamelingen.
+  assert.strictEqual(api.heeftKnikker(), false);
+  api.vindKnikker();
+  assert.strictEqual(api.heeftKnikker(), true);
+  assert.strictEqual(api.aanvaardVerzoek("sven-eikels"), true);
+  assert.strictEqual(api.verzoekKlaar("sven-eikels"), false, "nog geen drie eikels");
+  for (let i = 0; i < 3; i++) api.voegEikelToe();
+  assert.strictEqual(api.verzoekKlaar("sven-eikels"), true, "met drie eikels is het klaar");
+  assert.strictEqual(api.rondVerzoekAf("sven-eikels"), true);
+  assert.strictEqual(api.verzoekGedaan("sven-eikels"), true);
+  // Vlek wordt beter met drie bessen.
+  api.aanvaardVerzoek("vlek-bessen");
+  for (let i = 0; i < 3; i++) api.voegBesToe();
+  assert.strictEqual(api.verzoekKlaar("vlek-bessen"), true, "Vlek knapt op van drie bessen");
+});
+
+test("de nieuwe schermen staan in de tekenlus, de aanraking en de standenlijsten", () => {
+  for (const st of ["bewoners", "boswacht"]) {
+    assert.ok(SPEL.includes(`T.stand === "${st}"`), `spel.js hoort de stand ${st} te kennen`);
+  }
+  const indeling = fs.readFileSync(path.join(WORTEL, "tools/controleer-indeling.js"), "utf8");
+  const uitgebreid = fs.readFileSync(path.join(WORTEL, "tools/proef-uitgebreid.js"), "utf8");
+  for (const st of ["bewoners", "boswacht"]) {
+    assert.ok(indeling.includes(st), `controleer-indeling hoort ${st} te controleren`);
+    assert.ok(uitgebreid.includes(st), `proef-uitgebreid hoort ${st} te controleren`);
+  }
+  assert.ok(indeling.includes("spelen+ballon"), "de natrekker hoort ook de tekstballon te controleren");
+  assert.ok(SPEL.includes("function tekenBewoners") && SPEL.includes("function tekenBoswacht"),
+    "beide schermen horen getekend te worden");
+  assert.ok(SPEL.includes("kaartBewonerKnop"), "de kaart hoort naar de bewoners te leiden");
+});
+
 
