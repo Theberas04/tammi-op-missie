@@ -340,7 +340,8 @@
     briefPopup: null,      // geheime brief popup
     dagboekTab: 0,         // 0=dagboek, 1=avontuurlogboek
     menuScroll: 0,         // scroll-offset (px) van de hoofdstukkenlijst
-    menuSleep: null        // touch-sleep voor scrollen
+    menuSleep: null,       // touch-sleep voor scrollen
+    menuTik: null          // rij die op pointerup geopend wordt (tik, geen veeg)
   };
 
   var toetsen = {};
@@ -350,6 +351,14 @@
   function menuStap(n) {
     var a = T.stand === "missies" ? PER_HOOFDSTUK : HOOFDSTUKKEN.length;
     T.cursor = Math.max(0, Math.min(a - 1, T.cursor + n));
+    // Houd de cursor in het zichtbare venster van de scrollende lijst.
+    if (T.stand === "start") {
+      var rij = menuRijHoogte(), venster = menuRijOnder() - menuRijBoven();
+      var top = T.cursor * rij, bodem = top + rij;
+      var scroll = T.menuScroll || 0;
+      if (top < scroll) T.menuScroll = top;
+      else if (bodem > scroll + venster) T.menuScroll = Math.min(menuScrollMax(), bodem - venster);
+    }
   }
   document.addEventListener("keydown", function (e) {
     var k = e.key.toLowerCase();
@@ -357,8 +366,8 @@
     if (T.stand === "start") {
       if (k === "arrowleft" || k === "a") { menuStap(-1); return; }
       if (k === "arrowright" || k === "d") { menuStap(1); return; }
-      if (k === "arrowup" || k === "w") { menuStap(-4); return; }
-      if (k === "arrowdown" || k === "s") { menuStap(4); return; }
+      if (k === "arrowup" || k === "w") { menuStap(-1); return; }
+      if (k === "arrowdown" || k === "s") { menuStap(1); return; }
     }
     if (T.stand === "missies") {
       if (k === "arrowleft" || k === "a") { menuStap(-1); return; }
@@ -1643,17 +1652,20 @@
     }
 
     // Secundaire balk: Stats | Dagboek | medailleteller
-    s.fillStyle = "rgba(255,255,255,0.10)";
+    s.fillStyle = "rgba(52,90,44,0.10)";
     s.fillRect(0, rasterBoven(), DB, menuRijBoven() - rasterBoven());
+    s.strokeStyle = "rgba(52,90,44,0.18)"; s.lineWidth = 1;
+    s.beginPath();
+    s.moveTo(0, menuRijBoven() - 0.5); s.lineTo(DB, menuRijBoven() - 0.5); s.stroke();
 
     if (VOORTGANG) {
       var sk = statsKnop();
       tekst("Stats", sk.x + sk.b / 2, sk.y + sk.h / 2 + 5, Math.min(13, sk.h * 0.40),
-        "rgba(255,255,255,0.90)", 700, "center");
+        "#20401f", 700, "center");
 
       var dk = dagboekKnop();
       tekst("Dagboek", dk.x + dk.b / 2, dk.y + dk.h / 2 + 5, Math.min(13, dk.h * 0.40),
-        "rgba(255,255,255,0.90)", 700, "center");
+        "#20401f", 700, "center");
 
       // Medailleteller rechts in de secundaire balk
       if (VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0) {
@@ -1662,7 +1674,7 @@
         var myc = rasterBoven() + (menuRijBoven() - rasterBoven()) / 2;
         tekenMedaille(mk.x + mk.b / 2, myc, Math.min(mk.b * 0.38, 12), true);
         tekst(gehad + "/" + VOORTGANG.medaillesTotaal(),
-          mk.x + mk.b / 2, myc + 15, 10, "rgba(255,255,255,0.80)", 600, "center");
+          mk.x + mk.b / 2, myc + 15, 10, "#20401f", 600, "center");
       }
     }
 
@@ -2819,10 +2831,13 @@
       if (p.y >= menuRijBoven() && p.y <= menuRijOnder()) {
         T.menuSleep = { y: p.y, start: T.menuScroll, bewogen: false };
       }
+      // De aangeraakte rij onthouden; pas openen bij pointerup als er niet
+      // gescrold is (anders opent elk veegje meteen een hoofdstuk).
       var ht = hoofdstukTegels();
       for (var i = 0; i < ht.length; i++) {
-        if (inMenuRij(ht[i], p)) { openHoofdstuk(ht[i].i); return; }
+        if (inMenuRij(ht[i], p)) { T.menuTik = ht[i].i; return; }
       }
+      T.menuTik = null;
       return;
     }
     if (T.stand === "medailles") {
@@ -2920,10 +2935,18 @@
     T.stuur.dx = dx / l * m; T.stuur.dy = dy / l * m;
   });
   doek.addEventListener("pointerup", function () {
+    // Een tik (geen veeg) in het menu opent het aangeraakte hoofdstuk.
+    if (T.stand === "start" && T.menuTik != null && T.menuSleep && !T.menuSleep.bewogen) {
+      var hs = T.menuTik;
+      T.menuSleep = null; T.menuTik = null; T.stuur = null;
+      openHoofdstuk(hs);
+      return;
+    }
     T.menuSleep = null;
+    T.menuTik = null;
     T.stuur = null;
   });
-  doek.addEventListener("pointercancel", function () { T.stuur = null; });
+  doek.addEventListener("pointercancel", function () { T.menuSleep = null; T.menuTik = null; T.stuur = null; });
   doek.addEventListener("contextmenu", function (e) { e.preventDefault(); });
 
   // ---------------------------------------------------------------- start/verder
