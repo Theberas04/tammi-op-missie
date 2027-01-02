@@ -934,14 +934,17 @@
     return true;
   }
   // In welk groeistadium staat deze plant vandaag? (0 zaadje t/m 4 grote boom)
-  function tuinStap(plant, nu) {
+  // De Bosgroen-vacht laat planten een dag sneller groeien: dan komt er één dag
+  // bij het aantal gegroeide dagen.
+  function tuinStap(plant, nu, dagBonus) {
     if (!plant || typeof plant.dag !== "number") return 0;
-    var dagen = Math.floor((nu || Date.now()) / 86400000) - plant.dag;
+    var bonus = Math.max(0, (dagBonus | 0));
+    var dagen = Math.floor((nu || Date.now()) / 86400000) - plant.dag + bonus;
     return Math.max(0, Math.min(TUIN_STADIA.length - 1, dagen | 0));
   }
   // De hele tuin met het stadium van vandaag erbij.
-  function tuinMetStadium(nu) {
-    return tuin().map(function (p) { return { soort: p.soort, stap: tuinStap(p, nu), dag: p.dag }; });
+  function tuinMetStadium(nu, dagBonus) {
+    return tuin().map(function (p) { return { soort: p.soort, stap: tuinStap(p, nu, dagBonus), dag: p.dag }; });
   }
 
   // ---------------------------------------------------------------- thuis uitrusten
@@ -965,18 +968,18 @@
   function trofeeLijst(stand) {
     var s = stand || {};
     return [
-      { naam: "eindbaas", titel: "Eindbaas verslagen", uitleg: "versloeg de grote schaduwwolf in drie fases",
-        gehaald: !!s.eindbaas },
-      { naam: "records", titel: "Records", uitleg: "zette een persoonlijk record neer",
-        gehaald: (s.beste | 0) > 0 },
-      { naam: "reeksen", titel: "Reeksen", uitleg: "speelde zeven dagen achter elkaar",
-        gehaald: (s.besteReeks | 0) >= 7 },
-      { naam: "perfecte-hoofdstukken", titel: "Perfecte hoofdstukken", uitleg: "haalde elk hoofdstuk met drie sterren",
-        gehaald: (s.perfecteHoofdstukken | 0) >= 1 },
-      { naam: "bosboom", titel: "De bosboom", uitleg: "liet het boompje tot de volle grootte groeien",
-        gehaald: (s.bosboom | 0) >= 5 },
-      { naam: "eieren", titel: "Eierenzoeker", uitleg: "vond tien paaseieren in het bos",
-        gehaald: (s.eieren | 0) >= 10 }
+      { naam: "eindbaas", titel: "Eindbaas verslagen", uitleg: "versloeg de schaduwwolf",
+        plank: "Eindbaas", gehaald: !!s.eindbaas },
+      { naam: "records", titel: "Records", uitleg: "zette een record neer",
+        plank: "Records", gehaald: (s.beste | 0) > 0 },
+      { naam: "reeksen", titel: "Reeksen", uitleg: "zeven dagen op rij",
+        plank: "Reeksen", gehaald: (s.besteReeks | 0) >= 7 },
+      { naam: "perfecte-hoofdstukken", titel: "Perfecte hoofdstukken", uitleg: "elk hoofdstuk 3 sterren",
+        plank: "Perfecte hoofdstukken", gehaald: (s.perfecteHoofdstukken | 0) >= 1 },
+      { naam: "bosboom", titel: "De bosboom", uitleg: "liet de bosboom groeien",
+        plank: "De bosboom", gehaald: (s.bosboom | 0) >= 5 },
+      { naam: "eieren", titel: "Eierenzoeker", uitleg: "vond tien paaseieren",
+        plank: "Eieren", gehaald: (s.eieren | 0) >= 10 }
     ];
   }
 

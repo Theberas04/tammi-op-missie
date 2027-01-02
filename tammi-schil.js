@@ -131,6 +131,23 @@
     } catch (e) { return "wild"; }
   })() : "wild";
   var voorraad = leesVoorraad();
+  // Het niveau van elk spul (1, 2 of 3). Bijgehouden onder tammi.spulniveau.
+  var S_SPULNIVEAU = "tammi.spulniveau";
+  function leesNiveau() {
+    try {
+      var ruw = window.localStorage.getItem(S_SPULNIVEAU);
+      var uit = ruw ? JSON.parse(ruw) : null;
+      if (!uit || typeof uit !== "object") return {};
+      var schoon = {};
+      for (var k in uit) {
+        if (Object.prototype.hasOwnProperty.call(uit, k) && typeof uit[k] === "number") {
+          schoon[k] = Math.max(1, Math.min(3, uit[k] | 0));
+        }
+      }
+      return schoon;
+    } catch (e) { return {}; }
+  }
+  var spulniveau = leesNiveau();
   var dagNummer = (REGELS && REGELS.dagNummer) ? REGELS.dagNummer(Date.now()) : Math.floor(Date.now() / 86400000);
   var dagBewaard = leesGetal(S_DAG, -1);
   var bezigSnap = leesSnap();
@@ -224,6 +241,22 @@
   var dagTeller = leesGetal(S_DAGMISSIES, 0);
   var medailleGehad = leesLijst(S_MEDAILLES, []);
   var sterrenvachtGehad = leesGetal(S_STERRENVACHT, 0) === 1;
+  // Per medaille wanneer je hem haalde. Bijgehouden onder tammi.medailledatum.
+  // Heb je er al een zonder datum (van vóór deze versie), dan blijft die leeg en
+  // zegt de muur eerlijk "eerder".
+  var S_MEDAILLEDATUM = "tammi.medailledatum";
+  function leesDatumMap() {
+    try {
+      var ruw = window.localStorage.getItem(S_MEDAILLEDATUM);
+      var uit = ruw ? JSON.parse(ruw) : null;
+      return (uit && typeof uit === "object") ? uit : {};
+    } catch (e) { return {}; }
+  }
+  var medailleDatum = leesDatumMap();
+  function datumVandaag() {
+    var d = new Date();
+    return d.getDate() + "-" + (d.getMonth() + 1) + "-" + d.getFullYear();
+  }
 
   // Seizoensmissies: hoeveel missies je per seizoen gehaald hebt, voor de
   // seizoensbadge. De seizoensnaam komt uit extra.js (op de maand).
@@ -325,7 +358,13 @@
 
   function medailleLijst() {
     if (!REGELS || !REGELS.medailles) return [];
-    return REGELS.medailles(stand(), medailleGehad);
+    var lijst = REGELS.medailles(stand(), medailleGehad);
+    // Hang aan elke gehaalde medaille de datum waarop je hem haalde. Zonder
+    // opgeslagen datum (van vóór deze versie) zeggen we eerlijk "eerder".
+    for (var i = 0; i < lijst.length; i++) {
+      lijst[i].datum = lijst[i].gehaald ? (medailleDatum[lijst[i].naam] || "eerder") : "";
+    }
+    return lijst;
   }
 
   // Medailles die er sinds de vorige keer bij kwamen. Ze worden hier meteen
@@ -338,7 +377,11 @@
     }
     if (nieuw.length) {
       schrijf(S_MEDAILLES, JSON.stringify(medailleGehad));
-      for (i = 0; i < nieuw.length; i++) nogTeVieren.push(nieuw[i]);
+      for (i = 0; i < nieuw.length; i++) {
+        nogTeVieren.push(nieuw[i]);
+        if (!medailleDatum[nieuw[i].naam]) medailleDatum[nieuw[i].naam] = datumVandaag();
+      }
+      schrijf(S_MEDAILLEDATUM, JSON.stringify(medailleDatum));
     }
     return nieuw;
   }
@@ -501,6 +544,28 @@
       schrijf(S_SPULLEN, JSON.stringify(voorraad));
       return true;
     },
+    // Het niveau van een spul (1, 2 of 3). Zonder opgeslagen niveau is het 1.
+    spulNiveau: function (naam) {
+      var n = spulniveau[naam] | 0;
+      return (n >= 1 && n <= (WINKEL && WINKEL.MAX_SPUL_NIVEAU || 3)) ? n : 1;
+    },
+    // Een spul een niveau hoger maken. Je moet het hebben en de stap kost munten.
+    opwaardeerSpul: function (naam) {
+      var s = WINKEL ? WINKEL.vindSpul(naam) : null;
+      if (!s) return false;
+      if ((voorraad[naam] | 0) <= 0) return false;          // je moet het hebben
+      var nu = spulniveau[naam] | 0; if (nu < 1) nu = 1;
+      var max = (WINKEL && WINKEL.MAX_SPUL_NIVEAU) || 3;
+      if (nu >= max) return false;                          // al op het hoogste
+      var prijs = WINKEL.opwaardeerPrijs ? WINKEL.opwaardeerPrijs(s) : Math.round(s.prijs * 0.6);
+      if (munten < prijs) return false;
+      munten -= prijs;
+      spulniveau[naam] = nu + 1;
+      bewaarMunten();
+      schrijf(S_SPULNIVEAU, JSON.stringify(spulniveau));
+      toonVoortgang();
+      return true;
+    },
     gehaald: function (i, sterren, score) {
       var nieuw = REGELS.haalOmhoog(hoogste, i);
       if (nieuw !== hoogste) {
@@ -618,8 +683,11 @@
       var srt = WINKEL ? WINKEL.SPULLEN : [];
       for (var sp2 = 0; sp2 < srt.length; sp2++) {
         voorraad[srt[sp2].naam] = n;
+        // De mastercode zet de spullen ook meteen op hun hoogste niveau.
+        if (gevonden.soort === "alles") spulniveau[srt[sp2].naam] = (WINKEL && WINKEL.MAX_SPUL_NIVEAU) || 3;
       }
       schrijf(S_SPULLEN, JSON.stringify(voorraad));
+      if (gevonden.soort === "alles") schrijf(S_SPULNIVEAU, JSON.stringify(spulniveau));
       berichten.push(n + "x elk spul");
     }
     // Verjaardagsvacht: 200 munten + de speciale vacht met het feesthoedje.

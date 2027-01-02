@@ -742,7 +742,8 @@ test("de uitrusting zit in de winkel en werkt passief", () => {
     assert.strictEqual(sp.passief, true, `spul ${naam} hoort passief te zijn`);
   }
   assert.ok(SPEL.includes("T.voorraad.spoorhond"), "de spoorhond hoort de geur te rekken");
-  assert.ok(SPEL.includes("?: 590 : 420") || SPEL.includes("590 : 420"), "de spoorhond hoort de reikwijdte naar 590 te brengen");
+  assert.ok(SPEL.includes('spulWaardeVan("spoorhond")') && SPEL.includes("420 * f"),
+    "de spoorhond hoort de reikwijdte op zijn niveau te rekken (40/55/70 procent)");
   assert.ok(SPEL.includes("T.voorraad.zwemvest"), "het zwemvest hoort zwaar terrein op te heffen");
   assert.ok(SPEL.includes("T.voorraad.regenpakje"), "het regenpakje hoort sneller te maken in de regen");
   assert.ok(SPEL.includes("T.voorraad.sneeuwtasje"), "het sneeuwtasje hoort in de sneeuw te werken");
@@ -1262,4 +1263,78 @@ test("bosgeluid: vogels en wind uit de browser zelf, aan of uit in de instelling
   assert.ok(SPEL.includes("function bosgeluidAan"), "spel.js hoort de instelling te lezen");
   assert.ok(SPEL.includes("startBosgeluid") && SPEL.includes("stopBosgeluid"),
     "het spel hoort het bosgeluid te starten bij spelen en te stoppen bij het einde");
+});
+
+// ---------------------------------------------------------------- ronde 5: de vijf verdiepingen
+
+test("elke vacht heeft een eerlijke eigenschap die echt werkt", () => {
+  for (const v of WINKEL.VACHTEN) {
+    assert.ok(v.eigenschap && v.eigenschap.naam && v.eigenschap.uitleg,
+      `vacht ${v.naam} mist een eigenschap met naam en uitleg`);
+  }
+  // De eigenschappen met een echt spel-effect zijn ook in spel.js verdraad.
+  for (const naam of ["goud", "sneeuw", "schaduw", "bos", "zonsondergang", "sterrenvacht"]) {
+    assert.ok(SPEL.includes(`vachtIs("${naam}")`), `de eigenschap van ${naam} hoort in spel.js te werken`);
+  }
+  assert.ok(SPEL.includes("v.eigenschap.naam"), "de kast hoort de eigenschap onder de vachtnaam te tonen");
+});
+
+test("elk spul heeft drie niveaus die echt sterker worden", () => {
+  assert.strictEqual(WINKEL.MAX_SPUL_NIVEAU, 3, "spullen horen drie niveaus te hebben");
+  for (const s of WINKEL.SPULLEN) {
+    assert.ok(Array.isArray(s.niveaus) && s.niveaus.length === 3, `spul ${s.naam} mist drie niveaus`);
+    assert.ok(s.niveaus[0] < s.niveaus[1] && s.niveaus[1] < s.niveaus[2],
+      `spul ${s.naam} hoort per niveau sterker te worden`);
+    assert.ok(Array.isArray(s.uitlegPer) && s.uitlegPer.length === 3, `spul ${s.naam} mist uitleg per niveau`);
+  }
+  // De rekenregels.
+  assert.strictEqual(WINKEL.spulWaarde("bot", 1), 30, "bot: 30 seconden op niveau 1");
+  assert.strictEqual(WINKEL.spulWaarde("bot", 3), 60, "bot: 60 seconden op niveau 3");
+  assert.strictEqual(WINKEL.spulWaarde("spoorhond", 2), 1.55, "spoorhond: 55 procent verder op niveau 2");
+  assert.strictEqual(WINKEL.opwaardeerPrijs(WINKEL.vindSpul("bot")), 18, "een stap kost 60 procent van de prijs");
+  // De schil bewaart het niveau en kan opwaarderen.
+  assert.ok(SCHIL.includes("tammi.spulniveau"), "de schil hoort het niveau te bewaren");
+  for (const fn of ["spulNiveau:", "opwaardeerSpul:"]) assert.ok(SCHIL.includes(fn), `de schil mist ${fn}`);
+  // En het spel gebruikt het niveau echt.
+  assert.ok(SPEL.includes("spulWaardeVan"), "spel.js hoort de niveaus te gebruiken");
+  assert.ok(SPEL.includes('"niveau " + niv'), "de kast hoort het niveau te tonen");
+});
+
+test("de bos-tuin groeit met de seizoenen mee en met de Bosgroen-vacht", () => {
+  const api = laadExtra();
+  // Seizoen op de maand.
+  assert.strictEqual(api.seizoenNu(Date.UTC(2027, 3, 15)), "lente");
+  assert.strictEqual(api.seizoenNu(Date.UTC(2027, 6, 15)), "zomer");
+  assert.strictEqual(api.seizoenNu(Date.UTC(2027, 9, 15)), "herfst");
+  assert.strictEqual(api.seizoenNu(Date.UTC(2027, 0, 15)), "winter");
+  // De Bosgroen-vacht laat een plant een dag sneller groeien.
+  api.plantZet("eikel", 100 * 86400000);
+  const zonder = api.tuinMetStadium(102 * 86400000, 0)[0].stap;
+  const met = api.tuinMetStadium(102 * 86400000, 1)[0].stap;
+  assert.strictEqual(met, zonder + 1, "de Bosgroen-vacht hoort de plant een stap verder te zetten");
+  // Het spel tekent de planten per seizoen en toont het seizoen in de kop.
+  assert.ok(SPEL.includes("seizoenNu"), "spel.js hoort het seizoen te gebruiken");
+  for (const s of ["lente", "zomer", "herfst", "winter"]) {
+    assert.ok(SPEL.includes(`s3 === "${s}"`), `spel.js hoort een ${s}-tekening te hebben`);
+  }
+  assert.ok(SPEL.includes("het is "), "de kop van de tuin hoort het seizoen te tonen");
+});
+
+test("elke medaille bewaart wanneer je hem haalde", () => {
+  assert.ok(SCHIL.includes("tammi.medailledatum"), "de schil hoort de datum per medaille te bewaren");
+  assert.ok(SCHIL.includes("medailleDatum"), "de schil hoort de datums bij te houden");
+  assert.ok(SCHIL.includes('"eerder"'), "medailles zonder datum horen eerlijk 'eerder' te zeggen");
+  assert.ok(SPEL.includes("m.datum"), "de medaillemuur hoort de datum te tonen");
+});
+
+test("de trofeeenkast heeft een plankje per soort", () => {
+  const api = laadExtra();
+  const lijst = api.trofeeLijst({});
+  const soorten = new Set(lijst.map((t) => t.plank));
+  for (const plank of ["Records", "Reeksen", "Perfecte hoofdstukken", "Eindbaas", "De bosboom"]) {
+    assert.ok(soorten.has(plank), `de kast mist een plank voor ${plank}`);
+  }
+  for (const t of lijst) assert.ok(t.plank, `trofee ${t.naam} mist een plank`);
+  assert.ok(SPEL.includes("TROFEE_ORDE"), "spel.js hoort de trofeeen per plank te ordenen");
+  assert.ok(SPEL.includes("c69a63"), "de plank hoort een houten kleur te hebben");
 });

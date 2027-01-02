@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-3.4.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-3.7.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -104,22 +104,31 @@ knop **"Kast"**, en daar geef je het uit.
 
 **Vachten.** Zes vachten om Tammi mee te verkleden: Wild (gratis), Goud, Sneeuw,
 Schaduw, Bosgroen en Zonsondergang. De gekozen vacht wordt over het bont van Tammi
-heen gelegd en is meteen te zien, ook in de missie. De zevende — de **Sterrenvacht**
-— is niet te koop: die verdien je met een reeks van zeven dagen (zie hieronder). In
-de kast staat dan ook "reeks van 7 dagen" in plaats van een prijs.
+heen gelegd en is meteen te zien, ook in de missie. Elke vacht heeft een **eerlijke
+eigenschap** die echt in het spel werkt en in de kast onder de naam staat: Goud geeft
+5% meer munten, Sneeuw laat Tammi niet vertragen in de sneeuw, Schaduw maakt de
+diep-bos-zone minder donker, Bosgroen laat planten in de tuin een dag sneller groeien,
+Zonsondergang geeft 's avonds extra zicht en de Sterrenvacht laat schatten in het
+donker heel zwak oplichten. De zevende — de **Sterrenvacht** — is niet te koop: die
+verdien je met een reeks van zeven dagen (zie hieronder). In de kast staat dan ook
+"reeks van 7 dagen" in plaats van een prijs.
 
-**Spullen** voor onderweg, te koop per stuk:
+**Spullen** voor onderweg, te koop per stuk en daarna per stap te **verbeteren**:
 
-| spul | prijs | wat het doet |
+| spul | prijs | wat het doet (niveau 1 → 2 → 3) |
 |---|---|---|
-| Bot | 30 | +30 seconden |
-| Geurkaars | 40 | alle schatten lichten op, twaalf seconden lang |
-| Schop | 25 | graven gaat dubbel zo snel |
-| Regenpakje | 350 | in de regen loopt Tammi 20% sneller |
-| Zwemvest | 400 | geen last van zwaar terrein |
+| Bot | 30 | +30 → +45 → +60 seconden |
+| Geurkaars | 40 | schatten lichten 12 → 18 → 24 seconden op |
+| Schop | 25 | graaft 2x → 2,5x → 3x zo snel |
+| Regenpakje | 350 | in de regen 20% → 35% → 50% sneller |
+| Zwemvest | 400 | geen last van zwaar terrein (en daar steeds sneller) |
 | Sneeuwtasje | 300 | in de sneeuw meer sporen en schatten eerder gevonden |
-| Spoorhond | 800 | de geur reikt 40% verder |
-| Zaklamp | 500 | de geurkaars brandt langer (twintig seconden) |
+| Spoorhond | 800 | de geur reikt 40% → 55% → 70% verder |
+| Zaklamp | 500 | het licht is 20% → 30% → 40% groter |
+
+Elk spul heeft drie niveaus. Een stap kost 60% van de aankoopprijs en maakt het effect
+echt sterker. Tik een spul in de kast aan om het te kopen of te verbeteren; het niveau
+wordt bewaard in `tammi.spulniveau` en staat in de kast ("niveau 2 van 3").
 
 De eerste drie gebruik je met een tik; de uitrusting onderaan werkt vanzelf zolang
 je hem in je zak hebt.
@@ -189,7 +198,9 @@ missen breekt hem.
 **medailles**, elk met een eigen grens: het aantal missies, opgegraven schatten,
 sterren, drie-sterrenmissies, verslagen bazen, munten, je beste score, de reeks, het
 aantal dagmissies, je vachten — en uiteindelijk elke missie van het bos. Gehaald is
-goud, nog niet gehaald is grauw. Je krijgt er een klank en een melding bij, en op het
+goud, nog niet gehaald is grauw. Bij elke gehaalde medaille staat klein de **datum**
+waarop je hem haalde (medailles van vóór deze versie zeggen eerlijk "eerder"). Je
+krijgt er een klank en een melding bij, en op het
 scherm na een gehaalde missie staat wat er die keer bijzonders gebeurde (een nieuw
 record, de reeks, een medaille). Met de knop **"sterren zoeken"** spring je meteen
 naar de missie met de minste sterren, zodat je die derde ster kunt gaan halen.
@@ -337,6 +348,27 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 3.7.0 — de vijf verdiepingen
+
+Vijf bestaande dingen dieper gemaakt (geen nieuwe spelletjes):
+
+* **Tuin met seizoenen.** De bos-tuin groeit nog per dag, maar de planten zien er per
+  seizoen anders uit: in de lente bloesem, in de zomer vol blad met vruchten, in de
+  herfst verkleurend blad en in de winter kaal met sneeuw. Het seizoen staat ook in de
+  kop van het scherm (`seizoenNu()`).
+* **Vachten met een eigenschap.** Elke vacht heeft nu een kleine, eerlijke eigenschap
+  die echt werkt (zie de sectie hierboven). De eigenschap staat in de kast onder de
+  naam van de vacht.
+* **Spullen met een niveau.** Elk spul heeft niveau 1, 2 en 3. Een stap kost 60% van de
+  aankoopprijs en maakt het effect sterker; het niveau staat in de kast en wordt bewaard
+  in `tammi.spulniveau`.
+* **Medailles met een datum.** Bij elke gehaalde medaille op de medaillemuur staat klein
+  de datum waarop je hem haalde (bewaard in `tammi.medailledatum`). Medailles van vóór
+  deze versie zeggen "eerder".
+* **Trofeeenkast met plankjes.** Het trofeeenscherm is nu een kast met een houten plank
+  per soort (records, reeksen, perfecte hoofdstukken, de eindbaas en de bosboom), met de
+  trofee erop in plaats van in een rij.
 
 ## Wat is nieuw in 3.4.0 — modi, seizoenen en verzamelingen
 
