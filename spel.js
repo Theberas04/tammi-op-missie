@@ -758,10 +758,14 @@
       if (T.stand === "certificaat" && (k === "enter" || e.key === " ")) { bewaarCertificaat(); return; }
     }
     if (T.stand === "thuis" || T.stand === "tuin" || T.stand === "kleurplaten" || T.stand === "trofeeen") {
+      if (T.stand === "thuis" && T.ladenOpen && (k === "escape" || k === "backspace")) { T.ladenOpen = false; T.laOpen = -1; return; }
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
     }
     if (T.stand === "inrichten") {
       if (k === "escape" || k === "backspace") { T.stand = "thuis"; return; }
+    }
+    if (T.stand === "kalender") {
+      if (k === "escape" || k === "backspace") { T.stand = "meer"; return; }
     }
     if (T.stand === "vondstenkaart" || T.stand === "weer") {
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
@@ -866,6 +870,22 @@
   // --- ronde 7: seizoensspullen, bijzonderheden en hun echte effecten ---
   function seizoenVan() {
     return (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+  }
+  // v5.1: het licht van dit seizoen (kleur van de lucht en de schaduwen, de zonnehoek).
+  // De getallen komen uit extra.js; zonder die tabel valt het terug op de zomer.
+  var LICHT_TERUGVAL = {
+    naam: "Zomer", uitleg: "hoog en fel licht", zonHoogte: 0.95, schaduwLengte: 0.55,
+    schaduwRichting: 0, schaduwSterkte: 0.26, schaduwKleur: [26, 40, 18],
+    lucht: [255, 246, 206], luchtSterkte: 0.13, gloed: [255, 236, 168], gloedSterkte: 0.11
+  };
+  function seizoenLicht() {
+    if (window.TammiExtra && window.TammiExtra.seizoenLicht) {
+      return window.TammiExtra.seizoenLicht(seizoenHuidig());
+    }
+    return LICHT_TERUGVAL;
+  }
+  function rgbaKleur(kleur, a) {
+    return "rgba(" + (kleur[0] | 0) + "," + (kleur[1] | 0) + "," + (kleur[2] | 0) + "," + a + ")";
   }
   function heeftSeizoensspul(naam) {
     return !!(VOORTGANG && VOORTGANG.heeftSeizoensspul && VOORTGANG.heeftSeizoensspul(naam));
@@ -1843,9 +1863,19 @@
   // ---------------------------------------------------------------- decor
   // De sieraden komen uit de map "beelden": dezelfde stijl als de voorbeeldfoto's.
   // Ze worden met drawImage neergezet, geschaald naar de maat die bij het stuk bos past.
+  // v5.1: de schaduw hangt af van het seizoen. In de winter staat de zon laag, dus de
+  // schaduwen zijn lang, bleek en schuiven op; in de zomer staat de zon hoog en zijn ze
+  // kort en donker. De richting en lengte komen uit de licht-tabel.
   function schaduw(x, y, b, h, sterkte) {
-    s.fillStyle = "rgba(24,40,18," + (sterkte || 0.22) + ")";
-    s.beginPath(); s.ellipse(x, y, b, h, 0, 0, 7); s.fill();
+    var L = seizoenLicht();
+    var basis = (sterkte === undefined ? 0.22 : sterkte);
+    var st = Math.min(0.46, basis * (0.85 + (1 - L.zonHoogte) * 0.7) * (L.schaduwSterkte / 0.22));
+    var len = L.schaduwLengte;
+    var sx = x + L.schaduwRichting * b * (0.10 + len * 0.16);
+    var sw = b * (0.55 + len * 0.26);
+    var sh = h * (0.85 + (1 - L.zonHoogte) * 0.6);
+    s.fillStyle = rgbaKleur(L.schaduwKleur, st.toFixed(3));
+    s.beginPath(); s.ellipse(sx, y + 1, sw, sh, 0, 0, 7); s.fill();
   }
   function tekenBoom(d) {
     if (!d.spr) return;
@@ -1902,9 +1932,11 @@
 
     s.save();
     s.translate(t.x + schudx, t.y + wip + hijgBob);
-    // Schaduw
-    s.fillStyle = "rgba(25,45,15,0.26)";
-    s.beginPath(); s.ellipse(0, 1, 28, 8, 0, 0, 7); s.fill();
+    // Schaduw (v5.1: mee met het seizoen, net als het overige decor)
+    var Lh = seizoenLicht();
+    s.fillStyle = rgbaKleur(Lh.schaduwKleur, Math.min(0.46, 0.26 * (0.85 + (1 - Lh.zonHoogte) * 0.7) * (Lh.schaduwSterkte / 0.22)).toFixed(3));
+    s.beginPath(); s.ellipse(Lh.schaduwRichting * 12 * Lh.schaduwLengte, 1, 28 * (0.7 + Lh.schaduwLengte * 0.2),
+      8 * (0.9 + (1 - Lh.zonHoogte) * 0.5), 0, 0, 7); s.fill();
 
     if (!beeld) {
       // Noodtekening: eenvoudig hondje als de beelden er niet zijn
@@ -4515,6 +4547,28 @@
       s.restore();
     }
   }
+  // v5.1: het licht per seizoen over de wereld. Een kleurwas van de lucht, plus een
+  // zachte zonneglans die hoog en fel is in de zomer en laag en bleek in de winter.
+  // Zo is in één blik te zien welk seizoen het is.
+  function tekenSeizoenLicht() {
+    var L = seizoenLicht();
+    // De kleur van de lucht over het hele veld.
+    s.fillStyle = rgbaKleur(L.lucht, L.luchtSterkte);
+    s.fillRect(0, 0, DB, DH);
+    // De zon: hoog in de zomer (bovenin, breed en fel), laag in de winter (in de hoek,
+    // bleek). De schaduwrichting bepaalt waar de zon staat.
+    var zx = DB * (0.5 + L.schaduwRichting * 0.32);
+    var zy = DH * (0.06 + (1 - L.zonHoogte) * 0.34);
+    var straal = Math.min(DB, DH) * (0.32 + L.zonHoogte * 0.5);
+    var gl = s.createRadialGradient(zx, zy, 0, zx, zy, straal);
+    gl.addColorStop(0, rgbaKleur(L.gloed, L.gloedSterkte));
+    gl.addColorStop(1, rgbaKleur(L.gloed, 0));
+    s.save();
+    s.globalCompositeOperation = "screen";
+    s.fillStyle = gl;
+    s.fillRect(0, 0, DB, DH);
+    s.restore();
+  }
   // Donkere modus: een donkere wereld met alleen een lichtcirkel rond Tammi. De
   // cirkel wordt iets groter met de zaklamp. Verre schatten lichten heel zwak op.
   function tekenDonker(cx, cy) {
@@ -4566,6 +4620,7 @@
     if (T.stand === "kaart") { tekenKaart(); return; }
     if (T.stand === "sterrenkaart") { tekenSterrenkaart(); return; }
     if (T.stand === "agenda") { tekenAgenda(); return; }
+    if (T.stand === "kalender") { tekenKalender(); return; }
     if (T.stand === "bieb") { tekenBieb(); return; }
     if (T.stand === "fossielen") { tekenFossielen(); return; }
     if (T.stand === "vlinders") { tekenVlinders(); return; }
@@ -4959,6 +5014,9 @@
       s.fillRect(0, 0, DB, DH);
       s.restore();
     }
+
+    // v5.1: het licht van dit seizoen erover heen (kleur van de lucht en de zon).
+    tekenSeizoenLicht();
 
     // Avondgloed: warme oranje-paarse gloed voor de laatste hoofdstukken.
     var hsAvond = MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0;
@@ -5708,6 +5766,12 @@
   }
 
   function tekenStart() {
+    // v5.1: als het vandaag een feestdag is, onthoud dan dat je hem hebt meegemaakt
+    // (voor het vinkje op de kalender). Eenmalig per sessie.
+    if (!T.feestGemarkeerd && window.TammiExtra && window.TammiExtra.markeerFeestdagenBeleefd) {
+      T.feestGemarkeerd = true;
+      window.TammiExtra.markeerFeestdagenBeleefd(Date.now());
+    }
     var gehaald = hoogsteGehaald() + 1;
     var onder = VOORTGANG
       ? gehaald + "/" + MISSIES.length + " missies  \u00b7  " + sterrenTotaal() + "\u2605"
@@ -6425,6 +6489,7 @@
     var namen = [
       { label: "Sterrenkaart", stand: "sterrenkaart", uitleg: "je sterren per hoofdstuk" },
       { label: "Agenda", stand: "agenda", uitleg: "de dagmissie van elke weekdag" },
+      { label: "Kalender", stand: "kalender", uitleg: "het jaar rond: feesten en seizoenen" },
       { label: "Vondstenkaart", stand: "vondstenkaart", uitleg: "waar je iets vond, met een speld" },
       { label: "Weerbericht", stand: "weer", uitleg: "het weer van vandaag en morgen" },
       { label: "Boekenplank", stand: "boeken", uitleg: "alle brieven en verhalen" },
@@ -7179,6 +7244,101 @@
       tekst(rechts, Math.round(DB * 0.90), ry + 5, 13, isVandaag ? "#2a2119" : "#2e6b2a", 700, "right");
     }
     tekstPassend("Vandaag is goud gekleurd.", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- tekenKalender (v5.1)
+  // Een echte kalendertekening: het hele jaar met de twaalf maanden als vakken, elk in
+  // de kleur van zijn seizoen, met de feestdagen erin. Daaronder elke feestdag met de
+  // datum, de naam, een korte uitleg en een vinkje of je hem al meemaakte.
+  var KAL_MAANDEN = ["jan", "feb", "mrt", "apr", "mei", "jun",
+                     "jul", "aug", "sep", "okt", "nov", "dec"];
+  var KAL_SEIZOEN_TINT = {
+    lente: "rgba(178,210,150,0.66)", zomer: "rgba(238,208,120,0.66)",
+    herfst: "rgba(224,164,96,0.66)", winter: "rgba(176,200,228,0.66)"
+  };
+  function kalenderFeesten() {
+    var X = window.TammiExtra || {};
+    var jaar = new Date().getFullYear();
+    var lijst = X.FEESTDAGEN || [];
+    var uit = [];
+    for (var i = 0; i < lijst.length; i++) {
+      var f = lijst[i];
+      var maand = f.maand, dag = f.dag;
+      if (maand < 0) { var p = (X.paasDatum ? X.paasDatum(jaar) : { maand: 4, dag: 1 }); maand = p.maand; dag = p.dag; }
+      uit.push({ naam: f.naam, maand: maand, dag: dag, uitleg: f.uitleg,
+        beleefd: !!(X.feestdagBeleefd && X.feestdagBeleefd(f.naam)) });
+    }
+    return uit;
+  }
+  function tekenKalender() {
+    var X = window.TammiExtra || {};
+    menuKop("Kalender", "het jaar rond: feesten en seizoenen", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var feesten = kalenderFeesten();
+    var marge = Math.max(12, Math.round(DB * 0.04));
+    var top = Math.max(terugKnop().y + terugKnop().h + 8, menuKopOnder() + 12);
+
+    // Bovenaan: welke feestdag het eerst komt en hoeveel dagen het nog duurt.
+    var vlg = X.volgendeFeest ? X.volgendeFeest(Date.now()) : null;
+    var vandaagFeest = X.feestOpDag ? X.feestOpDag(Date.now()) : null;
+    var regel = vandaagFeest ? ("Vandaag: " + vandaagFeest.naam + "!")
+      : (vlg ? ("Eerstvolgende: " + vlg.naam + " over " + vlg.dagen + (vlg.dagen === 1 ? " dag" : " dagen")) : "");
+    tekstPassend(regel, DB / 2, top + 6, Math.min(14, Math.max(10, DH * 0.026)), "#2e6b2a", 700, DB - 2 * marge);
+
+    // Het kalenderrooster: twaalf maandvakken, elk in de kleur van zijn seizoen.
+    var gridTop = top + 22;
+    var listOnder = DH - 12;
+    var gridOnder = Math.round(gridTop + (listOnder - gridTop) * 0.44);
+    var kol = 4, rij = 3, gat = 5;
+    var bw = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var bh = (gridOnder - gridTop - (rij - 1) * gat) / rij;
+    for (var i = 0; i < 12; i++) {
+      var mk = i % kol, mr = Math.floor(i / kol);
+      var bx = marge + mk * (bw + gat), by = gridTop + mr * (bh + gat);
+      var mnd = i + 1;
+      var seiz = (X.seizoenVan) ? X.seizoenVan(i) : "zomer";
+      s.fillStyle = KAL_SEIZOEN_TINT[seiz] || "rgba(200,200,200,0.6)";
+      rond(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, 6); s.fill();
+      s.strokeStyle = "rgba(40,60,36,0.40)"; s.lineWidth = 1;
+      rond(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, 6); s.stroke();
+      tekstPassend(KAL_MAANDEN[i], bx + bw / 2, by + bh * 0.26,
+        Math.min(12, Math.max(9, bh * 0.24)), "#20401f", 700, bw - 6);
+      var fm = [];
+      for (var fi = 0; fi < feesten.length; fi++) if (feesten[fi].maand === mnd) fm.push(feesten[fi]);
+      for (var q = 0; q < fm.length; q++) {
+        var lbl = fm[q].dag + " " + fm[q].naam.slice(0, 5);
+        tekstPassend(lbl, bx + bw / 2, by + bh * (0.56 + q * 0.26),
+          Math.min(10, Math.max(9, bh * 0.20)), fm[q].beleefd ? "#1e5a1c" : "#8a4a12", 600, bw - 4);
+      }
+    }
+
+    // De zes feestdagen onder elkaar: naam, datum, korte uitleg en een vinkje
+    // (groen rondje met een vinkje als je hem al meemaakte, grijs als het nog moet).
+    var listTop = gridOnder + 8;
+    var rH = (listOnder - listTop) / Math.max(1, feesten.length);
+    for (var h = 0; h < feesten.length; h++) {
+      var f2 = feesten[h];
+      var ry = listTop + h * rH;
+      var lMaat = Math.min(13, Math.max(10, rH * 0.32));
+      var lMaat2 = Math.min(10, Math.max(9, rH * 0.22));
+      var rr = Math.max(5, rH * 0.13);
+      var ckx = marge + 2 + rr, cky = ry + rH * 0.32;
+      s.beginPath(); s.arc(ckx, cky, rr, 0, 7);
+      s.fillStyle = f2.beleefd ? "#2e6b2a" : "rgba(168,176,158,0.55)"; s.fill();
+      s.strokeStyle = f2.beleefd ? "#1e5a1c" : "rgba(120,128,116,0.7)"; s.lineWidth = 1.4; s.stroke();
+      if (f2.beleefd) {
+        s.strokeStyle = "#fff"; s.lineWidth = 1.8; s.beginPath();
+        s.moveTo(ckx - rr * 0.45, cky); s.lineTo(ckx - rr * 0.08, cky + rr * 0.42);
+        s.lineTo(ckx + rr * 0.5, cky - rr * 0.42); s.stroke();
+      }
+      var naamX = ckx + rr + 6;
+      tekstLinksPassend(f2.naam, naamX, ry + rH * 0.36, lMaat, "#20401f", 700, DB - marge - naamX - 82);
+      tekstRechtsPassend(f2.dag + " " + KAL_MAANDEN[f2.maand - 1], DB - marge - 2, ry + rH * 0.36,
+        lMaat2, "#5a7755", 600, 78);
+      var uw = DB - 2 * marge - 4;
+      var uRegels = wikkelRegels(f2.uitleg, lMaat2, 500, uw).regels;
+      tekstLinksPassend(uRegels[0] || "", marge + 2, ry + rH * 0.74, lMaat2, "#5a7755", 500, uw);
+    }
   }
 
   // ---------------------------------------------------------------- tekenBieb (bosboek-bibliotheek)
@@ -8563,9 +8723,15 @@
   }
   function huisKamerTop() { return Math.max(rasterBoven() + 4, terugKnop().y + terugKnop().h + 6); }
   function huisKamerOnder() { return Math.round(DH * 0.585); }
+  // v5.1: de bovenrand van de kamer is de muur. Daar hangen het houten vachtrek en de
+  // foto van je beste missie. De plekken (meubels) beginnen eronder.
+  function thuisMuurOnder() {
+    var top = huisKamerTop(), onder = huisKamerOnder();
+    return top + Math.round((onder - top) * 0.32);
+  }
   // De plekken in het huis als een raster van vier kolommen en twee rijen.
   function huisKamerTegels() {
-    var top = huisKamerTop(), onder = huisKamerOnder();
+    var top = thuisMuurOnder() + 6, onder = huisKamerOnder();
     var marge = 14, gat = 8, kol = 4, rij = 2;
     var bw = (DB - 2 * marge - (kol - 1) * gat) / kol;
     var bh = (onder - top - (rij - 1) * gat) / rij;
@@ -9005,6 +9171,168 @@
     if (T.briefLees !== null && T.briefLees !== undefined) tekenBriefLees();
   }
 
+  // ================================================================ v5.1: je eigen plek
+  // Aan de muur van Tammi's huis hangen het houten vachtrek (een haakje per vacht) en de
+  // foto van je beste missie. De kast heeft laden die je echt kunt opendoen.
+  function tekenThuisMuur(X) {
+    var top = huisKamerTop(), onder = thuisMuurOnder();
+    var marge = 12, gat = 10;
+    var b = DB - 2 * marge;
+    var rekB = Math.round((b - gat) * 0.58);
+    tekenVachtRek(X, marge, top + 2, rekB, onder - top - 2);
+    tekenBesteMissieFoto(X, marge + rekB + gat, top + 2, b - rekB - gat, onder - top - 2);
+  }
+  // Het houten rek met een haakje voor elke vacht. De vachten die je bezit hangen eraan
+  // in hun eigen kleur; de vachten die je nog mist hebben een leeg haakje met een ?.
+  function tekenVachtRek(X, x, y, b, h) {
+    var balk = Math.max(3, h * 0.08);
+    s.fillStyle = "rgba(178,140,96,0.28)";
+    rond(x + b / 2, y + h / 2, b / 2, h / 2, 10); s.fill();
+    s.fillStyle = "#8a5a34";
+    s.fillRect(x, y + 2, b, balk);
+    s.fillRect(x, y + 2, Math.max(3, b * 0.02), h * 0.9);
+    s.fillRect(x + b - Math.max(3, b * 0.02), y + 2, Math.max(3, b * 0.02), h * 0.9);
+    var lijst = vachtenLijst();
+    var heb = vachtLijst();
+    var n = Math.max(1, lijst.length);
+    var perRow = Math.max(1, Math.min(n, Math.floor(b / 22)));
+    var rows = Math.ceil(n / perRow);
+    var rowH = (h - balk - 16) / rows;
+    for (var i = 0; i < lijst.length; i++) {
+      var v = lijst[i];
+      var row = Math.floor(i / perRow), k = i % perRow;
+      var inRij = Math.min(perRow, lijst.length - row * perRow);
+      var cw = b / inRij;
+      var cx = x + k * cw + cw / 2;
+      var cy = y + balk + 3 + row * rowH;
+      var bezit = heb.indexOf(v.naam) >= 0;
+      s.strokeStyle = "#6a4a28"; s.lineWidth = 2;
+      s.beginPath(); s.moveTo(cx, cy); s.lineTo(cx, cy + Math.max(3, rowH * 0.12)); s.stroke();
+      if (bezit) {
+        var jy = cy + Math.max(3, rowH * 0.12);
+        s.fillStyle = "rgba(" + v.kleur + ",0.96)";
+        s.beginPath();
+        s.moveTo(cx - cw * 0.32, jy);
+        s.lineTo(cx + cw * 0.32, jy);
+        s.lineTo(cx + cw * 0.22, jy + rowH * 0.6);
+        s.lineTo(cx - cw * 0.22, jy + rowH * 0.6);
+        s.closePath(); s.fill();
+        s.strokeStyle = "rgba(60,40,20,0.55)"; s.lineWidth = 1; s.stroke();
+        s.fillStyle = "rgba(60,40,20,0.28)";
+        s.beginPath(); s.moveTo(cx, jy); s.lineTo(cx - cw * 0.14, jy + rowH * 0.18);
+        s.lineTo(cx + cw * 0.14, jy + rowH * 0.18); s.closePath(); s.fill();
+      } else {
+        tekstPassend("?", cx, cy + rowH * 0.5, Math.min(16, Math.max(10, rowH * 0.5)),
+          "rgba(110,100,86,0.9)", 700, cw - 4);
+      }
+    }
+    tekstPassend(heb.length + " van " + lijst.length + " vachten", x + b / 2, y + h - 2,
+      Math.min(11, Math.max(9, h * 0.12)), "#4a3418", 700, b);
+  }
+  // Het getekende fotolijstje met je beste missie: missienummer, score en datum.
+  function tekenBesteMissieFoto(X, x, y, b, h) {
+    s.fillStyle = "#c69a63";
+    rond(x + b / 2, y + h / 2, b / 2, h / 2, 5); s.fill();
+    s.strokeStyle = "#7a5230"; s.lineWidth = 2;
+    rond(x + b / 2, y + h / 2, b / 2, h / 2, 5); s.stroke();
+    var bx = x + 5, by = y + 5, bb = b - 10, bh = h - 10;
+    var capH = Math.max(24, bh * 0.40);
+    var sceneH = bh - capH;
+    s.fillStyle = "#bfe0f2"; s.fillRect(bx, by, bb, sceneH);
+    s.fillStyle = "#f6d24a";
+    s.beginPath(); s.arc(bx + bb * 0.74, by + sceneH * 0.26, Math.min(bb, sceneH) * 0.12, 0, 7); s.fill();
+    s.fillStyle = "#5f9a44";
+    s.beginPath(); s.moveTo(bx, by + sceneH); s.lineTo(bx + bb * 0.32, by + sceneH * 0.28);
+    s.lineTo(bx + bb * 0.62, by + sceneH); s.closePath(); s.fill();
+    s.fillStyle = "#3f7a34";
+    s.beginPath(); s.moveTo(bx + bb * 0.36, by + sceneH); s.lineTo(bx + bb * 0.68, by + sceneH * 0.42);
+    s.lineTo(bx + bb, by + sceneH); s.closePath(); s.fill();
+    s.fillStyle = "#7cae54"; s.fillRect(bx, by + sceneH * 0.78, bb, sceneH * 0.22);
+    s.fillStyle = "#f0e6d0"; s.fillRect(bx, by + sceneH, bb, capH);
+    var beste = X.besteMissie ? X.besteMissie() : null;
+    if (T.fotoNieuw && (performance.now() - T.fotoNieuwTijd) < 9000) {
+      s.strokeStyle = "#e9a93c"; s.lineWidth = 3;
+      rond(x + b / 2, y + h / 2, b / 2 - 1, h / 2 - 1, 5); s.stroke();
+      tekstPassend("nieuw!", x + b / 2, y - 3, Math.min(12, Math.max(9, h * 0.13)), "#c8741a", 800, b);
+    } else if (T.fotoNieuw) { T.fotoNieuw = false; }
+    if (beste) {
+      var cMaat = Math.min(11, Math.max(9, capH * 0.34));
+      tekstPassend("missie " + beste.missie + "  \u00b7  score " + beste.score,
+        bx + bb / 2, by + sceneH + capH * 0.42, cMaat, "#4a3418", 700, bb - 6);
+      tekstPassend(beste.datum, bx + bb / 2, by + sceneH + capH * 0.82, cMaat, "#7a6a4a", 500, bb - 6);
+    } else {
+      tekstPassend("nog geen beste missie", bx + bb / 2, by + sceneH + capH * 0.62,
+        Math.min(10, Math.max(9, capH * 0.3)), "#7a6a4a", 600, bb - 6);
+    }
+  }
+  // De kast met laden: elke la toont wat erin ligt (fossielen, munten, veren,
+  // kaartfragmenten). Je kunt ze openen en sluiten.
+  function laLijst() {
+    var X = window.TammiExtra || {};
+    var foss = (X.fossielen ? X.fossielen() : {});
+    var fosNamen = [];
+    for (var k in foss) if (Object.prototype.hasOwnProperty.call(foss, k) && (foss[k] | 0) > 0) fosNamen.push(k);
+    return [
+      { naam: "Fossielen", soort: "fossiel", heb: fosNamen.length, tot: (X.FOSSIELEN ? X.FOSSIELEN.length : 8) },
+      { naam: "Munten", soort: "munt", heb: (X.oudeMunten ? X.oudeMunten().length : 0), tot: (X.MUNTEN ? X.MUNTEN.length : 5) },
+      { naam: "Veren", soort: "veer", heb: (X.veren ? X.veren().length : 0), tot: (X.VEREN ? X.VEREN.length : 6) },
+      { naam: "Kaartfragmenten", soort: "kaart", heb: (X.kaartfragmenten ? X.kaartfragmenten().length : 0), tot: 50 }
+    ];
+  }
+  function laKastKaart() {
+    var marge = 18, b = DB - 2 * marge, h = Math.min(DH - 150, 430);
+    return { x: marge, y: (DH - h) / 2, b: b, h: h };
+  }
+  function laSluitKnop() {
+    var k = laKastKaart();
+    var bb = Math.min(120, k.b - 60);
+    return { x: k.x + (k.b - bb) / 2, y: k.y + k.h - 40, b: bb, h: 30 };
+  }
+  function laRijen() {
+    var k = laKastKaart();
+    var n = laLijst().length;
+    var kopH = 42, voetH = 46, gat = 6;
+    var top = k.y + kopH, onder = k.y + k.h - voetH;
+    var h = (onder - top - (n - 1) * gat) / n;
+    var uit = [];
+    for (var i = 0; i < n; i++) uit.push({ x: k.x + 12, y: top + i * (h + gat), b: k.b - 24, h: h, i: i });
+    return uit;
+  }
+  function tekenLaden(X) {
+    if (!T.ladenOpen) return;
+    s.fillStyle = "rgba(14,20,12,0.55)"; s.fillRect(0, 0, DB, DH);
+    var k = laKastKaart();
+    s.fillStyle = "rgba(247,240,224,0.98)";
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.fill();
+    s.strokeStyle = "#8a5a34"; s.lineWidth = 2;
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.stroke();
+    tekstPassend("De laden van de kast", k.x + k.b / 2, k.y + 26, 16, "#4a3418", 800, k.b - 30);
+    var rijen = laRijen(), lijst = laLijst();
+    for (var i = 0; i < rijen.length; i++) {
+      var r = rijen[i], la = lijst[i];
+      var open = (T.laOpen === i);
+      s.fillStyle = open ? "rgba(233,224,202,0.98)" : "rgba(198,154,99,0.95)";
+      rond(r.x + r.b / 2, r.y + r.h / 2, r.b / 2, r.h / 2, 8); s.fill();
+      s.strokeStyle = "#7a5230"; s.lineWidth = 2;
+      rond(r.x + r.b / 2, r.y + r.h / 2, r.b / 2, r.h / 2, 8); s.stroke();
+      s.fillStyle = "#6a4a28";
+      rond(r.x + 30, r.y + r.h / 2, 16, Math.max(2, r.h * 0.08), 3); s.fill();
+      tekstLinksPassend(la.naam, r.x + 56, r.y + r.h * 0.44, Math.min(13, Math.max(9, r.h * 0.30)),
+        "#3a2a12", 700, r.b * 0.52);
+      tekstRechtsPassend(la.heb + " van " + la.tot, r.x + r.b - 12, r.y + r.h * 0.44,
+        Math.min(11, Math.max(9, r.h * 0.24)), "#5a4a32", 600, r.b * 0.4);
+      if (open) {
+        var nn = Math.min(la.heb, 8);
+        var iy = r.y + r.h * 0.76;
+        var stap = (r.b - 70) / Math.max(1, nn);
+        for (var q = 0; q < nn; q++) {
+          tekenPlankIcoon(la.soort, r.x + 46 + stap * (q + 0.5), iy, Math.min(9, r.h * 0.16));
+        }
+        if (la.heb === 0) tekstLinksPassend("nog niets in dit laatje", r.x + 46, iy + 3, 9, "#7a6a4a", 500, r.b - 60);
+      }
+    }
+    knopVlak(laSluitKnop(), "#8a5a34", "#fff", "Sluiten");
+  }
   function tekenThuis() {
     var X = window.TammiExtra || {};
     menuKop("Tammi's huis", "richt je eigen plekje in", T.kiesHoofdstuk);
@@ -9016,6 +9344,8 @@
     rond(DB / 2, (top + onder) / 2, DB / 2 - 6, (onder - top) / 2 + 4, 16); s.fill();
     s.fillStyle = "rgba(150,110,70,0.30)";
     rond(DB / 2, onder - 9, DB / 2 - 8, 11, 8); s.fill();
+    // Aan de muur: het vachtrek en de foto van je beste missie.
+    tekenThuisMuur(X);
     var tegels = huisKamerTegels();
     for (var i = 0; i < tegels.length; i++) tekenHuisTegel(tegels[i], X);
     tekenHuisPlanken(X);
@@ -9024,6 +9354,8 @@
     knopVlak(thuisUitrustenKnop(), rustKlaar ? "rgba(255,255,255,0.75)" : "#2e6b2a",
       rustKlaar ? "#7a8a76" : "#fff", rustKlaar ? "Al uitgerust" : "Uitrusten +20");
     knopVlak(thuisInrichtenKnop(), "#8a5a34", "#fff", "Inrichten");
+    // De geopende kast met laden ligt over het scherm.
+    tekenLaden(X);
   }
   function tekenHuisTegel(t, X) {
     var isVast = (t.naam === "bed" || t.naam === "kast");
@@ -9033,17 +9365,17 @@
     tegelVlak(t, aanwezig ? "rgba(255,255,255,0.92)" : "rgba(238,234,226,0.72)",
       aanwezig ? "rgba(52,90,44,0.45)" : "rgba(120,128,116,0.45)");
     tekenMeubelIcon(t, aanwezig, X);
-    tekstPassend(titel, t.cx, t.y + t.h * 0.74, Math.min(12, Math.max(9, t.h * 0.15)),
+    tekstPassend(titel, t.cx, t.y + t.h * 0.70, Math.min(12, Math.max(9, t.h * 0.15)),
       aanwezig ? "#20401f" : "#5a7755", 700, t.b - 8);
     if (!isVast) {
       var regel = aanwezig ? (t.naam === "lamp" ? (X.lampAan && X.lampAan() ? "brandt" : "uit") : "in huis")
         : (meubel ? meubel.prijs + " munten" : "");
-      if (regel) tekstPassend(regel, t.cx, t.y + t.h * 0.90, Math.min(10, Math.max(8, t.h * 0.12)),
+      if (regel) tekstPassend(regel, t.cx, t.y + t.h * 0.93, Math.min(10, Math.max(8, t.h * 0.12)),
         aanwezig ? "#2e6b2a" : "#7a5a12", 600, t.b - 8);
     }
   }
   function tekenMeubelIcon(t, aanwezig, X) {
-    var cx = t.cx, cy = t.y + t.h * 0.40;
+    var cx = t.cx, cy = t.y + t.h * 0.38;
     var maat = Math.min(t.b, t.h) * 0.30;
     s.save();
     if (!aanwezig) s.globalAlpha = 0.30;
@@ -10488,7 +10820,12 @@
                 for (var twi = 0; twi < twk.length; twi++) T.verhaalWacht.push(twk[twi]);
               }
               // Persoonlijke records en het boompje voor het bos bijwerken.
-              if (window.TammiExtra.werkRecordsBij) window.TammiExtra.werkRecordsBij(T.mi + 1, T.score, Math.round(T.tijd), T.gedaan);
+              // v5.1: is dit de nieuwe beste missie? Dan wordt de foto aan de muur
+              // in Tammi's huis vervangen, en dat laten we even zien.
+              var besteGlobVoor = (window.TammiExtra.records ? window.TammiExtra.records().hoogsteScore : 0);
+              if (window.TammiExtra.werkRecordsBij) window.TammiExtra.werkRecordsBij(T.mi + 1, T.score, Math.round(T.tijd), T.gedaan, Date.now());
+              var besteGlobNa = (window.TammiExtra.records ? window.TammiExtra.records().hoogsteScore : 0);
+              if (besteGlobNa > besteGlobVoor) { T.fotoNieuw = true; T.fotoNieuwTijd = performance.now(); }
               if (window.TammiExtra.voegBosboomPunten) window.TammiExtra.voegBosboomPunten(T.score);
             }
             // --- ronde 11: het bos onthoudt deze missie (v4.3) ---
@@ -10898,6 +11235,15 @@
       return;
     }
     if (T.stand === "thuis") {
+      // De kast met laden ligt open: een tik opent of sluit een la.
+      if (T.ladenOpen) {
+        if (inTegel(laSluitKnop(), p)) { klinkt("tik"); T.ladenOpen = false; T.laOpen = -1; return; }
+        var lrij = laRijen();
+        for (var lri = 0; lri < lrij.length; lri++) {
+          if (inTegel(lrij[lri], p)) { klinkt("tik"); T.laOpen = (T.laOpen === lri) ? -1 : lri; return; }
+        }
+        T.ladenOpen = false; T.laOpen = -1; klinkt("tik"); return;
+      }
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       if (inTegel(thuisUitrustenKnop(), p)) {
         klinkt("tik");
@@ -10922,7 +11268,8 @@
           if (Xth.zetLamp) Xth.zetLamp(!(Xth.lampAan && Xth.lampAan()));
           klinkt("tik"); return;
         }
-        if (hnaam === "bed" || hnaam === "kast") { klinkt("tik"); return; }
+        if (hnaam === "bed") { klinkt("tik"); return; }
+        if (hnaam === "kast") { klinkt("tik"); T.ladenOpen = true; T.laOpen = -1; return; }
         klinkt("tik"); T.certBoodschap = ""; T.stand = "inrichten"; return;
       }
       // Tik op een plank: open de verzameling die erop staat.
@@ -10999,6 +11346,10 @@
       return;
     }
     if (T.stand === "herinneringen") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
+      return;
+    }
+    if (T.stand === "kalender") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
       return;
     }

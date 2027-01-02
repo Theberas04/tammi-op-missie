@@ -635,7 +635,7 @@ test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'M
   // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
   const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
   const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(standen.length, 21, `er horen eenentwintig schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  assert.strictEqual(standen.length, 22, `er horen tweeëntwintig schermen achter 'Meer' te zitten, niet ${standen.length}`);
   for (const st of standen) {
     assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
   }
@@ -2937,4 +2937,122 @@ test("9. de acht geluidsverdiepingen staan in de synthesizer en het spel speelt 
     "het spel hoort de muziek op het weer te zetten");
   // Alles blijft uit de oscillator komen: geen geluidsbestanden.
   assert.ok(!/\.mp3|\.wav|\.ogg/i.test(GELUID_BRON), "er horen geen geluidsbestanden te zijn");
+});
+
+// ---------------------------------------------------------------- v5.1: het jaar rond en je eigen plek
+
+test("1. het licht verschilt per seizoen: winter laag en bleek, zomer hoog en fel", () => {
+  const api = laadExtra();
+  const L = api.SEIZOEN_LICHT;
+  assert.ok(L && L.lente && L.zomer && L.herfst && L.winter, "vier seizoenslichten");
+  // De zomer staat het hoogst, de winter het laagst met de langste schaduwen.
+  assert.ok(L.zomer.zonHoogte > L.lente.zonHoogte, "de zomerzon staat hoger dan de lentezon");
+  assert.ok(L.lente.zonHoogte > L.herfst.zonHoogte, "de lentezon staat hoger dan de herfstzon");
+  assert.ok(L.herfst.zonHoogte > L.winter.zonHoogte, "de winterzon staat het laagst");
+  assert.ok(L.winter.schaduwLengte > L.herfst.schaduwLengte && L.herfst.schaduwLengte > L.zomer.schaduwLengte,
+    "de schaduwen zijn het langst in de winter en het kortst in de zomer");
+  // De lucht- en schaduwkleuren verschillen echt per seizoen.
+  const luchten = new Set(["lente", "zomer", "herfst", "winter"].map((s) => L[s].lucht.join(",")));
+  assert.strictEqual(luchten.size, 4, "elke seizoen hoort zijn eigen luchtkleur te hebben");
+  const schaduwen = new Set(["lente", "zomer", "herfst", "winter"].map((s) => L[s].schaduwKleur.join(",")));
+  assert.strictEqual(schaduwen.size, 4, "elke seizoen hoort zijn eigen schaduwkleur te hebben");
+  assert.strictEqual(api.seizoenLicht("bestaat-niet").naam, "Zomer", "een onbekend seizoen valt terug op de zomer");
+  assert.ok(SPEL.includes("function tekenSeizoenLicht") && SPEL.includes("tekenSeizoenLicht()"),
+    "het seizoenslicht hoort in de wereld getekend te worden");
+  assert.ok(SPEL.includes("function schaduw") && SPEL.includes("seizoenLicht();"),
+    "de schaduwen horen met het seizoen mee te veranderen");
+});
+
+test("2. de vier seizoensmedailles zijn apart te halen en de vijfde bij alle vier", () => {
+  const namen = REGELS.MEDAILLES.map((m) => m.naam);
+  for (const n of ["seizoen-lente", "seizoen-zomer", "seizoen-herfst", "seizoen-winter", "heel-jaar"]) {
+    assert.ok(namen.includes(n), `de medaillemuur mist ${n}`);
+  }
+  const leeg = REGELS.medailles({ aantal: 2000 }, []);
+  assert.ok(!leeg.find((m) => m.naam === "seizoen-lente").gehaald, "zonder lentemissies valt de lentemedaille niet");
+  const een = REGELS.medailles({ seizoen: { lente: 1, zomer: 0, herfst: 0, winter: 0 } }, []);
+  assert.ok(een.find((m) => m.naam === "seizoen-lente").gehaald, "één lentemissie haalt de lentemedaille");
+  assert.ok(!een.find((m) => m.naam === "heel-jaar").gehaald, "met één seizoen valt 'Het hele jaar door' niet");
+  const vier = REGELS.medailles({ seizoen: { lente: 3, zomer: 2, herfst: 5, winter: 1 } }, []);
+  for (const n of ["seizoen-lente", "seizoen-zomer", "seizoen-herfst", "seizoen-winter", "heel-jaar"]) {
+    assert.ok(vier.find((m) => m.naam === n).gehaald, `${n} hoort bij alle vier de seizoenen gehaald te zijn`);
+  }
+  assert.strictEqual(REGELS.MEDAILLES.find((m) => m.naam === "heel-jaar").titel, "Het hele jaar door",
+    "de vijfde medaille hoort 'Het hele jaar door' te heten");
+  assert.ok(SCHIL.includes("tammi.seizoenmissies"), "de seizoensteller hoort in de schil te staan");
+});
+
+test("3. de kalender noemt het eerstvolgende feest en toont de maanden als vakken", () => {
+  const api = laadExtra();
+  const vlg = api.volgendeFeest(new Date(2027, 11, 28).getTime());
+  assert.ok(vlg && vlg.naam === "Nieuwjaar" && vlg.dagen === 4,
+    `het volgende feest moet Nieuwjaar over 4 dagen zijn, niet ${vlg && vlg.naam} ${vlg && vlg.dagen}`);
+  assert.ok(SPEL.includes("function tekenKalender"), "spel.js hoort de kalender te tekenen");
+  assert.ok(SPEL.includes('T.stand === "kalender"'), "de kalender hoort een eigen stand te hebben");
+  assert.ok(SPEL.includes('stand: "kalender"'), "de kalender hoort achter 'Meer' te zitten");
+  assert.ok(SPEL.includes("KAL_MAANDEN") || SPEL.includes("KAL_SEIZOEN_TINT"), "de kalender hoort de maanden als vakken te kennen");
+  assert.ok(SPEL.includes("function kalenderFeesten"), "de kalender hoort de feestdagen op te halen");
+  assert.ok(SPEL.includes("feestdagBeleefd"), "de kalender hoort te weten of je een feest al meemaakte");
+  const indeling = fs.readFileSync(path.join(WORTEL, "tools/controleer-indeling.js"), "utf8");
+  const uitgebreid = fs.readFileSync(path.join(WORTEL, "tools/proef-uitgebreid.js"), "utf8");
+  assert.ok(indeling.includes('"kalender"'), "de indelingcontrole hoort de kalender mee te nemen");
+  assert.ok(uitgebreid.includes('"kalender"'), "de uitgebreide proef hoort de kalender mee te nemen");
+});
+
+test("3b. je meegemaakte feestdagen worden onthouden", () => {
+  const api = laadExtra();
+  assert.deepStrictEqual(api.feestdagenBeleefd(), {}, "een verse opslag kent nog geen meegemaakte feesten");
+  assert.strictEqual(api.feestdagBeleefd("Kerst"), false, "kerst is nog niet meegemaakt");
+  // Op een gewone dag verandert er niets.
+  api.markeerFeestdagenBeleefd(new Date(2027, 0, 2).getTime());
+  assert.strictEqual(api.feestdagBeleefd("Kerst"), false, "een gewone dag is geen feest");
+  // Op kerstdag wordt het onthouden.
+  api.markeerFeestdagenBeleefd(new Date(2027, 11, 25).getTime());
+  assert.strictEqual(api.feestdagBeleefd("Kerst"), true, "kerst hoort onthouden te worden als je hem meemaakt");
+});
+
+test("4. het vachtrek geeft elke vacht een haakje, met een vraagteken voor wat je mist", () => {
+  assert.ok(SPEL.includes("function tekenVachtRek"), "spel.js hoort het vachtrek te tekenen");
+  assert.ok(SPEL.includes("tekenVachtRek("), "het vachtrek hoort in het huis getekend te worden");
+  assert.ok(SPEL.includes("vachtenLijst()") && SPEL.includes("vachtLijst()"),
+    "het rek hoort de zichtbare en de bezeten vachten te gebruiken");
+  assert.ok(SPEL.includes('tekstPassend("?", cx'), "een gemiste vacht hoort een leeg haakje met een ? te tonen");
+  assert.ok(SPEL.includes('" van " + lijst.length + " vachten"'), "het rek hoort het aantal vachten van het totaal te tonen");
+  assert.ok(WINKEL.VACHTEN.length >= 8, "er horen meerdere vachten te zijn om te tonen");
+});
+
+test("5. de laden tonen elk hun eigen inhoud en je kunt ze openen en sluiten", () => {
+  assert.ok(SPEL.includes("function tekenLaden"), "spel.js hoort de laden te tekenen");
+  assert.ok(SPEL.includes("function laLijst"), "de laden horen hun inhoud te kennen");
+  for (const naam of ["Fossielen", "Munten", "Veren", "Kaartfragmenten"]) {
+    assert.ok(SPEL.includes(naam), `de la ${naam} hoort in de ladenkast te zitten`);
+  }
+  assert.ok(SPEL.includes("T.ladenOpen") && SPEL.includes("T.laOpen"),
+    "de open/dicht-stand van de laden hoort in de toestand");
+  assert.ok(SPEL.includes('hnaam === "kast"'), "een tik op de kast hoort de laden te openen");
+  assert.ok(SPEL.includes("oudeMunten") && SPEL.includes("veren()") && SPEL.includes("fossielen()"),
+    "de laden horen de echte verzamelingen te lezen");
+});
+
+test("6. de foto van je beste missie wordt vervangen door een betere", () => {
+  const api = laadExtra();
+  assert.strictEqual(typeof api.besteMissie, "function", "extra.js hoort de beste missie te kennen");
+  assert.strictEqual(api.besteMissie(), null, "zonder missies is er nog geen beste missie");
+  api.werkRecordsBij(5, 900, 40, 8, new Date(2027, 0, 2).getTime());
+  let b = api.besteMissie();
+  assert.strictEqual(b.missie, 5, "de beste missie is missie 5");
+  assert.strictEqual(b.score, 900, "met de hoogste score");
+  assert.ok(/^\d{2}-\d{2}-\d{4}$/.test(b.datum), `de datum hoort erbij, niet ${b.datum}`);
+  // Een slechtere missie vervangt de foto niet.
+  api.werkRecordsBij(6, 700, 50, 3, new Date(2027, 0, 3).getTime());
+  assert.strictEqual(api.besteMissie().missie, 5, "een lagere score vervangt de foto niet");
+  // Een betere missie vervangt de foto wel.
+  api.werkRecordsBij(9, 1500, 30, 12, new Date(2027, 0, 4).getTime());
+  b = api.besteMissie();
+  assert.strictEqual(b.missie, 9, "een betere missie vervangt de foto");
+  assert.strictEqual(b.score, 1500, "met de nieuwe score");
+  assert.ok(/^\d{2}-\d{2}-\d{4}$/.test(b.datum), "de nieuwe datum hoort erbij");
+  assert.ok(SPEL.includes("function tekenBesteMissieFoto"), "spel.js hoort de foto te tekenen");
+  assert.ok(SPEL.includes("T.fotoNieuw"), "het spel hoort te laten zien dat de foto vervangen is");
+  assert.ok(SPEL.includes("besteMissie"), "het huis hoort de beste missie op te halen");
 });

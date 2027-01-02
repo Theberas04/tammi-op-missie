@@ -62,10 +62,12 @@ SCHERMEN = [
     ("12-thuis", "thuis", None),
     ("12b-thuis-gevuld", "thuis", "thuisvol"),
     ("12c-thuis-ingericht", "thuis", "thuisinricht"),
+    ("12e-thuis-laden", "thuis", "thuisladen"),
     ("12d-inrichten", "inrichten", "inrichtenrijk"),
     ("13-tuin", "tuin", None),
     ("14-kleurplaten", "kleurplaten", None),
     ("15-meer", "meer", None),
+    ("15k-kalender", "kalender", "kalendervol"),
     ("15b-vondstenkaart", "vondstenkaart", "vondsten"),
     ("15c-vondstenkaart-leeg", "vondstenkaart", "vondstenleeg"),
     ("15d-weer", "weer", None),
@@ -201,6 +203,16 @@ ZET = {
     "inrichtenrijk": ("try { localStorage.removeItem('tammi.huis'); } catch (e) {} T.stand='inrichten'; var E = window.TammiExtra;"
                  " E.zetMeubelGekocht('raam'); E.zetMeubelGekocht('deurmat');"
                  " if (window.TammiVoortgang && window.TammiVoortgang.zetMunten) window.TammiVoortgang.zetMunten(9000);"),
+    "thuisladen": ("T.stand='thuis'; var E = window.TammiExtra;"
+                 " if (window.TammiVoortgang && window.TammiVoortgang.losCodes) window.TammiVoortgang.losCodes('TAMMI-STER');"
+                 " ['ammoniet','belemniet','haaientand','trilobiet'].forEach(function (n) { E.voegFossielToe(n); });"
+                 " ['duit','stuiver','gulden'].forEach(function (n) { E.voegOudeMuntToe(n); });"
+                 " ['roodborst','gaai','uil'].forEach(function (n) { E.voegVeerToe(n); });"
+                 " for (var i = 0; i < 6; i++) E.voegKaartfragmentToe(i);"
+                 " T.ladenOpen = true; T.laOpen = 0;"),
+    "kalendervol": ("T.stand='kalender'; var E = window.TammiExtra;"
+                 " E.markeerFeestdagenBeleefd(0);"
+                 " try { localStorage.setItem('tammi.feestdagen-beleefd', JSON.stringify({ 'Nieuwjaar':'01-01-2026', 'Zomerfeest':'21-06-2026' })); } catch (e) {}"),
     "oudekaart": ("T.stand='oudekaart'; var E = window.TammiExtra;"
                  " [0,1,2,3,4,10,11,12,20,21,30,40,41,42,43,44,45].forEach(function (i) { E.voegKaartfragmentToe(i); });"),
     "oudekaartheel": ("T.stand='oudekaart'; var E = window.TammiExtra;"

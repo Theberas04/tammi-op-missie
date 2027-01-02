@@ -217,6 +217,8 @@ function standen() {
     // v4.9: een opengeslagen gedicht in de bieb (popup over het scherm).
     { naam: "bieb-gedicht", zet: (T) => { T.stand = "bieb"; T.gedichtLees = 0; } },
     { naam: "vlinders" }, { naam: "training" }, { naam: "thuis" }, { naam: "tuin" },
+    { naam: "thuis-laden", zet: (T) => { T.stand = "thuis"; T.ladenOpen = true; T.laOpen = 0; } },
+    { naam: "kalender" },
     { naam: "inrichten" }, { naam: "vondstenkaart" }, { naam: "weer" }, { naam: "boeken" },
     { naam: "boeken-lezen", zet: (T) => { T.stand = "boeken"; T.boekOpen = { boek: true, titel: "De kikkerprins", scenes: ["Bij de oude plas zat een kikker. Elke keer als Tammi voorbij kwam, sprong hij een stukje mee. Hij leek iets te willen zeggen."], i: 0 }; } },
     { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
@@ -342,7 +344,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
 {
   const BEKENDE_STANDEN = new Set(["start", "missies", "spelen", "gehaald", "kast", "stats", "dagboek",
     "medailles", "schattenboek", "intro", "kaart", "sterrenkaart", "agenda", "bieb", "fossielen",
-    "vlinders", "training", "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records",
+    "vlinders", "training", "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records", "kalender",
     "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken",
     "stenen", "sterrenhemel", "boswinkel", "bewoners", "boswacht",
     "herinneringen",

@@ -1108,29 +1108,44 @@
       return {
         hoogsteScore: data.hoogsteScore | 0,
         hoogsteMissie: data.hoogsteMissie | 0,
+        hoogsteDatum: data.hoogsteDatum || "",
         snelsteSeconden: data.snelsteSeconden | 0,
         snelsteMissie: data.snelsteMissie | 0,
         meesteSchatten: data.meesteSchatten | 0,
         schattenMissie: data.schattenMissie | 0,
       };
     } catch (e) {
-      return { hoogsteScore: 0, hoogsteMissie: 0, snelsteSeconden: 0, snelsteMissie: 0, meesteSchatten: 0, schattenMissie: 0 };
+      return { hoogsteScore: 0, hoogsteMissie: 0, hoogsteDatum: "", snelsteSeconden: 0, snelsteMissie: 0, meesteSchatten: 0, schattenMissie: 0 };
     }
   }
   function bewaarRecords(data) {
     try { localStorage.setItem(S_RECORDS, JSON.stringify(data)); } catch (e) { /* niets */ }
   }
   // Werkt de records bij met de uitslag van deze missie (1-gebaseerde nummers).
-  function werkRecordsBij(missieNr, score, seconden, schatten) {
+  // `nu` is optioneel: het dagnummer dat bij de beste missie bewaard wordt (voor de
+  // foto aan de muur in Tammi's huis).
+  function werkRecordsBij(missieNr, score, seconden, schatten, nu) {
     var r = records();
     var veranderd = false;
-    if ((score | 0) > r.hoogsteScore) { r.hoogsteScore = score | 0; r.hoogsteMissie = missieNr | 0; veranderd = true; }
+    if ((score | 0) > r.hoogsteScore) {
+      r.hoogsteScore = score | 0;
+      r.hoogsteMissie = missieNr | 0;
+      r.hoogsteDatum = dagTekst(Math.floor((typeof nu === "number" ? nu : Date.now()) / 86400000));
+      veranderd = true;
+    }
     if ((seconden | 0) > 0 && (r.snelsteSeconden === 0 || (seconden | 0) < r.snelsteSeconden)) {
       r.snelsteSeconden = seconden | 0; r.snelsteMissie = missieNr | 0; veranderd = true;
     }
     if ((schatten | 0) > r.meesteSchatten) { r.meesteSchatten = schatten | 0; r.schattenMissie = missieNr | 0; veranderd = true; }
     if (veranderd) bewaarRecords(r);
     return r;
+  }
+  // Je beste missie: de missie met de hoogste score, met het nummer en de datum. Voor
+  // de foto aan de muur. Speel je later een betere missie, dan verandert deze.
+  function besteMissie() {
+    var r = records();
+    if (r.hoogsteScore <= 0 || r.hoogsteMissie <= 0) return null;
+    return { missie: r.hoogsteMissie, score: r.hoogsteScore, datum: r.hoogsteDatum || "eerder" };
   }
 
   // ---------------------------------------------------------------- seizoenen (ronde 4)
@@ -1187,6 +1202,41 @@
       weetje: "zingt zelfs in de winter, als de meeste andere vogels zwijgen." }
   };
   function seizoenDier(seizoen) { return SEIZOEN_DIER[seizoen] || SEIZOEN_DIER.zomer; }
+
+  // ---------------------------------------------------------------- v5.1: het licht per seizoen
+  // Het licht in de wereld verschilt per seizoen: in de winter staat de zon laag en
+  // bleek met lange schaduwen, in de zomer hoog en fel met korte schaduwen, in de
+  // lente zacht en in de herfst goudkleurig. De lucht- en schaduwkleuren horen erbij.
+  // De getallen staan hier (niet in spel.js) zodat een gewone proef kan natrekken dat
+  // elk seizoen echt een ander licht heeft. zonHoogte loopt van 0 (laag) naar 1 (hoog);
+  // schaduwLengte groeit als de zon lager staat; schaduwRichting schuift de schaduw op.
+  var SEIZOEN_LICHT = {
+    lente: {
+      naam: "Lente", uitleg: "zacht en gelijkmatig licht",
+      zonHoogte: 0.60, schaduwLengte: 1.15, schaduwRichting: 0.55, schaduwSterkte: 0.20,
+      schaduwKleur: [30, 52, 26], lucht: [214, 236, 202], luchtSterkte: 0.15,
+      gloed: [255, 244, 214], gloedSterkte: 0.05
+    },
+    zomer: {
+      naam: "Zomer", uitleg: "hoog en fel licht",
+      zonHoogte: 0.95, schaduwLengte: 0.55, schaduwRichting: 0.0, schaduwSterkte: 0.26,
+      schaduwKleur: [26, 40, 18], lucht: [255, 246, 206], luchtSterkte: 0.13,
+      gloed: [255, 236, 168], gloedSterkte: 0.11
+    },
+    herfst: {
+      naam: "Herfst", uitleg: "goudkleurig licht",
+      zonHoogte: 0.45, schaduwLengte: 1.45, schaduwRichting: -0.7, schaduwSterkte: 0.24,
+      schaduwKleur: [58, 38, 14], lucht: [246, 214, 150], luchtSterkte: 0.19,
+      gloed: [255, 196, 110], gloedSterkte: 0.10
+    },
+    winter: {
+      naam: "Winter", uitleg: "laag en bleek licht met lange schaduwen",
+      zonHoogte: 0.18, schaduwLengte: 2.00, schaduwRichting: -1.0, schaduwSterkte: 0.30,
+      schaduwKleur: [40, 52, 70], lucht: [212, 226, 242], luchtSterkte: 0.22,
+      gloed: [220, 232, 246], gloedSterkte: 0.06
+    }
+  };
+  function seizoenLicht(seizoen) { return SEIZOEN_LICHT[seizoen] || SEIZOEN_LICHT.zomer; }
   // De volgorde van de gedichten: het gedicht van het huidige seizoen staat vooraan.
   function gedichtenOrde(seizoen) {
     var s = SEIZOENEN.indexOf(seizoen) >= 0 ? seizoen : "zomer";
@@ -1755,6 +1805,30 @@
       }
     }
     return beste;
+  }
+
+  // ---------------------------------------------------------------- v5.1: welke feesten je meemaakte
+  // Voor de kalender: hou per feestdag bij of je hem al hebt meegemaakt (dus op die
+  // dag echt in het spel was). De datum erbij komt in dezelfde vorm als dagTekst.
+  var FEEST_BELEEFD = "tammi.feestdagen-beleefd";
+  function feestdagenBeleefd() {
+    try {
+      var data = JSON.parse(localStorage.getItem(FEEST_BELEEFD) || "{}");
+      return (data && typeof data === "object") ? data : {};
+    } catch (e) { return {}; }
+  }
+  function feestdagBeleefd(naam) { return !!feestdagenBeleefd()[naam]; }
+  // Kijkt of het vandaag feest is en onthoudt dat (één keer per feestdag). Geeft de map terug.
+  function markeerFeestdagenBeleefd(nu) {
+    var vandaag = typeof nu === "number" ? nu : Date.now();
+    var opDag = feestOpDag(vandaag);
+    if (!opDag) return feestdagenBeleefd();
+    var map = feestdagenBeleefd();
+    if (!map[opDag.naam]) {
+      map[opDag.naam] = dagTekst(Math.floor(vandaag / 86400000));
+      try { localStorage.setItem(FEEST_BELEEFD, JSON.stringify(map)); } catch (e) { /* niets */ }
+    }
+    return map;
   }
 
   // ---------------------------------------------------------------- personages (ronde 9)
@@ -2717,6 +2791,8 @@
     SEIZOEN_UITZICHT: SEIZOEN_UITZICHT,
     SEIZOEN_DIER: SEIZOEN_DIER,
     seizoenDier: seizoenDier,
+    SEIZOEN_LICHT: SEIZOEN_LICHT,
+    seizoenLicht: seizoenLicht,
     gedichtenOrde: gedichtenOrde,
     GEDICHTEN: GEDICHTEN,
     gedichtenLijst: gedichtenLijst,
@@ -2744,6 +2820,7 @@
     bosboomStadium: bosboomStadium,
     records: records,
     werkRecordsBij: werkRecordsBij,
+    besteMissie: besteMissie,
     // Ronde 4: seizoenen, verzamelingen, bos-tuin en de trofeeenkast.
     maandIndex: maandIndex,
     isWinter: isWinter,
@@ -2797,6 +2874,9 @@
     paasDatum: paasDatum,
     feestOpDag: feestOpDag,
     volgendeFeest: volgendeFeest,
+    feestdagenBeleefd: feestdagenBeleefd,
+    feestdagBeleefd: feestdagBeleefd,
+    markeerFeestdagenBeleefd: markeerFeestdagenBeleefd,
     // Ronde 9: de personages met een eigen stem, het dagboek van de boswachter en de
     // kleine verzoeken.
     PERSONAGES: PERSONAGES,

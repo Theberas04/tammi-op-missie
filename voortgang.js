@@ -211,6 +211,17 @@
       haal: function (s) { return !!s.seizoen && (s.seizoen.herfst | 0) >= 50; } },
     { naam: "badge-winter", titel: "Winterbadge", uitleg: "50 missies in de winter",
       haal: function (s) { return !!s.seizoen && (s.seizoen.winter | 0) >= 50; } },
+    // v5.1: één medaille per meegemaakt seizoen, plus eentje voor alle vier samen.
+    { naam: "seizoen-lente", titel: "Lenteganger", uitleg: "speel mee in de lente",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.lente | 0) >= 1; } },
+    { naam: "seizoen-zomer", titel: "Zomerganger", uitleg: "speel mee in de zomer",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.zomer | 0) >= 1; } },
+    { naam: "seizoen-herfst", titel: "Herfstganger", uitleg: "speel mee in de herfst",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.herfst | 0) >= 1; } },
+    { naam: "seizoen-winter", titel: "Winterganger", uitleg: "speel mee in de winter",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.winter | 0) >= 1; } },
+    { naam: "heel-jaar", titel: "Het hele jaar door", uitleg: "speel in alle vier seizoenen",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.lente | 0) >= 1 && (s.seizoen.zomer | 0) >= 1 && (s.seizoen.herfst | 0) >= 1 && (s.seizoen.winter | 0) >= 1; } },
     // Ronde 4: de eindbaas en de paaseieren.
     { naam: "eindbaas-verslagen", titel: "Eindbaas verslagen", uitleg: "versla de schaduwwolf",
       haal: function (s) { return !!s.eindbaas; } },

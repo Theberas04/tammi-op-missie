@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-5.0.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-5.1.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,31 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 5.1.0 — het jaar rond en je eigen plek
+
+Zes verdiepingen die het bos door het jaar heen laten leven en Tammi's huis voller maken.
+
+* **1. Licht dat per seizoen anders valt.** In de winter staat de zon laag en bleek met lange
+  schaduwen, in de zomer hoog en fel met korte schaduwen, in de lente zacht en in de herfst
+  goudkleurig. De kleur van de lucht én van de schaduwen verandert mee: elke boom, rots en zelfs
+  Tammi werpt een andere schaduw in elk seizoen.
+* **2. Een medaille per meegemaakt seizoen.** Speel je mee in de lente, zomer, herfst of winter,
+  dan krijg je voor dat seizoen een medaille (met de datum erbij op de medaillemuur). Haal je alle
+  vier, dan komt daar de medaille **Het hele jaar door** bij.
+* **3. De kalender.** Achter **Meer** staat nu een echte kalender: het hele jaar met de twaalf
+  maanden als vakken, elk in de kleur van zijn seizoen en met de feestdagen erin. Elke feestdag
+  staat eronder met de datum, de naam, een korte uitleg en een vinkje of je hem al meemaakte.
+  Bovenaan lees je welke feestdag het eerst komt en hoeveel dagen het nog duurt.
+* **4. Een haakje voor elke vacht.** In Tammi's huis hangt aan een houten rek een haakje voor
+  **elke** vacht: die je bezit hangt eraan in zijn eigen kleur, de vachten die je nog mist hebben
+  een leeg haakje met een vraagteken. Zo zie je in één oogopslag hoeveel je er al hebt.
+* **5. Laden die je echt kunt opendoen.** De kast heeft laden: tik er een open en je ziet wat
+  erin ligt — je fossielen in de ene, je munten in de andere, je veren in de derde en je
+  kaartfragmenten in de vierde. Tik nog eens om hem weer te sluiten.
+* **6. Een foto van je beste missie.** Je beste missie (de hoogste score) hangt als een getekend
+  fotolijstje aan de muur, met het missienummer, de score en de datum. Speel je later een betere
+  missie, dan wordt de foto vervangen — en zie je even dat hij nieuw is.
 
 ## Wat is nieuw in 5.0.0 — geluid en muziek als sfeer: acht verdiepingen
 
