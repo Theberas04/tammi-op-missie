@@ -2368,17 +2368,23 @@
   function tekenGehaald() {
     s.fillStyle = "rgba(14,26,14,0.55)"; s.fillRect(0, 0, DB, DH);
     s.fillStyle = "#f2f6ea";
-    rond(DB / 2, DH / 2 - 6, 125, 104, 16); s.fill();
+    // Het vak is ruim genoeg voor alle regels én de knop eronder; anders valt de
+    // laatste regel (munten, medaille of het weetje) buiten het vak of achter de knop.
+    var vakBreed = Math.min(150, DB / 2 - 16);
+    rond(DB / 2, DH / 2 - 6, vakBreed, 156, 16); s.fill();
     var laatste = T.mi >= MISSIES.length - 1;
-    tekst(laatste ? "Alle missies gehaald!" : "Missie gehaald!", DB / 2, DH / 2 - 80, 28, "#20401f", 800, "center");
+    tekst(laatste ? "Alle missies gehaald!" : "Missie gehaald!", DB / 2, DH / 2 - 132, 28, "#20401f", 800, "center");
     // de sterren voor deze missie
     var sterren = sterrenVoor(MISSIES[T.mi], T.tijd);
-    if (sterren > 0) tekenSterren(DB / 2, DH / 2 - 44, sterren, 13);
-    tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 - 12, 17, "#3c5a37", 600, "center");
+    if (sterren > 0) tekenSterren(DB / 2, DH / 2 - 98, sterren, 13);
+    tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 - 68, 17, "#3c5a37", 600, "center");
     var beste = Math.max(besteScoreVan(T.mi), T.score);
-    if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 + 10, 12, "#5a7755", 600, "center");
-    if (T.tijdsBonus && T.tijdsBonus > 0) tekst("Tijdsbonus +" + T.tijdsBonus, DB / 2, DH / 2 + 30, 14, "#a8761c", 800, "center");
-    if (T.verdient > 0) tekst("+" + T.verdient + " munten", DB / 2, DH / 2 + (T.tijdsBonus ? 48 : 30), 14, "#a8761c", 800, "center");
+    if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 - 44, 12, "#5a7755", 600, "center");
+    // De regels onder elkaar: tijd, munten, dan wat er bijzonders gebeurde. Ze
+    // schuiven mee zodat er nooit iets over elkaar heen valt.
+    var regelY = DH / 2 - 22;
+    if (T.tijdsBonus && T.tijdsBonus > 0) { tekst("Tijdsbonus +" + T.tijdsBonus, DB / 2, regelY, 14, "#a8761c", 800, "center"); regelY += 21; }
+    if (T.verdient > 0) { tekst("+" + T.verdient + " munten", DB / 2, regelY, 14, "#a8761c", 800, "center"); regelY += 21; }
     // Wat er deze missie bijzonders gebeurde: een record, de reeks, een medaille.
     var nieuw = (T.nieuweMedailles || []).slice(0, 2);
     var extra = [];
@@ -2387,24 +2393,31 @@
     if (T.reeks && T.reeks.vacht) extra.push("sterrenvacht verdiend");
     for (var nm = 0; nm < nieuw.length; nm++) extra.push("medaille: " + nieuw[nm].titel);
     if (extra.length) {
-      tekstPassend(extra.join("  .  "), DB / 2, DH / 2 + 52, 12, "#8a6a12", 700, 232);
+      tekstPassend(extra.join("  .  "), DB / 2, regelY, 12, "#8a6a12", 700, 240);
+      regelY += 18;
     }
 
-    // 2. Weetje kaartje: willekeurig bosfeitje na elke missie
-    if (window.TammiExtra && window.TammiExtra.WEETJES && window.TammiExtra.WEETJES.length > 0) {
+    var dialoog = T.dialoogActief && T.dialoogKeuze === null;
+
+    // 2. Weetje kaartje: willekeurig bosfeitje na elke missie. Niet tijdens de
+    // dialoogkeuze: dan is er geen ruimte en vraagt de keuze alle aandacht.
+    if (!dialoog && window.TammiExtra && window.TammiExtra.WEETJES && window.TammiExtra.WEETJES.length > 0) {
       var weetjeLijst = window.TammiExtra.WEETJES;
       var weetjeTekst = weetjeLijst[T.mi % weetjeLijst.length];
-      var wY = DH / 2 + 62;
-      s.fillStyle = "rgba(240,248,232,0.85)";
-      rond(DB / 2, wY, DB / 2 - 20, 22, 10); s.fill();
+      // Het kaartje zakt mee als er al veel regels boven staan, zodat het de
+      // munten- of medaillerregel nooit overlapt.
+      var wY = Math.max(DH / 2 + 48, regelY + 22);
+      var wBreed = vakBreed - 12;
+      s.fillStyle = "rgba(240,248,232,0.95)";
+      rond(DB / 2, wY, wBreed, 20, 10); s.fill();
       s.strokeStyle = "rgba(52,90,44,0.3)"; s.lineWidth = 1;
-      rond(DB / 2, wY, DB / 2 - 20, 22, 10); s.stroke();
-      tekstPassend("Wist je dat: " + weetjeTekst, DB / 2, wY + 5, 9, "#3c5a37", 500, DB - 56);
+      rond(DB / 2, wY, wBreed, 20, 10); s.stroke();
+      tekstPassend("Wist je dat: " + weetjeTekst, DB / 2, wY + 4, 9, "#3c5a37", 500, wBreed * 2 - 20);
     }
 
-    // 4. Oorkonde popup (als hoofdstuk voltooid)
+    // 4. Oorkonde popup (als hoofdstuk voltooid) — boven het vak, zodat hij niets dekt
     if (T.oorkonde) {
-      var oY = DH / 2 - 130;
+      var oY = DH / 2 - 178;
       s.fillStyle = "rgba(233,169,60,0.95)";
       rond(DB / 2, oY, 140, 30, 14); s.fill();
       s.strokeStyle = "#a8761a"; s.lineWidth = 2;
@@ -2414,19 +2427,19 @@
     }
 
     // 6. Dialoogkeuze (bij elke 50e missie)
-    if (T.dialoogActief && T.dialoogKeuze === null) {
+    if (dialoog) {
       var ds = dialoogKnopSnel(), dv = dialoogKnopVerken();
+      tekst("Maak een keuze:", DB / 2, DH / 2 + 44, 12, "#3c5a37", 600, "center");
       s.fillStyle = "#2e6b2a";
       rond(ds.x, ds.y, ds.b / 2, ds.h / 2, 12); s.fill();
       tekst("Snel verder  +5 munten", ds.x, ds.y + 6, 14, "#fff", 700, "center");
       s.fillStyle = "#4a6e28";
       rond(dv.x, dv.y, dv.b / 2, dv.h / 2, 12); s.fill();
       tekst("Verken het bos  +1 ster", dv.x, dv.y + 6, 14, "#fff", 700, "center");
-      tekst("Maak een keuze:", DB / 2, DH / 2 + 62, 11, "#3c5a37", 600, "center");
     } else {
       s.fillStyle = "#2e6b2a";
-      rond(DB / 2, DH / 2 + 78, 140, 24, 13); s.fill();
-      tekst(laatste ? "Afronden" : "Volgende missie", DB / 2, DH / 2 + 86, 18, "#fff", 700, "center");
+      rond(DB / 2, DH / 2 + 108, 140, 24, 13); s.fill();
+      tekst(laatste ? "Afronden" : "Volgende missie", DB / 2, DH / 2 + 116, 18, "#fff", 700, "center");
     }
 
     // 3. Geheime brief popup (bovenop de rest)
