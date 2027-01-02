@@ -60,6 +60,7 @@ SCHERMEN = [
     ("10c-medailles-laatste", "medailles", "medailleslaatste"),
     ("11-trofeeen", "trofeeen", None),
     ("12-thuis", "thuis", None),
+    ("12b-thuis-gevuld", "thuis", "thuisvol"),
     ("13-tuin", "tuin", None),
     ("14-kleurplaten", "kleurplaten", None),
     ("15-meer", "meer", None),
@@ -82,6 +83,12 @@ ZET = {
               "Tammi nog moest vinden.'}];"),
     "medailles2": "T.stand='medailles'; T.medaillePagina=1;",
     "medailleslaatste": "T.stand='medailles'; T.medaillePagina=99;",
+    "thuisvol": ("T.stand='thuis';"
+                 " var E = window.TammiExtra;"
+                 " for (var i = 0; i < 8; i++) E.voegKaartfragmentToe(i);"
+                 " ['ammoniet','belemniet','haaientand','trilobiet'].forEach(function (n) { E.voegFossielToe(n); });"
+                 " ['citroenvlinder','dagpauwoog','atalanta','kleine vos','koolwitje'].forEach(function (n) { E.voegVlinderToe(n); });"
+                 " for (var w = 0; w < 11; w++) E.voegWoordstempelToe(w);"),
 }
 
 
