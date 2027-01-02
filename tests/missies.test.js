@@ -598,3 +598,19 @@ test("de schil bewaart munten, vachten en spullen", () => {
     assert.ok(SCHIL.includes(fn + ":"), `de schil hoort ${fn} aan te bieden`);
   }
 });
+
+test("de mastercode TAMMI-ALLES blijft altijd werken", () => {
+  // De mastercode is de cadeaucode waarmee je alles in één keer ontgrendelt. Hij
+  // mag niet eenmalig zijn: anders zegt de app na het eerste gebruik "al gebruikt"
+  // en kun je niets meer ontgrendelen.
+  assert.ok(SCHIL.includes('code: "TAMMI-ALLES"'), "TAMMI-ALLES hoort te bestaan");
+  assert.ok(/\{ code: "TAMMI-ALLES",\s*soort: "alles"/.test(SCHIL),
+    "TAMMI-ALLES hoort de mastercode (soort alles) te zijn");
+  assert.ok(SCHIL.includes('gevonden.soort !== "alles"'),
+    "de mastercode hoort niet eenmalig te zijn (soort 'alles' uitgezonderd)");
+  assert.ok(SCHIL.includes('gevonden.soort !== "munten"'),
+    "muntencodes blijven herhaalbaar");
+  // En hij hoort ook de verjaardagsvacht mee te geven.
+  assert.ok(/\[.*"verjaardag"\s*\]/.test(SCHIL),
+    "TAMMI-ALLES hoort ook de verjaardagsvacht te geven");
+});

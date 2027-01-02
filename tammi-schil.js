@@ -433,8 +433,10 @@
   function losCodes(ingevoerd) {
     var gevonden = vindCode(ingevoerd);
     if (!gevonden) return { ok: false, tekst: "Onbekende code. Probeer het opnieuw." };
-    // Eénmalige codes (niet 'munten') mogen maar één keer gebruikt worden.
-    var eenmalig = gevonden.soort !== "munten";
+    // Eénmalige codes (geen munten en niet de mastercode) mogen maar één keer
+    // gebruikt worden. De mastercode TAMMI-ALLES (en TAMMI-FAMILIE) blijft altijd
+    // werken: dat is de code waarmee je alles in één keer ontgrendelt.
+    var eenmalig = gevonden.soort !== "munten" && gevonden.soort !== "alles";
     if (eenmalig && codeAlGebruikt(gevonden.code)) return { ok: false, tekst: "Deze code is al gebruikt." };
 
     var berichten = [gevonden.tekst];
@@ -447,7 +449,7 @@
     }
     if (gevonden.soort === "vacht" || gevonden.soort === "alles") {
       var teGevenVachten = gevonden.soort === "alles"
-        ? ["goud", "sneeuw", "schaduw", "bos", "zonsondergang", "sterrenvacht"]
+        ? ["goud", "sneeuw", "schaduw", "bos", "zonsondergang", "sterrenvacht", "verjaardag"]
         : [gevonden.waarde];
       for (var v = 0; v < teGevenVachten.length; v++) {
         var vn = teGevenVachten[v];
