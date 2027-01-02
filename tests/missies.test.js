@@ -836,6 +836,16 @@ test("het trainingsschema kent zeven dagen en wordt bewaard", () => {
   assert.ok(SPEL.includes('T.stand === "training"'), "het trainingsscherm hoort een eigen stand te hebben");
 });
 
+test("de uitgebreide proef: alle formaten, alle teksten, tikken en gegevens", () => {
+  // Deze proef is zwaar: hij tekent alle schermen op tien formaten, gooit er elke
+  // verhaaltekst, brief, elk weetje en elke notitie door, tikt op een raster over
+  // elk scherm en probeert lege en beschadigde opslag uit.
+  const { execFileSync } = require("node:child_process");
+  const uit = execFileSync(process.execPath,
+    [path.join(WORTEL, "tools", "proef-uitgebreid.js")], { encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
+  assert.ok(uit.includes("Alles in orde"), "de uitgebreide proef meldt een probleem:\n" + uit);
+});
+
 test("de indeling van elk scherm klopt op elk schermformaat", () => {
   // Deze proef tekent alle eenentwintig schermen op zes schermformaten en kijkt of
   // er tekst over tekst valt, of tekst van het scherm loopt, en of de knoppen van
@@ -844,6 +854,20 @@ test("de indeling van elk scherm klopt op elk schermformaat", () => {
   const uit = execFileSync(process.execPath,
     [path.join(WORTEL, "tools", "controleer-indeling.js")], { encoding: "utf8" });
   assert.ok(uit.includes("Alles in orde"), "de indelingcontrole meldt een probleem:\n" + uit);
+});
+
+test("een fout in het tekenen mag de tekenlus niet stilzetten", () => {
+  // Zonder vangnet stopt de lus voorgoed zodra er één fout optreedt: het doek
+  // blijft leeg en er komt nooit meer een beeld. Dat is precies wat er gebeurde
+  // toen de bosbodem ontbrak.
+  const lus = SPEL.slice(SPEL.indexOf("function stap("), SPEL.indexOf("var stappen = 0;"));
+  assert.ok(/try \{/.test(lus) && /\} catch /.test(lus),
+    "de tekenlus hoort het tekenen in een try/catch te zetten");
+  const naVangnet = lus.slice(lus.indexOf("} catch"));
+  assert.ok(naVangnet.includes("requestAnimationFrame(stap)"),
+    "het plannen van het volgende beeld hoort buiten het vangnet te staan");
+  assert.ok(SPEL.includes("if (T.bodem) s.drawImage(T.bodem, 0, 0)"),
+    "de bosbodem hoort alleen getekend te worden als hij bestaat");
 });
 
 test("de mini-spelletjes zijn eruit gehaald, de natuur is er nog", () => {

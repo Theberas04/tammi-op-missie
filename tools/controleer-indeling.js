@@ -83,6 +83,7 @@ function maakContext(DB, DH) {
     },
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
+    createPattern: () => ({}),
     measureText: (t) => ({ width: maatVan(ctx.font) * 0.55 * String(t).length }),
     getImageData: () => ({ data: new Uint8ClampedArray(4) }),
     putImageData() {}, canvas: { width: DB, height: DH },
@@ -126,6 +127,9 @@ function laadSpel(DB, DH) {
   let rAF = null;
   const opslag = {};
   const canvas = { width: DB, height: DH, style: {}, dataset: {},
+    setAttribute() {}, getAttribute: () => null, removeAttribute() {},
+    appendChild(c) { return c; }, removeChild() {}, remove() {}, focus() {}, blur() {},
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false },
     getContext: () => maakContext(DB, DH), addEventListener() {}, setPointerCapture() {},
     getBoundingClientRect: () => ({ left: 0, top: 0, width: DB, height: DH }), toDataURL: () => "" };
   const doc = {
@@ -164,6 +168,7 @@ function laadSpel(DB, DH) {
       createBiquadFilter: () => ({ connect() {}, frequency: {}, Q: {}, type: "" }),
       destination: {}, currentTime: 0, state: "running", resume() {}, sampleRate: 44100 }; },
     alert() {}, confirm: () => true, prompt: () => null,
+    addEventListener() {}, removeEventListener() {}, dispatchEvent() {},
     location: { href: "https://x/assets/index.html", pathname: "/assets/index.html", search: "",
       hash: "", protocol: "https:", origin: "https://x" },
     screen: { width: DB, height: DH },
@@ -174,7 +179,7 @@ function laadSpel(DB, DH) {
   };
   z.window = z; z.globalThis = z; z.self = z;
   const ctx = vm.createContext(z);
-  for (const b of ["beelden.js", "winkel.js", "voortgang.js", "instellingen.js", "extra.js", "geluid.js", "spel.js"]) {
+  for (const b of ["instellingen.js", "extra.js", "voortgang.js", "winkel.js", "geluid.js", "tammi-schil.js", "beelden.js", "spel.js"]) {
     vm.runInContext(fs.readFileSync(path.join(map, b), "utf8"), ctx, { filename: b });
   }
   return { op: z.TammiOpname, doek: () => ({ b: doekB, h: doekH }),

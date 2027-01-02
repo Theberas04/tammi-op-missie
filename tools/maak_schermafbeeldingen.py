@@ -1,0 +1,183 @@
+#!/usr/bin/env python3
+"""Schermafbeeldingen van Tammi op missie maken met een echte browser.
+
+Start de meegeleverde Chromium (met de losse bibliotheken uit ~/.local/lib), opent
+het spel op een telefoonformaat, zet het scherm klaar en legt het vast.
+
+Gebruik:
+    python3 tools/maak-schermafbeeldingen.py [url] [uitmap]
+
+Standaard url http://127.0.0.1:8199/index.html en uitmap /tmp/tammi-beelden.
+"""
+import base64
+import http.client
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.request
+
+sys.path.insert(0, os.path.expanduser("~/tools"))
+from cdp import CDP  # noqa: E402
+
+
+def chromium_pad():
+    basis = os.path.expanduser("~/.hermes/tools")
+    kandidaten = sorted(
+        os.path.join(basis, d, "chrome-linux64", "chrome")
+        for d in os.listdir(basis) if d.startswith("chromium-")
+    )
+    for pad in reversed(kandidaten):
+        if os.path.exists(pad):
+            return pad
+    raise SystemExit("geen Chromium gevonden onder ~/.hermes/tools")
+
+
+def nieuwe_tab(poort, url="about:blank"):
+    """Een lege tab openen. Chrome 111+ eist PUT, geen GET."""
+    verbinding = http.client.HTTPConnection("127.0.0.1", poort, timeout=10)
+    verbinding.request("PUT", f"/json/new?{url}")
+    antwoord = verbinding.getresponse()
+    return json.loads(antwoord.read().decode())
+
+
+# De schermen die vastgelegd worden, met dezelfde toestand als in de proeven.
+SCHERMEN = [
+    ("01-menu", "start", None),
+    ("02-kast", "kast", None),
+    ("03-statistieken", "stats", None),
+    ("04-missies", "missies", None),
+    ("05-gehaald", "gehaald", "gehaald"),
+    ("06-verhaal", "gehaald", "verhaal"),
+    ("07-brief", "gehaald", "brief"),
+    ("08-keuze", "gehaald", "keuze"),
+    ("09-droom", "gehaald", "droom"),
+    ("10-medailles", "medailles", None),
+    ("11-trofeeen", "trofeeen", None),
+    ("12-thuis", "thuis", None),
+    ("13-tuin", "tuin", None),
+    ("14-kleurplaten", "kleurplaten", None),
+    ("15-meer", "meer", None),
+    ("16-spelen", "spelen", None),
+]
+
+ZET = {
+    "gehaald": "T.stand='gehaald'; T.gedaan=25; T.totaal=25; T.score=4000; T.schatten=25;",
+    "verhaal": ("T.stand='gehaald'; T.verhaalWacht=[{soort:'scene', titel:'De gevallen beuk', "
+                "tekst:'Een oude beuk was over het pad gevallen, omgevallen in de storm van gisteren. "
+                "Tammi kroop eronderdoor om te kijken wat er lag en vond een spoor in het natte mos. "
+                "Ze volgde het tot aan de rand van het bos, waar het ophield bij een oude steen.'}];"),
+    "brief": ("T.stand='gehaald'; T.briefPopup={tekst:'Je hebt het bos helemaal doorzocht. "
+              "Gefeliciteerd, Tammi. Het bos zal je nooit vergeten. - Het bos zelf.'};"),
+    "keuze": ("T.stand='gehaald'; T.verhaalWacht=[{soort:'tweedeling', titel:'De tweedeling', "
+              "vraag:'De vos biedt aan zijn geheime plekken te delen. Wat doet Tammi?', "
+              "opties:[{label:'vertrouw de vos'},{label:'blijf op je hoede'}]}];"),
+    "droom": ("T.stand='gehaald'; T.verhaalWacht=[{soort:'droom', titel:'Tammi\\'s droom', "
+              "tekst:'In de droom gaf de maan licht en de sterren fluisterden namen van plekken die "
+              "Tammi nog moest vinden.'}];"),
+}
+
+
+def main():
+    url = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8199/index.html"
+    uitmap = sys.argv[2] if len(sys.argv) > 2 else "/tmp/tammi-beelden"
+    os.makedirs(uitmap, exist_ok=True)
+
+    chrome = chromium_pad()
+    profiel = tempfile.mkdtemp(prefix="tammi-chroom-")
+    omgeving = dict(os.environ)
+    omgeving["LD_LIBRARY_PATH"] = ":".join([
+        os.path.expanduser("~/.local/lib"),
+        os.path.expanduser("~/.local/chromelibs/root/usr/lib/x86_64-linux-gnu"),
+        os.path.expanduser("~/.local/chromedeps/root/usr/lib/x86_64-linux-gnu"),
+        omgeving.get("LD_LIBRARY_PATH", ""),
+    ])
+    omgeving["FONTCONFIG_FILE"] = os.path.expanduser("~/.local/fontconfig/fonts.conf")
+
+    proces = subprocess.Popen([
+        chrome, "--headless=new", "--remote-debugging-port=0",
+        f"--user-data-dir={profiel}", "--no-sandbox", "--disable-gpu",
+        "--disable-dev-shm-usage", "--hide-scrollbars", "about:blank",
+    ], env=omgeving, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    poortbestand = os.path.join(profiel, "DevToolsActivePort")
+    for _ in range(60):
+        if os.path.exists(poortbestand):
+            break
+        time.sleep(0.25)
+    with open(poortbestand) as f:
+        poort = int(f.readline().strip())
+    print(f"Chromium op poort {poort}")
+
+    tab = nieuwe_tab(poort)
+    b = CDP(tab["webSocketDebuggerUrl"])
+    b.call("Page.enable")
+    b.call("Emulation.setDeviceMetricsOverride", width=412, height=915,
+           deviceScaleFactor=2, mobile=True)
+    b.call("Page.navigate", url=url)
+    b.wacht(2.5)
+
+    # Het spel blijft op het laadscherm staan tot het klaar is met laden. Een tik
+    # na vijf seconden dwingt dat af (zo staat het ook in de code van het spel).
+    klaar = b.js("window.TammiOpname.klaar ? window.TammiOpname.klaar() : null")
+    if klaar is False:
+        b.wacht(3.5)
+        for _ in range(4):
+            if b.js("window.TammiOpname.klaar()"):
+                break
+            for soort in ("mousePressed", "mouseReleased"):
+                b.call("Input.dispatchMouseEvent", type=soort, x=8, y=8, button="left",
+                       clickCount=1, pointerType="touch")
+            b.wacht(1.0)
+    print("klaar met laden:", b.js("window.TammiOpname.klaar()"))
+
+    titel = b.js("document.title")
+    doek = b.js("(() => { const c = document.querySelector('canvas');"
+                " return c ? c.width + 'x' + c.height : 'geen'; })()")
+    print(f"titel={titel!r} doek={doek}")
+    if not b.js("typeof window.TammiOpname === 'object'"):
+        raise SystemExit("het spel is niet geladen")
+    print("vulling:", b.js("(() => { const c = document.querySelector('canvas');"
+                           " const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height).data;"
+                           " let som = 0; for (let i = 0; i < d.length; i += 4000) som += d[i] + d[i+1] + d[i+2];"
+                           " return som; })()"))
+
+    gemaakt = []
+    gestart = False
+    b.js("window.__fouten = []; window.addEventListener('error', e => window.__fouten.push("
+         "String(e.message) + ' @' + e.lineno));")
+    for naam, stand, toestand in SCHERMEN:
+        # De schermen na een missie (gehaald, spelen) hebben de bosbodem nodig die
+        # bij het beginnen van een missie gemaakt wordt. Zonder die bodem zou het
+        # scherm leeg blijven.
+        if stand in ("gehaald", "spelen") and not gestart:
+            b.js("window.TammiOpname.start(0)")
+            b.wacht(0.8)
+            gestart = True
+        zet = ZET.get(toestand or "", f"T.stand='{stand}';") if toestand else f"T.stand='{stand}';"
+        b.js("window.__fouten = [];")
+        b.js("(() => { const T = window.TammiOpname.stand(); T.briefPopup = null;"
+             " T.verhaalWacht = null; T.reeksTrofee = 0; " + zet + " return T.stand; })()")
+        b.wacht(0.45)
+        pad = os.path.join(uitmap, naam + ".png")
+        b.schermafbeelding(pad)
+        gemaakt.append(pad)
+        fouten = b.js("JSON.stringify(window.__fouten || [])")
+        vulling = b.js("(() => { const c = document.querySelector('canvas');"
+                       " const g = c.getContext('2d'); const d = g.getImageData(0, 0, c.width, c.height).data;"
+                       " let som = 0; for (let i = 0; i < d.length; i += 4000) som += d[i] + d[i+1] + d[i+2];"
+                       " return som; })()")
+        print(f"  {pad}  stand={stand} vulling={vulling} fouten={fouten}")
+
+    b.call("Page.close")
+    proces.terminate()
+    proces.wait(timeout=10)
+    shutil.rmtree(profiel, ignore_errors=True)
+    print(f"{len(gemaakt)} schermafbeeldingen in {uitmap}")
+
+
+if __name__ == "__main__":
+    main()

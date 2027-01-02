@@ -177,6 +177,18 @@
     s.textAlign = "left"; s.textBaseline = "alphabetic";
     s.fillStyle = kleur; s.fillText(t, x, y);
   }
+  // Zelfde als tekstPassend, maar rechts uitgelijnd: voor waarden die tegen de
+  // rechterrand van een rij staan en niet over het label mogen lopen.
+  function tekstRechtsPassend(t, x, y, maat, kleur, dik, maxBreedte) {
+    var mt = maat;
+    s.font = (dik || 600) + " " + mt + "px system-ui, Segoe UI, Roboto, sans-serif";
+    while (mt > 9 && s.measureText(t).width > maxBreedte) {
+      mt -= 1;
+      s.font = (dik || 600) + " " + mt + "px system-ui, Segoe UI, Roboto, sans-serif";
+    }
+    s.textAlign = "right"; s.textBaseline = "alphabetic";
+    s.fillStyle = kleur; s.fillText(t, x, y);
+  }
   // Berekent in welke regels een tekst past, zonder te tekenen. Nodig om de
   // hoogte van een kaartje te bepalen voordat het getekend wordt.
   function wikkelRegels(t, maat, dik, maxBreedte) {
@@ -1839,7 +1851,7 @@
     s.save();
     s.translate(-cx + schudx, -cy + schudy);
 
-    s.drawImage(T.bodem, 0, 0);
+    if (T.bodem) s.drawImage(T.bodem, 0, 0);
 
     // Diep-bos-zone en labyrint-hagen liggen op de bodem.
     if (T.diep) tekenDiepZone();
@@ -2415,7 +2427,7 @@
   // De kaartknop in de hoek. De hoogte schaalt mee met het scherm: op een kort
   // scherm botste de vaste plek (72) met de titel van het 'missie gehaald'-scherm.
   function kaartKnopRect() {
-    var y = Math.max(54, Math.round(DH * 0.12)) - 16;
+    var y = Math.max(10, Math.round(DH * 0.09)) - 16;
     return { x: DB - 28 - 16, y: y, b: 32, h: 32 };
   }
   function kaartKnopGeraakt(p) { return inTegel(kaartKnopRect(), p); }
@@ -2558,7 +2570,12 @@
     });
   }
   function hoofdstukTegels() { return hoofdstukRijen(); }
-  function missieTegels() { return raster(PER_HOOFDSTUK, 5, rasterBoven(), rasterOnder()); }
+  function missieTegels() {
+    // Op een kort scherm gebruikt de kop twee regels en zakt de terug-knop; het
+    // rooster begint daar dan onder, anders valt het eerste missienummer erover.
+    var boven = Math.max(rasterBoven(), terugKnop().y + terugKnop().h + 8);
+    return raster(PER_HOOFDSTUK, 5, boven, rasterOnder());
+  }
   function inTegel(t, p) {
     return p.x >= t.x && p.x <= t.x + t.b && p.y >= t.y && p.y <= t.y + t.h;
   }
@@ -2591,7 +2608,11 @@
   function verderKnop() { return startKnoppen().verder; }
   function dagKnop() { return startKnoppen().dag; }
   function kastKnop() { return startKnoppen().kast; }
-  function terugKnop() { return { x: 14, y: rasterBoven() - 38, b: 92, h: 32 }; }
+  function terugKnop() {
+    // Onder de kop: op een smal scherm gebruikt de kop twee regels, en dan zou een
+    // vaste plek onder de titel botsen.
+    return { x: 14, y: Math.max(rasterBoven() - 38, menuKopOnder() + 8), b: 92, h: 32 };
+  }
   function menuAchtergrond(hs) {
     var thema = themaVan(hs || 0);
     var bg = s.createLinearGradient(0, 0, 0, DH);
@@ -2602,10 +2623,26 @@
       s.beginPath(); s.arc(60 + i * 110, DH - 30 - (i % 3) * 30, 90, Math.PI, 0); s.fill();
     }
   }
+  var kopOnderRegels = 1;      // hoeveel regels de onderregel van de kop nodig had
   function menuKop(titel, onder, hs) {
     menuAchtergrond(hs);
     tekstPassend(titel, DB / 2, Math.round(DH * 0.075), Math.min(26, DH * 0.038), "#20401f", 800, DB - 20);
-    if (onder) tekstPassend(onder, DB / 2, menuKopOnder(), 13, "#3c5a37", 600, DB - 24);
+    kopOnderRegels = 1;
+    if (onder) {
+      // Past de onderregel niet op één regel, dan gaat hij over twee regels. Anders
+      // zou een lange regel (hoofdstuk, sterren, weer) van een smal scherm lopen.
+      var regels = wikkelRegels(onder, 13, 600, DB - 24).regels;
+      if (regels.length > 1) {
+        regels = wikkelRegels(onder, 11, 600, DB - 24).regels;
+        if (regels.length > 2) regels = [regels[0], regels.slice(1).join(" ")];
+        kopOnderRegels = regels.length;
+      }
+      var ky = Math.round(DH * 0.075) + Math.max(24, Math.round(DH * 0.038));
+      for (var kr = 0; kr < regels.length; kr++) {
+        tekstPassend(regels[kr], DB / 2, ky + kr * 15, kopOnderRegels > 1 ? 11 : 13,
+          "#3c5a37", 600, DB - 24);
+      }
+    }
   }
   // De onderregel van de kop. De afstand schaalt mee met de schermhoogte, anders
   // schuift de regel op een kort scherm onder de knoppen.
@@ -2615,7 +2652,7 @@
     return Math.max(rasterBoven(), startKnoppen().verder.y + 34 + 6);
   }
   function menuKopOnder() {
-    return Math.round(DH * 0.075) + Math.max(24, Math.round(DH * 0.038));
+    return Math.round(DH * 0.075) + Math.max(24, Math.round(DH * 0.038)) + (kopOnderRegels - 1) * 15;
   }
   function tekenKroon(x, y, maat, kleur) {
     s.fillStyle = kleur;
@@ -3115,7 +3152,7 @@
   // Op het missiescherm kun je meteen een hoofdstuk verder of terug, zodat je een
   // oude missie kunt terugvinden zonder eerst naar het begin te gaan.
   function hoofdstukKnoppen() {
-    var y = rasterBoven() - 38;
+    var y = Math.max(rasterBoven() - 38, menuKopOnder() + 8);
     var b = 74, h = 32;
     var rechts = DB - 14;
     return {
@@ -3297,7 +3334,7 @@
   }
   // De vijf knoppen in het statistiekenscherm, op één rij onder de terug-knop.
   function statsKnoppen() {
-    var y = rasterBoven() - 2, h = 26;
+    var y = Math.max(rasterBoven() - 2, menuKopOnder() + 8), h = 26;
     var marge = Math.max(12, Math.round(DB * 0.05));
     var gat = 6, n = 5;
     var b = (DB - 2 * marge - (n - 1) * gat) / n;
@@ -3377,27 +3414,32 @@
     // Speelouderdom: sinds wanneer speel je dit spel?
     if (VOORTGANG && VOORTGANG.speeldagen) {
       var sinds = VOORTGANG.eersteKeer ? datumKort(VOORTGANG.eersteKeer()) : "";
-      regels.push(["Speelt al", VOORTGANG.speeldagen() + " dagen" + (sinds ? " (sinds " + sinds + ")" : "")]);
+      var dagen = VOORTGANG.speeldagen();
+      regels.push(["Speelt al", dagen + (dagen === 1 ? " dag" : " dagen") + (sinds ? " (sinds " + sinds + ")" : "")]);
     }
     // Punten voor het bos: het boompje groeit per 500 punten.
     if (window.TammiExtra && window.TammiExtra.bosboomStadium) {
       regels.push(["Bos-boompje", "stadium " + window.TammiExtra.bosboomStadium() + " / 5"]);
     }
-    var beginy = Math.round(DH * 0.25);
-    var gapY = Math.min(38, Math.round((DH * 0.70) / (regels.length || 1)));
+    // De verzamelknoppen staan meteen onder de kop; de regels beginnen daaronder.
+    // Zo kunnen ze op een kort scherm nooit over elkaar heen vallen.
+    var skn = statsKnoppen();
+    var knopOnder = skn.length ? (skn[0].y + skn[0].h) : Math.round(DH * 0.20);
+    var beginy = Math.max(Math.round(DH * 0.25), knopOnder + 14);
+    var onderkant = DH - 30;
+    var gapY = Math.max(17, Math.min(38, Math.round((onderkant - beginy) / (regels.length || 1))));
     var linksX = Math.round(DB * 0.10);
     var rechtsX = Math.round(DB * 0.90);
     for (var ri = 0; ri < regels.length; ri++) {
       var ry = beginy + ri * gapY;
       s.fillStyle = "rgba(255,255,255,0.72)";
       rond(DB / 2, ry, DB / 2 - 16, gapY / 2 - 1, 7); s.fill();
-      tekst(regels[ri][0], linksX, ry + 5, 13, "#20401f", 600);
-      tekst(regels[ri][1], rechtsX, ry + 5, 14, "#2e6b2a", 700, "right");
+      tekstLinksPassend(regels[ri][0], linksX, ry + 5, 13, "#20401f", 600, DB * 0.46);
+      tekstRechtsPassend(regels[ri][1], rechtsX, ry + 5, 14, "#2e6b2a", 700, DB * 0.42);
     }
     tekstPassend(AANRAAK ? "tik Terug om verder te spelen" : "Escape gaat terug",
       DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
-    // Drie verzamelknoppen onder de terug-knop: Schattenboek, Fossielen, Vlinders.
-    var skn = statsKnoppen();
+    // De verzamelknoppen onder de terug-knop: Schattenboek, Fossielen, Vlinders enz.
     for (var skk = 0; skk < skn.length; skk++) {
       var kb = skn[skk];
       s.fillStyle = "rgba(52,90,44,0.12)";
@@ -3965,9 +4007,10 @@
     // de sterren voor deze missie
     var sterren = sterrenVoor(MISSIES[T.mi], T.tijd);
     if (sterren > 0) tekenSterren(DB / 2, DH / 2 - 98, sterren, 13);
-    tekst("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score, DB / 2, DH / 2 - 68, 17, "#3c5a37", 600, "center");
+    tekstPassend("Schatten " + T.gedaan + " / " + MISSIES[T.mi].schatten + "   .   Punten " + T.score,
+      DB / 2, DH / 2 - 68, 17, "#3c5a37", 600, vakBreed * 2 - 20);
     var beste = Math.max(besteScoreVan(T.mi), T.score);
-    if (beste > 0) tekst("Beste score voor deze missie: " + beste, DB / 2, DH / 2 - 44, 12, "#5a7755", 600, "center");
+    if (beste > 0) tekstPassend("Beste score voor deze missie: " + beste, DB / 2, DH / 2 - 44, 12, "#5a7755", 600, vakBreed * 2 - 20);
     // De regels onder elkaar: tijd, munten, dan wat er bijzonders gebeurde. Ze
     // schuiven mee zodat er nooit iets over elkaar heen valt.
     var regelY = DH / 2 - 22;
@@ -4734,9 +4777,18 @@
       requestAnimationFrame(stap);
       return;
     }
-    if (T.stand === "spelen" || T.stand === "gehaald") spelStap(dt);
-    werkBij(dt);
-    teken();
+    // Eén fout in een beeld mag de tekenlus niet stilzetten: zonder dit vangnet
+    // stopt het spel voorgoed zodra er ergens iets misgaat (het doek blijft dan
+    // leeg en er komt nooit meer een beeld). De volgende tik gebeurt alsnog.
+    try {
+      if (T.stand === "spelen" || T.stand === "gehaald") spelStap(dt);
+      werkBij(dt);
+      teken();
+      T.tekenfout = null;
+    } catch (e) {
+      T.tekenfout = String((e && e.message) || e);
+      if (window.console && console.error) console.error("tekenfout:", T.tekenfout);
+    }
     requestAnimationFrame(stap);
   }
 
