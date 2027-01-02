@@ -1,0 +1,314 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mayra inspreken</title>
+<style>
+  :root {
+    --groen: #2e6b2a;
+    --donkergroen: #20401f;
+    --crème: #f7f5ef;
+    --kaart: #ffffff;
+    --lijn: #dcd8cc;
+    --grijs: #5a6552;
+    --rood: #a33;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--crème); color: #1e2419;
+    font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    padding: 20px; padding-bottom: 60px;
+  }
+  .omhulsel { max-width: 720px; margin: 0 auto; }
+  header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { font-size: 22px; margin: 0 0 4px; color: var(--donkergroen); }
+  .voortgang { color: var(--grijs); font-size: 14px; }
+  .balk { height: 8px; background: #e6e2d7; border-radius: 99px; margin: 12px 0 20px; overflow: hidden; }
+  .balk > i { display: block; height: 100%; background: var(--groen); width: 0; transition: width .25s; }
+  .kaart {
+    background: var(--kaart); border: 1px solid var(--lijn); border-radius: 16px;
+    padding: 22px; box-shadow: 0 1px 2px rgba(0,0,0,.04);
+  }
+  .groep { font-size: 12px; letter-spacing: .09em; text-transform: uppercase; color: var(--groen); font-weight: 700; }
+  .zin {
+    font-size: 27px; line-height: 1.35; margin: 12px 0 22px; font-weight: 600; color: var(--donkergroen);
+  }
+  .knoppen { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  button {
+    font: inherit; font-weight: 600; border-radius: 11px; padding: 13px 20px; cursor: pointer;
+    border: 1px solid var(--lijn); background: #fff; color: #1e2419;
+  }
+  button:hover:not(:disabled) { border-color: #b9b3a3; }
+  button:disabled { opacity: .45; cursor: default; }
+  button.hoofd { background: var(--groen); border-color: var(--groen); color: #fff; }
+  button.hoofd:hover:not(:disabled) { background: var(--donkergroen); }
+  button.rood { background: #b33; border-color: #b33; color: #fff; }
+  button.klein { padding: 8px 12px; font-size: 14px; }
+  .meter { height: 10px; background: #e6e2d7; border-radius: 99px; overflow: hidden; margin-top: 18px; }
+  .meter > i { display: block; height: 100%; width: 0; background: var(--groen); transition: width .08s; }
+  .tijd { font-variant-numeric: tabular-nums; color: var(--grijs); font-size: 14px; margin-top: 6px; }
+  .melding { margin-top: 14px; font-size: 14px; }
+  .melding.goed { color: var(--groen); }
+  .melding.fout { color: var(--rood); }
+  .melding.let { color: #a06000; }
+  .lijst { margin-top: 26px; }
+  .lijst h2 { font-size: 15px; color: var(--grijs); text-transform: uppercase; letter-spacing: .07em; }
+  .rij { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-bottom: 1px solid #ece8de; font-size: 14px; }
+  .rij .naam { flex: 1; color: #333; }
+  .rij.klaar .naam { color: var(--donkergroen); font-weight: 600; }
+  .rij.nu { background: #eef4ea; margin: 0 -8px; padding: 7px 8px; border-radius: 8px; }
+  .vink { color: var(--groen); font-weight: 700; }
+  .audio { margin-top: 16px; width: 100%; }
+  .uitleg { background: #eef4ea; border-radius: 12px; padding: 14px 16px; font-size: 14px; color: #33412e; margin-bottom: 20px; }
+  .waarschuwing { background: #fff4e0; border-radius: 12px; padding: 12px 14px; font-size: 14px; color: #7a4a00; margin-bottom: 18px; }
+  label.kies { display: inline-block; }
+  input[type=file] { display: none; }
+</style>
+</head>
+<body>
+<div class="omhulsel">
+  <header>
+    <div>
+      <h1 id="titel">Mayra inspreken</h1>
+      <div class="voortgang" id="voortgang">laden ...</div>
+    </div>
+    <div><button class="klein" id="naarOnvoltooid">Naar de volgende lege</button></div>
+  </header>
+  <div class="balk"><i id="balkvulling"></i></div>
+
+  <div id="geenMicrofoon" class="waarschuwing" hidden>
+    De microfoon is niet beschikbaar. Dat komt meestal doordat de pagina via <b>http</b> geopend is in
+    plaats van <b>https</b>. Open het adres met https, of kies hieronder een bestand dat je al hebt opgenomen.
+  </div>
+
+  <div class="uitleg" id="uitleg">Lees de zin rustig voor.</div>
+
+  <div class="kaart">
+    <div class="groep" id="groep">&nbsp;</div>
+    <div class="zin" id="zin">&nbsp;</div>
+
+    <div class="knoppen">
+      <button class="hoofd" id="opnemen">Opnemen</button>
+      <button id="beluisteren" disabled>Beluisteren</button>
+      <button class="hoofd" id="goedkeuren" disabled>Goedkeuren</button>
+      <button id="opnieuw" disabled>Opnieuw</button>
+      <label class="kies"><button class="klein" id="kiesBestand">Bestand kiezen</button>
+        <input type="file" id="bestand" accept="audio/*"></label>
+      <button class="klein" id="overslaan">Overslaan</button>
+    </div>
+
+    <div class="meter"><i id="meter"></i></div>
+    <div class="tijd" id="tijd">&nbsp;</div>
+    <div class="melding" id="melding"></div>
+    <audio class="audio" id="speler" controls hidden></audio>
+  </div>
+
+  <div class="lijst">
+    <h2>Alle zinnen</h2>
+    <div id="lijst"></div>
+  </div>
+</div>
+
+<script>
+"use strict";
+let zinnen = [];
+let nu = 0;
+let klaar = {};
+let opname = null;      // MediaRecorder
+let brokken = [];
+let blob = null;        // de opgenomen of gekozen audio
+let startTijd = 0;
+let klok = null;
+
+const $ = (id) => document.getElementById(id);
+
+function melding(tekst, soort) {
+  $("melding").textContent = tekst || "";
+  $("melding").className = "melding " + (soort || "");
+}
+
+function seconde(n) {
+  return n.toFixed(1).replace(".", ",") + " s";
+}
+
+function tekenAlles() {
+  const klaarAantal = Object.keys(klaar).length;
+  $("voortgang").textContent = klaarAantal + " van " + zinnen.length + " ingesproken";
+  $("balkvulling").style.width = (100 * klaarAantal / Math.max(1, zinnen.length)) + "%";
+
+  const z = zinnen[nu];
+  $("groep").textContent = z.groep;
+  $("zin").textContent = z.tekst;
+
+  const heeftAudio = !!klaar[z.id];
+  $("beluisteren").disabled = !blob;
+  $("goedkeuren").disabled = !blob;
+  $("opnieuw").disabled = !blob;
+  $("opnemen").textContent = opname && opname.state === "recording" ? "Stoppen" : "Opnemen";
+  $("opnemen").className = opname && opname.state === "recording" ? "rood" : "hoofd";
+
+  if (blob) {
+    $("speler").hidden = false;
+    $("speler").src = URL.createObjectURL(blob);
+  } else {
+    $("speler").hidden = !heeftAudio;
+  }
+  if (!blob && heeftAudio) $("speler").src = "/audio/" + z.id + ".mp3";
+
+  // de lijst
+  const rijen = zinnen.map((zin, i) => {
+    const k = klaar[zin.id];
+    const klasse = "rij" + (k ? " klaar" : "") + (i === nu ? " nu" : "");
+    const vink = k ? '<span class="vink">✓</span>' : "";
+    const duur = k ? '<span style="color:#889">' + seconde(k.duur) + "</span>" : "";
+    return '<div class="' + klasse + '" data-i="' + i + '"><span class="vink">' + vink +
+      '</span><span class="naam">' + zin.groep + " — " + zin.tekst + "</span>" + duur + "</div>";
+  }).join("");
+  $("lijst").innerHTML = rijen;
+  [...$("lijst").children].forEach((r, i) => r.onclick = () => { wisOpname(); nu = i; tekenAlles(); });
+
+  if (typeof z.groep === "string" && z.id.startsWith("oefen")) {
+    $("uitleg").innerHTML = "<b>Oefenzinnen.</b> Deze komen niet in het spel, ze zijn alleen om de stem te leren kennen. " +
+      "Lees ze gewoon rustig voor, alsof je iets vertelt.";
+  } else {
+    $("uitleg").innerHTML = "Lees de zin rustig voor, met een korte pauze aan het eind. Vind je het niets? Neem hem opnieuw op.";
+  }
+}
+
+function wisOpname() {
+  blob = null;
+  brokken = [];
+  $("speler").hidden = true;
+  $("speler").removeAttribute("src");
+  melding("");
+  $("tijd").innerHTML = "&nbsp;";
+  $("meter").style.width = "0";
+}
+
+async function startOpname() {
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    $("geenMicrofoon").hidden = false;
+    melding("Geen microfoon beschikbaar. Kies een bestand of open de pagina met https.", "fout");
+    return;
+  }
+  let stroom;
+  try {
+    stroom = await navigator.mediaDevices.getUserMedia({
+      audio: { channelCount: 1, echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+    });
+  } catch (e) {
+    $("geenMicrofoon").hidden = false;
+    melding("De microfoon mag niet gebruikt worden. Geef toestemming in de browser.", "fout");
+    return;
+  }
+
+  const soorten = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"];
+  const soort = soorten.find((s) => window.MediaRecorder && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(s));
+  brokken = [];
+  opname = new MediaRecorder(stroom, soort ? { mimeType: soort } : undefined);
+  opname.ondataavailable = (e) => { if (e.data && e.data.size) brokken.push(e.data); };
+  opname.onstop = () => {
+    stroom.getTracks().forEach((t) => t.stop());
+    blob = new Blob(brokken, { type: (soort || "audio/webm").split(";")[0] });
+    clearInterval(klok);
+    $("meter").style.width = "0";
+    melding("Klaar. Beluister het resultaat en keur het goed.", "goed");
+    tekenAlles();
+    $("speler").hidden = false;
+    $("speler").src = URL.createObjectURL(blob);
+  };
+  opname.start();
+  wisOpname();
+  startTijd = Date.now();
+  opname.start && (opname.state === "recording") && (($("opnemen").textContent = "Stoppen"), ($("opnemen").className = "rood"));
+
+  // metertje en de tijd
+  const analyse = new (window.AudioContext || window.webkitAudioContext)();
+  const bron = analyse.createMediaStreamSource(stroom);
+  const meterKnoop = analyse.createAnalyser();
+  meterKnoop.fftSize = 1024;
+  bron.connect(meterKnoop);
+  const gegevens = new Uint8Array(meterKnoop.fftSize);
+  klok = setInterval(() => {
+    meterKnoop.getByteTimeDomainData(gegevens);
+    let som = 0;
+    for (const g of gegevens) som += Math.abs(g - 128);
+    const luid = Math.min(100, som / gegevens.length * 6);
+    $("meter").style.width = luid + "%";
+    const s = (Date.now() - startTijd) / 1000;
+    $("tijd").textContent = "bezig ... " + seconde(s) + " — zeg de zin en stop daarna";
+    if (s > 20) stopOpname();
+  }, 80);
+}
+
+function stopOpname() {
+  if (opname && opname.state === "recording") opname.stop();
+}
+
+async function bewaar() {
+  if (!blob) return;
+  const z = zinnen[nu];
+  $("goedkeuren").disabled = true;
+  melding("opslaan ...", "");
+  try {
+    const antwoord = await fetch("/bewaar?id=" + encodeURIComponent(z.id), {
+      method: "POST",
+      headers: { "Content-Type": blob.type || "application/octet-stream" },
+      body: blob,
+    });
+    const uit = await antwoord.json();
+    if (!uit.ok) { melding("Opslaan mislukt: " + uit.fout, "fout"); $("goedkeuren").disabled = false; return; }
+    klaar[z.id] = { duur: uit.duur, niveau: uit.niveau };
+    const let_op = (uit.waarschuwingen || []).join(", ");
+    melding(let_op ? "Opgeslagen, maar let op: " + let_op : "Opgeslagen (" + seconde(uit.duur) + ")", let_op ? "let" : "goed");
+    wisOpname();
+    const volgende = zinnen.findIndex((x, i) => i > nu && !klaar[x.id]);
+    nu = volgende >= 0 ? volgende : (nu + 1) % zinnen.length;
+    tekenAlles();
+  } catch (e) {
+    melding("Opslaan mislukt: " + e, "fout");
+    $("goedkeuren").disabled = false;
+  }
+}
+
+// ---------------------------------------------------------------- koppelingen
+$("opnemen").onclick = () => (opname && opname.state === "recording") ? stopOpname() : startOpname();
+$("beluisteren").onclick = () => { if (blob) { $("speler").hidden = false; $("speler").src = URL.createObjectURL(blob); $("speler").play(); } };
+$("goedkeuren").onclick = bewaar;
+$("opnieuw").onclick = () => { wisOpname(); tekenAlles(); };
+$("overslaan").onclick = () => { wisOpname(); nu = (nu + 1) % zinnen.length; tekenAlles(); };
+$("naarOnvoltooid").onclick = () => {
+  const leeg = zinnen.findIndex((z) => !klaar[z.id]);
+  nu = leeg >= 0 ? leeg : 0; wisOpname(); tekenAlles();
+};
+$("bestand").onchange = (e) => {
+  const f = e.target.files && e.target.files[0];
+  if (!f) return;
+  blob = f;
+  melding("Bestand gekozen: " + f.name + " (" + Math.round(f.size / 1024) + " kB). Keur het goed om op te slaan.", "goed");
+  $("speler").hidden = false;
+  $("speler").src = URL.createObjectURL(f);
+  tekenAlles();
+};
+document.addEventListener("keydown", (e) => {
+  if (e.target.tagName === "INPUT") return;
+  if (e.code === "Space") { e.preventDefault(); $("opnemen").click(); }
+  if (e.code === "Enter" && blob) { e.preventDefault(); bewaar(); }
+});
+
+// ---------------------------------------------------------------- beginnen
+(async () => {
+  const gegevens = await (await fetch("/zinnen.json")).json();
+  zinnen = gegevens.zinnen;
+  $("titel").textContent = gegevens.titel || "Mayra inspreken";
+  $("uitleg").textContent = gegevens.uitleg || "";
+  try { klaar = await (await fetch("/status")).json(); } catch (e) { klaar = {}; }
+  const leeg = zinnen.findIndex((z) => !klaar[z.id]);
+  nu = leeg >= 0 ? leeg : 0;
+  if (!navigator.mediaDevices) $("geenMicrofoon").hidden = false;
+  tekenAlles();
+})();
+</script>
+</body>
+</html>

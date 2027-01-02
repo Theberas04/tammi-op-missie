@@ -1,0 +1,57 @@
+{
+  "titel": "Mayra inspreken",
+  "uitleg": "Lees elke zin rustig voor en keur hem goed. Kort, met een pauze tussen de zinnen. Lukt een zin niet, neem hem dan gewoon opnieuw op.",
+  "zinnen": [
+    { "id": "oefen-1", "groep": "Oefenen (nog niet in het spel)", "tekst": "Vanmorgen was het nog koud, maar tegen de middag kwam de zon erdoor." },
+    { "id": "oefen-2", "groep": "Oefenen (nog niet in het spel)", "tekst": "Ik heb de fiets gepakt en ben een kilometer of tien langs het water gereden." },
+    { "id": "oefen-3", "groep": "Oefenen (nog niet in het spel)", "tekst": "En jij? Wat ga jij vandaag doen?" },
+
+    { "id": "groet-1", "groep": "Begroeting", "tekst": "Goedemorgen, Tammi." },
+    { "id": "groet-2", "groep": "Begroeting", "tekst": "Dag Tammi, daar ben je weer." },
+    { "id": "groet-3", "groep": "Begroeting", "tekst": "Het bos is vandaag stil, maar niet leeg." },
+    { "id": "groet-4", "groep": "Begroeting", "tekst": "Klaar voor een nieuwe missie?" },
+    { "id": "groet-5", "groep": "Begroeting", "tekst": "Wat fijn dat je er bent." },
+    { "id": "groet-6", "groep": "Begroeting", "tekst": "Ik loop vandaag een stukje met je mee." },
+    { "id": "groet-7", "groep": "Begroeting", "tekst": "Heb je goed geslapen?" },
+    { "id": "groet-8", "groep": "Begroeting", "tekst": "De vogels waren al vroeg wakker vandaag." },
+
+    { "id": "hint-1", "groep": "Aanwijzing", "tekst": "Kijk eens onder je poten." },
+    { "id": "hint-2", "groep": "Aanwijzing", "tekst": "Loop maar eens naar de oude eik." },
+    { "id": "hint-3", "groep": "Aanwijzing", "tekst": "Bij de beek ligt vaak iets verborgen." },
+    { "id": "hint-4", "groep": "Aanwijzing", "tekst": "Het is dichterbij dan je denkt." },
+    { "id": "hint-5", "groep": "Aanwijzing", "tekst": "Luister eens naar de vogels." },
+    { "id": "hint-6", "groep": "Aanwijzing", "tekst": "Daar achter die boom, geloof ik." },
+    { "id": "hint-7", "groep": "Aanwijzing", "tekst": "Kijk nog eens goed om je heen." },
+    { "id": "hint-8", "groep": "Aanwijzing", "tekst": "Ik wijs je de weg wel." },
+
+    { "id": "moed-1", "groep": "Aanmoediging", "tekst": "Je doet het hartstikke goed." },
+    { "id": "moed-2", "groep": "Aanmoediging", "tekst": "Nog even volhouden." },
+    { "id": "moed-3", "groep": "Aanmoediging", "tekst": "Neem je tijd, er is geen haast." },
+    { "id": "moed-4", "groep": "Aanmoediging", "tekst": "Knap gedaan!" },
+    { "id": "moed-5", "groep": "Aanmoediging", "tekst": "Wat een goeie vondst!" },
+    { "id": "moed-6", "groep": "Aanmoediging", "tekst": "Ik wist wel dat je het kon." },
+    { "id": "moed-7", "groep": "Aanmoediging", "tekst": "Niet opgeven, je bent er bijna." },
+    { "id": "moed-8", "groep": "Aanmoediging", "tekst": "Dat heb je slim gedaan." },
+
+    { "id": "schat-1", "groep": "Schat gevonden", "tekst": "Je hebt de schat gevonden!" },
+    { "id": "schat-2", "groep": "Schat gevonden", "tekst": "Mooi, weer eentje erbij." },
+    { "id": "schat-3", "groep": "Schat gevonden", "tekst": "Deze is wel heel bijzonder." },
+    { "id": "schat-4", "groep": "Schat gevonden", "tekst": "Goed gezocht, Tammi." },
+    { "id": "schat-5", "groep": "Schat gevonden", "tekst": "Wat zou dit zijn?" },
+    { "id": "schat-6", "groep": "Schat gevonden", "tekst": "Die nemen we mee naar huis." },
+
+    { "id": "klaar-1", "groep": "Missie klaar", "tekst": "Alle schatten gevonden!" },
+    { "id": "klaar-2", "groep": "Missie klaar", "tekst": "De missie is klaar, goed gedaan." },
+    { "id": "klaar-3", "groep": "Missie klaar", "tekst": "Wat een mooie ronde was dat." },
+    { "id": "klaar-4", "groep": "Missie klaar", "tekst": "Rust nu maar even uit." },
+    { "id": "klaar-5", "groep": "Missie klaar", "tekst": "Ik zie je bij de volgende missie." },
+    { "id": "klaar-6", "groep": "Missie klaar", "tekst": "Drie sterren, daar doe je het voor." },
+
+    { "id": "bijzonder-1", "groep": "Bijzondere momenten", "tekst": "Wat is het hier donker." },
+    { "id": "bijzonder-2", "groep": "Bijzondere momenten", "tekst": "Pas op, daar is het nat." },
+    { "id": "bijzonder-3", "groep": "Bijzondere momenten", "tekst": "Er komt regen aan." },
+    { "id": "bijzonder-4", "groep": "Bijzondere momenten", "tekst": "Kijk, de bladeren vallen al." },
+    { "id": "bijzonder-5", "groep": "Bijzondere momenten", "tekst": "Het wordt vannacht koud." },
+    { "id": "bijzonder-6", "groep": "Bijzondere momenten", "tekst": "De bloemen staan weer in bloei." }
+  ]
+}

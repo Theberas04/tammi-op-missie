@@ -15,12 +15,12 @@ app/release.p12
 *.jks
 .signing/
 
-# Het opname-programma maakt lokaal een certificaat en een sleutel aan; die
-# horen nooit in een publieke repo, ook niet per ongeluk. De hele map blijft
-# lokaal gereedschap en hoort niet in de repo.
-tools/opname/
+# Het opname-programma: het gereedschap zelf hoort in de repo (het is hoe Mayra's
+# echte zinnen worden opgenomen), maar het certificaat, de sleutel en de opnamen
+# zelf horen er NOOIT in te staan.
 tools/opname/*.pem
 tools/opname/opnamen/
+tools/opname/opname.txt
 
 # Node
 node_modules/
