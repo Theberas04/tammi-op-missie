@@ -2649,3 +2649,128 @@ test("de nieuwe geluidjes van v4.8 bestaan in de synthesizer (geen bestanden)", 
   assert.ok(SPEL.includes("GELUID.bladDruppel"), "het spel hoort het tikken van de druppels af te spelen");
   assert.ok(SPEL.includes("GELUID.bijZoom"), "het spel hoort het zoemen van de bijen af te spelen");
 });
+
+// ---------------------------------------------------------------- v4.9: het jaar rond
+
+test("extra.js levert de seizoensuiterlijken, het dier per seizoen en de gedichten", () => {
+  const api = laadExtra();
+  for (const fn of ["SEIZOEN_UITZICHT", "SEIZOEN_DIER", "seizoenDier", "GEDICHTEN",
+    "gedichtenLijst", "gedichtenOrde", "gedichtenGelezen", "gedichtGelezen", "markeerGedichtGelezen"]) {
+    assert.ok(api[fn] !== undefined, `extra.js hoort ${fn} aan te bieden`);
+  }
+  assert.strictEqual(api.SEIZOENEN.length, 4, "vier seizoenen");
+});
+
+test("elk seizoensuiterlijk hoort bij precies zijn eigen seizoen", () => {
+  const api = laadExtra();
+  const U = api.SEIZOEN_UITZICHT;
+  // Bloesem alleen in de lente.
+  assert.ok(U.bloesem("lente"), "in de lente bloeien de takken");
+  for (const s of ["zomer", "herfst", "winter"]) assert.ok(!U.bloesem(s), `geen bloesem in de ${s}`);
+  // Hoog gras en hooi alleen in de zomer.
+  assert.ok(U.hoogGras("zomer") && U.hooi("zomer"), "in de zomer staat het gras hoog met hooi");
+  for (const s of ["lente", "herfst", "winter"]) { assert.ok(!U.hoogGras(s), `geen hoog gras in de ${s}`); assert.ok(!U.hooi(s), `geen hooi in de ${s}`); }
+  // Vallende eikels alleen in de herfst.
+  assert.ok(U.eikelsVallen("herfst"), "in de herfst vallen de eikels");
+  for (const s of ["lente", "zomer", "winter"]) assert.ok(!U.eikelsVallen(s), `geen vallende eikels in de ${s}`);
+  // Een dichte plas alleen in de winter.
+  assert.ok(U.dichtePlas("winter"), "in de winter ligt de plas dicht");
+  for (const s of ["lente", "zomer", "herfst"]) assert.ok(!U.dichtePlas(s), `geen dichtgevroren plas in de ${s}`);
+});
+
+test("elk seizoen heeft zijn eigen dier, en dat verschijnt alleen in zijn seizoen", () => {
+  const api = laadExtra();
+  const gids = api.SEIZOEN_DIER;
+  const soorten = [];
+  for (const s of ["lente", "zomer", "herfst", "winter"]) {
+    const d = api.seizoenDier(s);
+    assert.ok(d && d.naam && d.soort && d.zin, `het ${s}-dier hoort een naam, soort en zin te hebben`);
+    assert.strictEqual(d, gids[s], "seizoenDier hoort het dier van dat seizoen te geven");
+    soorten.push(d.soort);
+  }
+  assert.strictEqual(new Set(soorten).size, 4, "de vier seizoensdieren zijn verschillend");
+  // Ze staan ook in de dierenlijst van het spel, zodat ze in het scherm 'dieren' komen.
+  for (const soort of soorten) {
+    assert.ok(api.DIEREN.some((d) => d.soort === soort), `het dier ${soort} hoort in de dierenlijst te staan`);
+  }
+});
+
+test("de vier gedichten staan per seizoen klaar, het huidige seizoen vooraan", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.GEDICHTEN.length, 4, "vier gedichten");
+  const perSeizoen = {};
+  for (const g of api.GEDICHTEN) {
+    assert.ok(["lente", "zomer", "herfst", "winter"].includes(g.seizoen), "elk gedicht hoort een seizoen te hebben");
+    assert.ok(typeof g.titel === "string" && g.titel.length > 0, "elk gedicht hoort een titel te hebben");
+    assert.ok(Array.isArray(g.regels) && g.regels.length >= 4 && g.regels.length <= 8,
+      `het gedicht van ${g.seizoen} hoort vier tot acht regels te hebben`);
+    perSeizoen[g.seizoen] = g;
+  }
+  assert.strictEqual(Object.keys(perSeizoen).length, 4, "voor elk seizoen een gedicht");
+  // Het gedicht van het huidige seizoen staat vooraan.
+  for (const s of ["lente", "zomer", "herfst", "winter"]) {
+    const orde = api.gedichtenLijst(s);
+    assert.strictEqual(orde.length, 4, "alle vier gedichten zijn leesbaar");
+    assert.strictEqual(orde[0].seizoen, s, `het ${s}-gedicht hoort vooraan te staan`);
+  }
+});
+
+test("een gelezen gedicht krijgt een vinkje", () => {
+  const api = laadExtra();
+  assert.ok(!api.gedichtGelezen("winter"), "nog niets gelezen");
+  assert.ok(api.markeerGedichtGelezen("winter"), "het wintergedicht hoort gemarkeerd te kunnen worden");
+  assert.ok(api.gedichtGelezen("winter"), "het wintergedicht is nu gelezen");
+  assert.ok(!api.markeerGedichtGelezen("winter"), "tweemaal markeren doet niets");
+  assert.deepStrictEqual(api.gedichtenGelezen(), ["winter"], "alleen het wintergedicht is gelezen");
+  assert.ok(!api.markeerGedichtGelezen("bestaatniet"), "een onbekend seizoen hoort niet te lukken");
+});
+
+test("de vier seizoensuiterlijken zitten echt in de tekenlus en de stap", () => {
+  // Bloesem op de takken en de herfstkleuren liggen bovenop het decor.
+  assert.ok(SPEL.includes("function tekenBlossemTakken"), "de bloesem hoort getekend te worden");
+  assert.ok(SPEL.includes("function tekenHerfstTakken"), "de herfstkleuren horen getekend te worden");
+  assert.ok(/tekenBlossemTakken\(\);/.test(SPEL) && /tekenHerfstTakken\(\);/.test(SPEL),
+    "de bloesem en de herfstkleuren horen in de tekenlus te staan");
+  // Hoog gras en hooi (zomer).
+  assert.ok(SPEL.includes("function tekenHoogGras"), "het hoge gras hoort getekend te worden");
+  assert.ok(/tekenHoogGras\(\);/.test(SPEL), "het hoge gras hoort in de tekenlus te staan");
+  assert.ok(SPEL.includes("function tekenHooibaal") && SPEL.includes("it.hooibaal"),
+    "de hooibalen horen in de wereld te staan");
+  // Vallende eikels (herfst).
+  assert.ok(SPEL.includes("function tekenEikelsVal"), "de vallende eikels horen getekend te worden");
+  assert.ok(/tekenEikelsVal\(\);/.test(SPEL), "de vallende eikels horen in de tekenlus te staan");
+  assert.ok(SPEL.includes("seizoenUitzicht(\"eikelsVallen\""), "de eikels horen alleen in hun seizoen te vallen");
+  // De dichte plas (winter).
+  assert.ok(SPEL.includes("function opHetIjs") && SPEL.includes("function ijsStap"),
+    "het ijs en het glijden horen in het spel te zitten");
+  assert.ok(SPEL.includes("seizoenUitzicht(\"dichtePlas\")"), "de plas hoort alleen in de winter dicht te zijn");
+  assert.ok(/seizoenVerdiepingStap\(dt\);/.test(SPEL), "de seizoensverdieping hoort in de stap te lopen");
+});
+
+test("het eigen dier per seizoen staat in de wereld met een tik en een zin", () => {
+  assert.ok(SPEL.includes("T.seizoenDier ="), "het seizoensdier hoort in de wereld te staan");
+  assert.ok(SPEL.includes("function tekenSeizoenDier"), "het seizoensdier hoort getekend te worden");
+  assert.ok(/tekenSeizoenDier\(\);/.test(SPEL), "het seizoensdier hoort in de tekenlus te staan");
+  assert.ok(SPEL.includes("X.seizoenDier") || SPEL.includes("TammiExtra.seizoenDier"),
+    "het spel hoort het dier van dit seizoen op te vragen");
+  assert.ok(SPEL.includes("markeerDier(sdT.soort"), "een aangeraakt seizoensdier hoort onthouden te worden");
+});
+
+test("de nieuwe geluidjes van v4.9 bestaan in de synthesizer (geen bestanden)", () => {
+  const GELUID_BRON = fs.readFileSync(path.join(WORTEL, "geluid.js"), "utf8");
+  for (const fn of ["function eikelTik", "function ijsKraak"]) {
+    assert.ok(GELUID_BRON.includes(fn), `geluid.js hoort ${fn} te hebben`);
+  }
+  for (const koppel of ["eikelTik: eikelTik", "ijsKraak: ijsKraak"]) {
+    assert.ok(GELUID_BRON.includes(koppel), `geluid.js hoort ${koppel} aan te bieden`);
+  }
+  assert.ok(SPEL.includes("GELUID.eikelTik"), "het spel hoort een vallende eikel te laten tikken");
+  assert.ok(SPEL.includes("GELUID.ijsKraak"), "het spel hoort het ijs te laten kraken");
+});
+
+test("de gedichten staan in het scherm bieb", () => {
+  assert.ok(SPEL.includes("biebGedichtTegels"), "de bieb hoort een gedichtenplank te hebben");
+  assert.ok(SPEL.includes("tekenGedichtLees"), "een gedicht hoort getekend te kunnen worden");
+  assert.ok(SPEL.includes("T.gedichtLees"), "de bieb hoort het open gedicht te onthouden");
+  assert.ok(SPEL.includes("markeerGedichtGelezen"), "een gelezen gedicht hoort een vinkje te krijgen");
+});

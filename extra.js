@@ -1154,6 +1154,123 @@
   // De verjaardagsmodus: Tammi's verjaardag (3 februari) of jouw eigen datum.
   function verjaardagsmodus(nu, eigenVerjaardag) { return geboorteVandaag(nu, eigenVerjaardag); }
 
+  // ---------------------------------------------------------------- v4.9: het jaar rond
+  // Elk seizoen heeft zijn eigen uiterlijk in de wereld: bloesem in de lente, hoog gras
+  // en hooi in de zomer, vallende eikels in de herfst en een dichtgevroren plas in de
+  // winter. De pure regels staan hier (niet in spel.js) zodat een gewone proef zonder
+  // browser kan natrekken dat elk uiterlijk ALLEEN in zijn eigen seizoen voorkomt.
+  var SEIZOEN_UITZICHT = {
+    // Roze en witte bloesem op de takken: alleen in de lente.
+    bloesem: function (seizoen) { return seizoen === "lente"; },
+    // Hoog gras met aren en hooibalen op de open plek: alleen in de zomer.
+    hoogGras: function (seizoen) { return seizoen === "zomer"; },
+    hooi: function (seizoen) { return seizoen === "zomer"; },
+    // Eikels die uit de bomen vallen en op de grond tikken: alleen in de herfst.
+    eikelsVallen: function (seizoen) { return seizoen === "herfst"; },
+    // De plas ligt dicht: alleen in de winter kun je eroverheen glijden.
+    dichtePlas: function (seizoen) { return seizoen === "winter"; }
+  };
+  // Het dier dat ELK seizoen zijn eigen gezicht geeft. In de andere seizoenen zie je
+  // hem niet. Elk dier zit op een vaste plek in zijn seizoen, met een korte zin.
+  var SEIZOEN_DIER = {
+    lente: { naam: "Het lammetje", soort: "lam", plek: "in de lentewei",
+      zin: "Het lammetje dartelt door de wei en blijft dicht bij zijn moeder.",
+      weetje: "springt al uren na de geboorte rond en blijft toch bij de kudde." },
+    zomer: { naam: "De libelle", soort: "libelle", plek: "boven de plas",
+      zin: "De libelle schiet met glinsterende vleugels over het water.",
+      weetje: "kan met zijn vier vleugels stil in de lucht blijven hangen." },
+    herfst: { naam: "De egel", soort: "egel", plek: "bij de eikels",
+      zin: "De egel prikt eikels aan zijn stekels en draagt ze naar zijn hol.",
+      weetje: "rolt zich bij gevaar op tot een stekelige bal." },
+    winter: { naam: "Het roodborstje", soort: "roodborst", plek: "op de besneeuwde tak",
+      zin: "Het roodborstje houdt je gezelschap in de kou.",
+      weetje: "zingt zelfs in de winter, als de meeste andere vogels zwijgen." }
+  };
+  function seizoenDier(seizoen) { return SEIZOEN_DIER[seizoen] || SEIZOEN_DIER.zomer; }
+  // De volgorde van de gedichten: het gedicht van het huidige seizoen staat vooraan.
+  function gedichtenOrde(seizoen) {
+    var s = SEIZOENEN.indexOf(seizoen) >= 0 ? seizoen : "zomer";
+    var orde = [s];
+    for (var i = 0; i < SEIZOENEN.length; i++) {
+      if (SEIZOENEN[i] !== s) orde.push(SEIZOENEN[i]);
+    }
+    return orde;
+  }
+
+  // ---------------------------------------------------------------- gedichten per seizoen
+  // Vier korte gedichten (vier tot acht regels) over het jaar. Ze staan in de bieb.
+  var GEDICHTEN = [
+    { seizoen: "lente", titel: "De takken worden roze", regels: [
+      "De takken worden roze,",
+      "de wind waait zacht en teer.",
+      "Een bloesemblad laat los,",
+      "het dwarrelt naar ons neer.",
+      "De vogels zijn terug,",
+      "ze bouwen met veel moed.",
+      "Het bos wordt weer wakker,",
+      "en alles ruikt zo zoet."
+    ] },
+    { seizoen: "zomer", titel: "Hoog gras en lange dagen", regels: [
+      "Het gras staat hoog en wuift,",
+      "de aren buigen mee.",
+      "De zon blijft lang en warm,",
+      "de libelle zweeft over de zee.",
+      "De hooibalen liggen,",
+      "gedroogd in het gele licht.",
+      "De dagen zijn het langst nu,",
+      "met een zoemend vergezicht."
+    ] },
+    { seizoen: "herfst", titel: "Eikels die tikken", regels: [
+      "De eikels laten los,",
+      "ze tikken op de grond.",
+      "De bladeren kleuren rood,",
+      "de wind draait in het rond.",
+      "De egel prikt en draagt,",
+      "hij maakt zijn hol weer vol.",
+      "Het bos wordt stil en rijp,",
+      "als een diepe, warme rol."
+    ] },
+    { seizoen: "winter", titel: "De plas ligt dicht", regels: [
+      "De plas ligt stil en dicht,",
+      "een spiegel van wit ijs.",
+      "Je glijdt er voorzichtig overheen,",
+      "het kraakt onder je wijs.",
+      "Het roodborstje waakt,",
+      "tussen de kale takken.",
+      "De wereld houdt even adem,",
+      "voor de lente zal ontwaken."
+    ] }
+  ];
+  // Welke gedichten je al gelezen hebt (op seizoen).
+  var S_GEDICHTEN = "tammi.gedichten";
+  function gedichtenGelezen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_GEDICHTEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return SEIZOENEN.indexOf(n) >= 0; });
+    } catch (e) { return []; }
+  }
+  function gedichtGelezen(seizoen) { return gedichtenGelezen().indexOf(seizoen) >= 0; }
+  function markeerGedichtGelezen(seizoen) {
+    if (SEIZOENEN.indexOf(seizoen) < 0) return false;
+    try {
+      var lijst = gedichtenGelezen();
+      if (lijst.indexOf(seizoen) >= 0) return false;
+      lijst.push(seizoen);
+      localStorage.setItem(S_GEDICHTEN, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+  // De gedichten in leesorde: het gedicht van het huidige seizoen eerst.
+  function gedichtenLijst(seizoen) {
+    var orde = gedichtenOrde(seizoen);
+    return orde.map(function (s) {
+      var g = null;
+      for (var i = 0; i < GEDICHTEN.length; i++) if (GEDICHTEN[i].seizoen === s) g = GEDICHTEN[i];
+      return g;
+    }).filter(function (g) { return !!g; });
+  }
+
   // ---------------------------------------------------------------- paaseieren
   // Tijdens het paasseizoen liggen er soms eieren verstopt in een missie. Elke
   // geraapt ei telt mee in één doorlopende teller.
@@ -2295,7 +2412,30 @@
       waar: "tussen de bladeren",
       weetje: "is een van de talrijkste dieren; er zijn wel een miljoen soorten.",
       ziet: function (s) { return (s.missies | 0) >= 1; },
-      keer: function (s) { return (s.missies | 0) * 2; } }
+      keer: function (s) { return (s.missies | 0) * 2; } },
+    // --- v4.9: elk seizoen zijn eigen dier ---
+    // Deze vier zie je alleen in hun eigen seizoen. Ze verschijnen in dit scherm zodra
+    // je ze een keer hebt aangetikt (via markeerDier), net als de vijf andere dieren.
+    { naam: "Het lammetje", soort: "lam", woon: "in de lentewei",
+      waar: "in de lente, bij de bloesemboom",
+      weetje: "springt al uren na de geboorte rond en blijft toch bij de kudde.",
+      ziet: function () { return !!dierOntmoeting("lam"); },
+      keer: function () { var o = dierOntmoeting("lam"); return o ? (o.keer | 0) : 0; } },
+    { naam: "De libelle", soort: "libelle", woon: "boven de plas",
+      waar: "in de zomer, boven het water",
+      weetje: "kan met zijn vier vleugels stil in de lucht blijven hangen.",
+      ziet: function () { return !!dierOntmoeting("libelle"); },
+      keer: function () { var o = dierOntmoeting("libelle"); return o ? (o.keer | 0) : 0; } },
+    { naam: "De egel", soort: "egel", woon: "bij de eikels",
+      waar: "in de herfst, bij de eiken",
+      weetje: "rolt zich bij gevaar op tot een stekelige bal.",
+      ziet: function () { return !!dierOntmoeting("egel"); },
+      keer: function () { var o = dierOntmoeting("egel"); return o ? (o.keer | 0) : 0; } },
+    { naam: "Het roodborstje", soort: "roodborst", woon: "op de besneeuwde tak",
+      waar: "in de winter, dicht bij het pad",
+      weetje: "zingt zelfs in de winter, als de meeste andere vogels zwijgen.",
+      ziet: function () { return !!dierOntmoeting("roodborst"); },
+      keer: function () { var o = dierOntmoeting("roodborst"); return o ? (o.keer | 0) : 0; } }
   ];
   // De hele dierenlijst met wat je al gezien hebt. s = stand van het spel.
   function dieren(s) {
@@ -2573,6 +2713,16 @@
     seizoenNu: seizoenNu,
     SEIZOEN_KLEUR: SEIZOEN_KLEUR,
     SEIZOEN_ZIN: SEIZOEN_ZIN,
+    // v4.9: het jaar rond — seizoensuiterlijk, het dier per seizoen en de gedichten.
+    SEIZOEN_UITZICHT: SEIZOEN_UITZICHT,
+    SEIZOEN_DIER: SEIZOEN_DIER,
+    seizoenDier: seizoenDier,
+    gedichtenOrde: gedichtenOrde,
+    GEDICHTEN: GEDICHTEN,
+    gedichtenLijst: gedichtenLijst,
+    gedichtenGelezen: gedichtenGelezen,
+    gedichtGelezen: gedichtGelezen,
+    markeerGedichtGelezen: markeerGedichtGelezen,
     VERHALEN: VERHALEN,
     verhaalVoor: verhaalVoor,
     verhaalGezien: verhaalGezien,

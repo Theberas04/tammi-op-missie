@@ -214,6 +214,8 @@ function standen() {
     { naam: "start" }, { naam: "missies" }, { naam: "kast" }, { naam: "stats" },
     { naam: "dagboek" }, { naam: "medailles" }, { naam: "schattenboek" }, { naam: "kaart" },
     { naam: "sterrenkaart" }, { naam: "agenda" }, { naam: "bieb" }, { naam: "fossielen" },
+    // v4.9: een opengeslagen gedicht in de bieb (popup over het scherm).
+    { naam: "bieb-gedicht", zet: (T) => { T.stand = "bieb"; T.gedichtLees = 0; } },
     { naam: "vlinders" }, { naam: "training" }, { naam: "thuis" }, { naam: "tuin" },
     { naam: "inrichten" }, { naam: "vondstenkaart" }, { naam: "weer" }, { naam: "boeken" },
     { naam: "boeken-lezen", zet: (T) => { T.stand = "boeken"; T.boekOpen = { boek: true, titel: "De kikkerprins", scenes: ["Bij de oude plas zat een kikker. Elke keer als Tammi voorbij kwam, sprong hij een stukje mee. Hij leek iets te willen zeggen."], i: 0 }; } },

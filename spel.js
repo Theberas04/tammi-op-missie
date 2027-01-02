@@ -743,6 +743,8 @@
       if (k === "escape" || k === "backspace") { T.stand = "stats"; return; }
     }
     if (T.stand === "kaart" || T.stand === "sterrenkaart" || T.stand === "agenda" || T.stand === "bieb") {
+      // Een gedicht staat open: Escape sluit eerst het gedicht.
+      if (T.stand === "bieb" && T.gedichtLees != null && (k === "escape" || k === "backspace" || k === "enter" || e.key === " ")) { T.gedichtLees = null; return; }
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
     }
     if (T.stand === "fossielen" || T.stand === "vlinders") {
@@ -958,6 +960,8 @@
     // dagboek; Mayra groet je en weet hoe ver je al bent.
     T.bezoeker = null;
     T.ballon = null;
+    // v4.9: welk gedicht uit de bieb staat open (null = geen).
+    T.gedichtLees = null;
     T.meeloper = null;
     T.meeloperTijd = 0;
     if (T.mi > 0 && (T.mi % 15) === 13) {
@@ -1540,6 +1544,46 @@
     // Muggen boven de plas: alleen in de zomer, 's avonds, en alleen bij de plas.
     T.muggen = []; T.mugLeven = 0; T.mugTikker = 0;
     muggenStart();
+
+    // --- v4.9: het jaar rond — elk seizoen zijn eigen uiterlijk en zijn eigen dier ---
+    // We bepalen het seizoen één keer en leggen de bijzondere dingen van dit seizoen klaar.
+    var seizNt = seizoenHuidig();
+    T.bloesems = [];          // lentebloesem die loslaat en dwarrelt
+    T.bloesemTikker = 0;
+    T.eikelsVal = [];         // herfsteikels die uit de bomen vallen
+    T.eikelTikker = 0;
+    T.grasFase = tussen(Math.random, 0, 6.28);
+    // Het ijs op de plas (winter): de glijstand en de tellers beginnen schoon.
+    T.opIjs = false;
+    T.ijsslip = 0;
+    T.ijsslipHoek = 0;
+    T.ijsStapTeller = 0;
+    T.ijskraakTeller = 0;
+    // Hooibalen op de open plek: alleen in de zomer. Ze liggen op een vrije plek.
+    T.hooibalen = [];
+    if (seizoenUitzicht("hooi", seizNt)) {
+      var rh = rnd(1000 + i * 971);
+      var aantalHooi = 2 + (rh() < 0.5 ? 1 : 0);
+      for (var hbi = 0; hbi < aantalHooi; hbi++) {
+        var pHooi = vrijePlek(rh);
+        if (!pHooi) continue;
+        T.hooibalen.push({ x: pHooi.x, y: pHooi.y, maat: tussen(rh, 0.9, 1.2), hoek: tussen(rh, -0.25, 0.25) });
+        T.lagen.push({ y: pHooi.y, hooibaal: T.hooibalen[T.hooibalen.length - 1] });
+      }
+    }
+    // Het eigen dier van dit seizoen: het staat op een vaste plek en zegt een korte zin
+    // als je het aantikt. In de andere seizoenen zie je het niet.
+    T.seizoenDier = null;
+    var dierNu = (window.TammiExtra && window.TammiExtra.seizoenDier) ? window.TammiExtra.seizoenDier(seizNt) : null;
+    if (dierNu) {
+      var sdx, sdy;
+      if (dierNu.soort === "lam") { sdx = Math.round(m.b * 0.52); sdy = Math.round(m.h * 0.46); }
+      else if (dierNu.soort === "libelle") { sdx = Math.round(m.b * 0.30) + 40; sdy = Math.round(m.h * 0.72); }
+      else if (dierNu.soort === "egel") { sdx = Math.round(m.b * 0.64); sdy = Math.round(m.h * 0.70); }
+      else { sdx = Math.round(m.b * 0.42); sdy = Math.round(m.h * 0.34); }
+      T.seizoenDier = { x: sdx, y: sdy, soort: dierNu.soort, naam: dierNu.naam, zin: dierNu.zin,
+        fase: 0, herkend: false, waar: dierWaar };
+    }
 
     // De ademwolkjes en het water afschudden beginnen schoon. Regent het, dan houdt
     // de bui na een tijdje op: daarna schudt Tammi het water van zich af.
@@ -2194,6 +2238,39 @@
     // oevers: een iets lichtere rand aarde rond het water
     s.fillStyle = "rgba(122,150,80,0.5)";
     s.beginPath(); s.ellipse(0, 3, p.r + 8, (p.r + 8) * 0.56, 0, 0, 7); s.fill();
+    if (seizoenUitzicht("dichtePlas")) {
+      // De plas ligt dicht (winter): een spiegel van ijs met scheuren en een dun laagje
+      // sneeuw, in plaats van het blauwe water van de andere seizoenen.
+      s.fillStyle = "#cfe3ef";
+      s.beginPath(); s.ellipse(0, 0, p.r, p.r * 0.56, 0, 0, 7); s.fill();
+      s.fillStyle = "#e8f3f9";
+      s.beginPath(); s.ellipse(0, 0, p.r * 0.86, p.r * 0.46, 0, 0, 7); s.fill();
+      // een waas van sneeuw aan de kant
+      s.fillStyle = "rgba(255,255,255,0.7)";
+      s.beginPath(); s.ellipse(-p.r * 0.3, -p.r * 0.14, p.r * 0.34, p.r * 0.16, -0.3, 0, 7); s.fill();
+      s.beginPath(); s.ellipse(p.r * 0.36, p.r * 0.2, p.r * 0.24, p.r * 0.12, 0.2, 0, 7); s.fill();
+      // scheuren in het ijs
+      s.strokeStyle = "rgba(120,168,196,0.75)"; s.lineWidth = 1.4;
+      for (var cr = 0; cr < 4; cr++) {
+        var ca = cr * 1.5 + 0.4;
+        s.beginPath();
+        s.moveTo(Math.cos(ca) * p.r * 0.2, Math.sin(ca) * p.r * 0.15);
+        s.lineTo(Math.cos(ca) * p.r * 0.6, Math.sin(ca) * p.r * 0.34);
+        s.lineTo(Math.cos(ca + 0.5) * p.r * 0.86, Math.sin(ca + 0.5) * p.r * 0.46);
+        s.stroke();
+      }
+      // riet met een kapje sneeuw
+      for (var r3 = 0; r3 < 6; r3++) {
+        var ra3 = -0.6 + r3 * 0.32;
+        var rx3 = Math.cos(ra3) * p.r * 0.92, ry3 = Math.sin(ra3) * p.r * 0.5;
+        s.strokeStyle = "#7a8a3a"; s.lineWidth = 2;
+        s.beginPath(); s.moveTo(rx3, ry3); s.lineTo(rx3 + Math.sin(T.tammi.loop + r3) * 2, ry3 - 16); s.stroke();
+        s.fillStyle = "rgba(255,255,255,0.9)";
+        s.beginPath(); s.ellipse(rx3 + Math.sin(T.tammi.loop + r3) * 2, ry3 - 16, 1.8, 1.2, 0, 0, 7); s.fill();
+      }
+      s.restore();
+      return;
+    }
     // het water zelf
     s.fillStyle = "#3f7fa6";
     s.beginPath(); s.ellipse(0, 0, p.r, p.r * 0.56, 0, 0, 7); s.fill();
@@ -2448,6 +2525,335 @@
       s.beginPath(); s.ellipse(d.x, topy, w, w * 0.42, 0, 0, 7); s.fill();
       s.beginPath(); s.ellipse(d.x - w * 0.5, topy + h * 0.12, w * 0.7, w * 0.3, 0, 0, 7); s.fill();
       s.beginPath(); s.ellipse(d.x + w * 0.5, topy + h * 0.12, w * 0.7, w * 0.3, 0, 0, 7); s.fill();
+    }
+  }
+
+  // ---------------------------------------------------------------- v4.9: het jaar rond
+  // De boomkruin van een sieraad: de maat en de plek van de kruin, gebruikt voor de
+  // bloesem en de herfstkleuren.
+  function kruinVan(d) {
+    if (!d.spr) return null;
+    var h = HOOGTE[d.spr === BEELDEN["boom-den"] ? "boom-den" : "boom-loof"] * d.g;
+    return { x: d.x, y: d.y - h * 0.62, w: h * 0.30 };
+  }
+  function zichtVenster() {
+    return { x: Math.max(0, Math.min(T.wereld.b - DB, T.cam.x)),
+             y: Math.max(0, Math.min(T.wereld.h - DH, T.cam.y)) };
+  }
+  // Een willekeurige zichtbare boom, om bloesem of een eikel uit te laten vallen.
+  function kiesBoomInBeeld() {
+    if (!T.decor || !T.decor.length) return null;
+    var v = zichtVenster();
+    var kand = [];
+    for (var i = 0; i < T.decor.length; i++) {
+      var d = T.decor[i];
+      if (d.t !== "boom" || !d.spr) continue;
+      if (d.x < v.x - 40 || d.x > v.x + DB + 40 || d.y < v.y - 40 || d.y > v.y + DH + 40) continue;
+      kand.push(d);
+    }
+    if (!kand.length) return null;
+    return kand[Math.floor(Math.random() * kand.length)];
+  }
+  // Roze en witte bloesem op de takken (lente). Na de lente is het weer gewoon blad.
+  function tekenBlossemTakken() {
+    if (!seizoenUitzicht("bloesem")) return;
+    var v = zichtVenster();
+    for (var i = 0; i < T.decor.length; i++) {
+      var d = T.decor[i];
+      if (d.t !== "boom" || !d.spr) continue;
+      if (d.x < v.x - 60 || d.x > v.x + DB + 60 || d.y < v.y - 60 || d.y > v.y + DH + 60) continue;
+      var k = kruinVan(d);
+      if (!k) continue;
+      var nr = (Math.floor((d.x + d.y) % 6) + 6) % 6;   // stabiel per boom
+      for (var b = 0; b < 6; b++) {
+        var a = b * 1.047 + nr * 0.4;
+        var px = k.x + Math.cos(a) * k.w * 0.68;
+        var py = k.y + Math.sin(a) * k.w * 0.42;
+        var maat = k.w * (0.30 + ((b + nr) % 3) * 0.06);
+        s.fillStyle = (b % 3 === 0) ? "rgba(255,255,255,0.92)" : "rgba(255,201,224,0.9)";
+        s.beginPath(); s.arc(px, py, maat, 0, 7); s.fill();
+        s.fillStyle = "rgba(255,240,246,0.75)";
+        s.beginPath(); s.arc(px - maat * 0.3, py - maat * 0.3, maat * 0.45, 0, 7); s.fill();
+      }
+      // een los bloesemtakje onderaan de kruin
+      s.strokeStyle = "rgba(150,110,80,0.5)"; s.lineWidth = 1.6;
+      s.beginPath(); s.moveTo(k.x - k.w * 0.5, k.y + k.w * 0.3);
+      s.quadraticCurveTo(k.x, k.y + k.w * 0.5, k.x + k.w * 0.5, k.y + k.w * 0.28); s.stroke();
+    }
+  }
+  // De bomen in hun herfstkleed: de kruin kleurt rood, oranje en goud (herfst).
+  function tekenHerfstTakken() {
+    if (seizoenHuidig() !== "herfst") return;
+    var v = zichtVenster();
+    var kleuren = ["rgba(200,96,40,0.85)", "rgba(224,146,44,0.85)", "rgba(176,72,32,0.8)", "rgba(212,176,60,0.8)"];
+    for (var i = 0; i < T.decor.length; i++) {
+      var d = T.decor[i];
+      if (d.t !== "boom" || !d.spr) continue;
+      if (d.x < v.x - 60 || d.x > v.x + DB + 60 || d.y < v.y - 60 || d.y > v.y + DH + 60) continue;
+      var k = kruinVan(d);
+      if (!k) continue;
+      var nr = (Math.floor((d.x * 7 + d.y) % 4) + 4) % 4;
+      for (var b = 0; b < 7; b++) {
+        var a = b * 0.9 + nr * 0.5;
+        var px = k.x + Math.cos(a) * k.w * 0.6;
+        var py = k.y + Math.sin(a) * k.w * 0.4;
+        s.fillStyle = kleuren[(b + nr) % kleuren.length];
+        s.beginPath(); s.arc(px, py, k.w * 0.34, 0, 7); s.fill();
+      }
+    }
+  }
+  // De bloesembladeren die loslaten en naar beneden dwarrelen (lente).
+  function tekenBloesems() {
+    for (var i = 0; i < T.bloesems.length; i++) {
+      var bl = T.bloesems[i];
+      s.save(); s.translate(bl.x, bl.y); s.rotate(bl.rot);
+      s.fillStyle = bl.kleur;
+      s.beginPath(); s.ellipse(0, 0, bl.maat, bl.maat * 0.6, 0, 0, 7); s.fill();
+      s.restore();
+    }
+  }
+  // Hoog gras met aren dat meebeweegt in de wind (zomer). Duidelijk anders dan de andere
+  // seizoenen: het hele veld staat vol hoge halmen.
+  function tekenHoogGras() {
+    if (!seizoenUitzicht("hoogGras")) return;
+    var v = zichtVenster();
+    var x0 = Math.floor(v.x / 26) * 26, y0 = Math.floor(v.y / 26) * 26;
+    var fase = T.grasFase || 0;
+    for (var gy = y0; gy < v.y + DH + 26; gy += 26) {
+      for (var gx = x0; gx < v.x + DB + 26; gx += 26) {
+        var px = gx + (((gx * 13 + gy * 7) % 11) - 5);
+        var py = gy + (((gx * 5 + gy * 17) % 11) - 5);
+        var hoog = 16 + ((gx + gy) % 9);
+        var zwaai = Math.sin(fase + px * 0.05 + py * 0.02) * 4;
+        s.strokeStyle = ((gx + gy) % 2 === 0) ? "rgba(96,140,54,0.85)" : "rgba(122,168,70,0.85)";
+        s.lineWidth = 1.8;
+        s.beginPath(); s.moveTo(px, py); s.quadraticCurveTo(px + zwaai * 0.5, py - hoog * 0.5, px + zwaai, py - hoog); s.stroke();
+        s.fillStyle = "rgba(205,177,90,0.9)";
+        s.beginPath(); s.ellipse(px + zwaai, py - hoog, 1.6, 3.2, zwaai * 0.06, 0, 7); s.fill();
+      }
+    }
+  }
+  // Een hooibaal op de open plek (zomer).
+  function tekenHooibaal(h) {
+    s.save(); s.translate(h.x, h.y); s.rotate(h.hoek || 0); s.scale(h.maat || 1, h.maat || 1);
+    s.fillStyle = "rgba(30,50,20,0.2)";
+    s.beginPath(); s.ellipse(0, 7, 27, 8, 0, 0, 7); s.fill();
+    s.fillStyle = "#c9a445";
+    rond(0, 0, 26, 12, 8); s.fill();
+    s.fillStyle = "#d8b95c";
+    rond(0, -1, 22, 9, 6); s.fill();
+    s.strokeStyle = "rgba(120,90,40,0.7)"; s.lineWidth = 1.4;
+    s.beginPath(); s.moveTo(-16, -8); s.lineTo(-16, 8); s.moveTo(0, -10); s.lineTo(0, 10); s.moveTo(16, -8); s.lineTo(16, 8); s.stroke();
+    s.strokeStyle = "rgba(160,128,58,0.8)";
+    for (var i = -2; i <= 2; i++) { s.beginPath(); s.moveTo(24, i * 4); s.lineTo(30, i * 4 + 1); s.stroke(); }
+    s.restore();
+  }
+  // De eikels die uit de bomen vallen en op de grond tikken (herfst).
+  function tekenEikelsVal() {
+    for (var i = 0; i < T.eikelsVal.length; i++) {
+      var e = T.eikelsVal[i];
+      s.save(); s.translate(e.x, e.y); s.rotate(e.rot || 0);
+      s.globalAlpha = Math.max(0, Math.min(1, e.leven));
+      s.fillStyle = "#7a5230";
+      s.beginPath(); s.ellipse(0, -3, 4.2, 2.6, 0, 0, 7); s.fill();
+      s.fillStyle = "#c8923f";
+      s.beginPath(); s.ellipse(0, 1.5, 3.4, 4.4, 0, 0, 7); s.fill();
+      s.globalAlpha = 1;
+      s.restore();
+    }
+  }
+  // Het eigen dier van dit seizoen (v4.9). Elk seizoen een ander dier.
+  function tekenSeizoenDier() {
+    var sd = T.seizoenDier;
+    if (!sd) return;
+    s.save(); s.translate(sd.x, sd.y);
+    s.fillStyle = "rgba(30,50,20,0.2)";
+    s.beginPath(); s.ellipse(0, 4, 14, 5, 0, 0, 7); s.fill();
+    if (sd.soort === "lam") tekenLam(sd);
+    else if (sd.soort === "libelle") tekenLibelle(sd);
+    else if (sd.soort === "egel") tekenEgel(sd);
+    else tekenRoodborst(sd);
+    s.restore();
+  }
+  function tekenLam(sd) {
+    var bob = Math.sin(sd.fase * 3) * 1.5;
+    s.translate(0, -bob);
+    s.strokeStyle = "#e8e4da"; s.lineWidth = 3; s.lineCap = "round";
+    var poten = [-8, -3, 4, 9];
+    for (var i = 0; i < poten.length; i++) { s.beginPath(); s.moveTo(poten[i], -6); s.lineTo(poten[i], 3); s.stroke(); }
+    s.fillStyle = "#f2efe6";
+    s.beginPath(); s.ellipse(0, -12, 13, 9, 0, 0, 7); s.fill();
+    s.fillStyle = "#2c2620";
+    s.beginPath(); s.arc(11, -16, 6, 0, 7); s.fill();
+    s.fillStyle = "#e8e4da";
+    s.beginPath(); s.ellipse(8, -21, 2.4, 4.5, -0.5, 0, 7); s.fill();
+    s.beginPath(); s.ellipse(14, -21, 2.4, 4.5, 0.5, 0, 7); s.fill();
+    s.fillStyle = "#fff"; s.beginPath(); s.arc(13, -16, 1.4, 0, 7); s.fill();
+    s.fillStyle = "#1a1410"; s.beginPath(); s.arc(13, -16, 0.8, 0, 7); s.fill();
+    s.fillStyle = "#f2efe6"; s.beginPath(); s.arc(-13, -12, 3.4, 0, 7); s.fill();
+  }
+  function tekenLibelle(sd) {
+    var zweef = Math.sin(sd.fase * 2.4) * 4;
+    s.translate(0, -24 - zweef);
+    var fl = Math.sin(sd.fase * 18) * 0.5;
+    s.fillStyle = "rgba(190,225,235,0.6)";
+    s.save(); s.rotate(-0.5 + fl);
+    s.beginPath(); s.ellipse(-2, -6, 4, 12, 0.3, 0, 7); s.fill();
+    s.beginPath(); s.ellipse(-2, 6, 4, 12, -0.3, 0, 7); s.fill();
+    s.restore();
+    s.save(); s.rotate(0.5 - fl);
+    s.beginPath(); s.ellipse(2, -6, 4, 12, -0.3, 0, 7); s.fill();
+    s.beginPath(); s.ellipse(2, 6, 4, 12, 0.3, 0, 7); s.fill();
+    s.restore();
+    s.fillStyle = "#3a7a8a";
+    s.beginPath(); s.ellipse(0, 0, 3, 12, 0, 0, 7); s.fill();
+    s.fillStyle = "#2c5a66"; s.beginPath(); s.arc(0, -12, 4, 0, 7); s.fill();
+    s.fillStyle = "#1a2a30";
+    s.beginPath(); s.arc(-2, -13, 1.4, 0, 7); s.fill();
+    s.beginPath(); s.arc(2, -13, 1.4, 0, 7); s.fill();
+  }
+  function tekenEgel(sd) {
+    // een paar eikels die hij verzamelt
+    s.fillStyle = "#c8923f"; s.beginPath(); s.ellipse(-16, 0, 3.4, 4.4, 0, 0, 7); s.fill();
+    s.fillStyle = "#7a5230"; s.beginPath(); s.ellipse(-16, -3, 4.2, 2.6, 0, 0, 7); s.fill();
+    s.fillStyle = "#c8923f"; s.beginPath(); s.ellipse(-23, 2, 3, 3.8, 0, 0, 7); s.fill();
+    s.fillStyle = "#7a5836";
+    s.beginPath(); s.ellipse(0, -8, 15, 11, 0, 0, 7); s.fill();
+    s.strokeStyle = "#4a3620"; s.lineWidth = 1.4;
+    for (var i = 0; i < 12; i++) {
+      var a = Math.PI + (i / 11) * Math.PI;
+      s.beginPath(); s.moveTo(Math.cos(a) * 13, -8 + Math.sin(a) * 9); s.lineTo(Math.cos(a) * 18, -8 + Math.sin(a) * 13); s.stroke();
+    }
+    s.fillStyle = "#c9a878"; s.beginPath(); s.arc(13, -4, 4, 0, 7); s.fill();
+    s.fillStyle = "#241a10"; s.beginPath(); s.arc(15, -4, 1.4, 0, 7); s.fill();
+    s.strokeStyle = "#7a5836"; s.lineWidth = 2.4;
+    s.beginPath(); s.moveTo(-6, 1); s.lineTo(-6, 4); s.moveTo(4, 1); s.lineTo(4, 4); s.stroke();
+  }
+  function tekenRoodborst(sd) {
+    var hop = Math.abs(Math.sin(sd.fase * 3)) * 3;
+    s.translate(0, -hop);
+    s.strokeStyle = "#3a2c1a"; s.lineWidth = 1.6;
+    s.beginPath(); s.moveTo(-2, -4); s.lineTo(-2, 3); s.moveTo(3, -4); s.lineTo(3, 3); s.stroke();
+    s.fillStyle = "#8a6a44";
+    s.beginPath(); s.ellipse(0, -12, 10, 9, 0, 0, 7); s.fill();
+    s.fillStyle = "#e0602c";
+    s.beginPath(); s.ellipse(2, -10, 6, 6.5, 0, 0, 7); s.fill();
+    s.fillStyle = "#5a4630";
+    s.beginPath(); s.arc(5, -20, 6, 0, 7); s.fill();
+    s.fillStyle = "#7a5c3c"; s.beginPath(); s.arc(5, -18, 5, 0, 7); s.fill();
+    s.fillStyle = "#f2f2ee"; s.beginPath(); s.arc(7, -21, 1.3, 0, 7); s.fill();
+    s.fillStyle = "#1a1410"; s.beginPath(); s.arc(7.4, -21, 0.7, 0, 7); s.fill();
+    s.fillStyle = "#e0a83c";
+    s.beginPath(); s.moveTo(11, -20); s.lineTo(15, -19); s.lineTo(11, -18); s.closePath(); s.fill();
+    s.fillStyle = "#5a4630";
+    s.beginPath(); s.moveTo(-9, -14); s.lineTo(-16, -8); s.lineTo(-8, -8); s.closePath(); s.fill();
+  }
+
+  // v4.9: het jaar rond bijwerken — de bloesem die loslaat, de eikels die vallen, het
+  // gras dat wuift en het ijs op de plas. Dit raakt de missie zelf niet aan.
+  function seizoenVerdiepingStap(dt) {
+    var seizoen = seizoenHuidig();
+    T.grasFase = (T.grasFase || 0) + dt * 1.6;
+
+    // 1. Bloesem die loslaat en dwarrelt (lente).
+    if (seizoenUitzicht("bloesem", seizoen)) {
+      T.bloesemTikker = (T.bloesemTikker || 0) - dt;
+      if (T.bloesemTikker <= 0 && T.bloesems.length < 44) {
+        T.bloesemTikker = tussen(Math.random, 0.1, 0.3);
+        var boom = kiesBoomInBeeld();
+        var kb = boom ? kruinVan(boom) : null;
+        if (kb) {
+          T.bloesems.push({ x: kb.x + tussen(Math.random, -kb.w * 0.7, kb.w * 0.7),
+            y: kb.y + tussen(Math.random, -kb.w * 0.3, kb.w * 0.3),
+            vy: tussen(Math.random, 20, 38), zwaai: tussen(Math.random, 14, 30),
+            fase: tussen(Math.random, 0, 6.28), rot: tussen(Math.random, 0, 6.28),
+            rotv: tussen(Math.random, -2, 2), maat: tussen(Math.random, 2.4, 3.8),
+            kleur: Math.random() < 0.5 ? "#ffd3e2" : "#ffffff" });
+        }
+      }
+    }
+    for (var b = T.bloesems.length - 1; b >= 0; b--) {
+      var bl = T.bloesems[b];
+      bl.fase += dt * 2.2;
+      bl.x += Math.sin(bl.fase) * bl.zwaai * dt;
+      bl.y += bl.vy * dt;
+      bl.rot += bl.rotv * dt;
+      if (bl.y > T.wereld.h - 8) T.bloesems.splice(b, 1);
+    }
+
+    // 2. Eikels die uit de bomen vallen en op de grond tikken (herfst).
+    if (seizoenUitzicht("eikelsVallen", seizoen)) {
+      T.eikelTikker = (T.eikelTikker || 0) - dt;
+      if (T.eikelTikker <= 0 && T.eikelsVal.length < 26) {
+        T.eikelTikker = tussen(Math.random, 0.5, 1.5);
+        var boomE = kiesBoomInBeeld();
+        if (boomE) {
+          T.eikelsVal.push({ x: boomE.x + tussen(Math.random, -16, 16),
+            y: boomE.y - 20, vy: tussen(Math.random, 10, 30),
+            grond: boomE.y + 4, op: false, leven: 1, rot: tussen(Math.random, 0, 6.28) });
+        }
+      }
+    }
+    var t = T.tammi;
+    for (var e = T.eikelsVal.length - 1; e >= 0; e--) {
+      var ek = T.eikelsVal[e];
+      if (!ek.op) {
+        ek.vy += 240 * dt;
+        ek.y += ek.vy * dt;
+        ek.rot += dt * 4;
+        if (ek.y >= ek.grond) {
+          ek.op = true; ek.y = ek.grond; ek.leven = 1;
+          var af = afstand(t.x, t.y, ek.x, ek.y);
+          var sterkte = Math.max(0.08, 1 - af / 420);
+          if (GELUID && GELUID.eikelTik) GELUID.eikelTik(sterkte);
+        }
+      } else {
+        ek.leven -= dt * 0.22;
+        if (ek.leven <= 0) T.eikelsVal.splice(e, 1);
+      }
+    }
+
+    // 3. De dichte plas (winter): kraken onder je poten, uitglijden en je herstellen.
+    ijsStap(dt);
+
+    // 4. Het eigen dier van dit seizoen ademt en beweegt mee.
+    if (T.seizoenDier) T.seizoenDier.fase += dt;
+  }
+
+  // Sta ik op het ijs? Alleen in de winter, als de plas dicht is.
+  function opHetIjs(x, y) {
+    if (!T.plas) return false;
+    if (!seizoenUitzicht("dichtePlas")) return false;
+    var dx = (x - T.plas.x) / T.plas.r;
+    var dy = (y - T.plas.y) / (T.plas.r * 0.56);
+    return (dx * dx + dy * dy) <= 1.0;
+  }
+  // Op het ijs kraakt het onder je poten; af en toe glijd je uit en herstel je je weer.
+  function ijsStap(dt) {
+    var t = T.tammi;
+    T.opIjs = opHetIjs(t.x, t.y);
+    if (T.opIjs && t.vaart > 0.1) {
+      T.ijsStapTeller = (T.ijsStapTeller || 0) + t.vaart * dt;
+      if (T.ijsStapTeller >= 44) {
+        T.ijsStapTeller = 0;
+        if (GELUID && GELUID.ijsKraak) GELUID.ijsKraak(0.7);
+      }
+      T.ijskraakTeller = (T.ijskraakTeller || 0) + dt;
+      if (T.ijsslip <= 0 && T.ijskraakTeller > tussen(Math.random, 1.4, 2.8)) {
+        T.ijskraakTeller = 0;
+        T.ijsslip = 0.55;
+        T.ijsslipHoek = (t.hoek - Math.PI / 2) + tussen(Math.random, -0.35, 0.35);
+        if (GELUID && GELUID.ijsKraak) GELUID.ijsKraak(1);
+        meldKort("Tammi glijdt uit op het gladde ijs!");
+      }
+    }
+    if (T.ijsslip > 0) {
+      T.ijsslip -= dt;
+      var dr = Math.max(0, T.ijsslip / 0.55);
+      var glij = 160 * dr;
+      t.x = Math.max(16, Math.min(T.wereld.b - 16, t.x + Math.cos(T.ijsslipHoek) * glij * dt));
+      t.y = Math.max(16, Math.min(T.wereld.h - 16, t.y + Math.sin(T.ijsslipHoek) * glij * dt));
+      if (T.ijsslip <= 0) meldKort("Tammi vindt haar evenwicht terug.");
     }
   }
 
@@ -2872,6 +3278,14 @@
   // voor de proef en de schermafbeeldingen).
   function seizoenHuidig() {
     return (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+  }
+  // v4.9: heeft dit seizoen dit bijzondere uiterlijk? (bloesem, hoog gras, vallende
+  // eikels, een dichte plas). De regel zelf staat in extra.js, zodat een proef hem
+  // zonder browser kan natrekken.
+  function seizoenUitzicht(naam, seizoen) {
+    var X = window.TammiExtra;
+    var s = seizoen || seizoenHuidig();
+    return !!(X && X.SEIZOEN_UITZICHT && X.SEIZOEN_UITZICHT[naam] && X.SEIZOEN_UITZICHT[naam](s));
   }
   function uurNu() {
     if (typeof T.uurOverride === "number") return T.uurOverride;
@@ -3496,6 +3910,8 @@
     if (T.vos) tekenVos(T.vos);
     if (T.specht) tekenSpecht(T.specht);
     if (T.sven) tekenSven(T.sven);
+    // Het eigen dier van dit seizoen (v4.9).
+    tekenSeizoenDier();
   }
 
   function tekenHaas(h) {
@@ -4107,6 +4523,8 @@
     tekenDrijfBladeren();
     // De sneeuwlaag op de grond (v4.8) ligt op de bodem, onder al het andere.
     tekenSneeuwGrond();
+    // Hoog gras dat in de wind meebeweegt (v4.9): alleen in de zomer.
+    tekenHoogGras();
     // Tammi's pootafdrukken liggen op de bodem, onder al het andere.
     if (T.voetsporen && T.voetsporen.length) tekenVoetsporen();
     // Je oude voetstappen van een vorige keer liggen er ook, maar bleek.
@@ -4248,6 +4666,7 @@
       if (it.heksenkring) { tekenHeksenkring(it.heksenkring); continue; }
       if (it.mossteen) { tekenMosSteen(it.mossteen); continue; }
       if (it.nest) { tekenNest(it.nest); continue; }
+      if (it.hooibaal) { tekenHooibaal(it.hooibaal); continue; }
       if (it.d) {
         var D = it.d;
         var gr = Math.max(260, D.spr.height * D.g);
@@ -4283,6 +4702,9 @@
 
     // De sneeuw op de takken van de bomen (v4.8) ligt bovenop het decor.
     tekenSneeuwTakken();
+    // De bloesem op de takken (lente) en de herfstkleuren (herfst) liggen er ook bovenop.
+    tekenBlossemTakken();
+    tekenHerfstTakken();
 
     // Gastpersonage naast of boven Tammi
     if (T.bezoeker && T.bezoeker.tijd > 0) tekenBezoeker();
@@ -4317,6 +4739,10 @@
     tekenBijen();
     tekenBladDruppels();
     tekenSneeuwSmelt();
+
+    // v4.9: de bloesem die dwarrelt (lente) en de eikels die vallen (herfst).
+    tekenBloesems();
+    tekenEikelsVal();
 
     // vonken bij een vondst
     for (var vk = 0; vk < T.vonken.length; vk++) {
@@ -6666,21 +7092,95 @@
   }
 
   // ---------------------------------------------------------------- tekenBieb (bosboek-bibliotheek)
+  function seizoenLabel(s) {
+    return s === "lente" ? "Lente" : s === "zomer" ? "Zomer" : s === "herfst" ? "Herfst" : "Winter";
+  }
+  // De plank met de vier seizoensgedichten. Het gedicht van het huidige seizoen staat
+  // vooraan (de lijst komt zo uit extra.js). Geeft de tegels en de band terug.
+  function biebGedichtTegels() {
+    var X = window.TammiExtra || {};
+    var lijst = X.gedichtenLijst ? X.gedichtenLijst(seizoenHuidig()) : [];
+    var marge = Math.max(12, Math.round(DB * 0.04));
+    var gat = 8;
+    var n = Math.max(1, lijst.length);
+    var b = (DB - 2 * marge - (n - 1) * gat) / n;
+    var y = Math.max(terugKnop().y + terugKnop().h + 8, rasterBoven());
+    var h = 58;
+    var uit = [];
+    for (var i = 0; i < lijst.length; i++) {
+      uit.push({ x: marge + i * (b + gat), y: y, b: b, h: h, gedicht: lijst[i], nr: i });
+    }
+    return { tegels: uit, y: y, h: h };
+  }
+  function gedichtKaart() {
+    var marge = 20;
+    var b = DB - 2 * marge, h = Math.min(DH - 120, 420);
+    return { x: marge, y: (DH - h) / 2, b: b, h: h };
+  }
+  function gedichtSluitKnop() {
+    var k = gedichtKaart();
+    var bb = Math.min(120, k.b - 60);
+    return { x: k.x + (k.b - bb) / 2, y: k.y + k.h - 42, b: bb, h: 30 };
+  }
+  // Een gedicht dat je in de bieb hebt opengeslagen.
+  function tekenGedichtLees() {
+    if (T.gedichtLees == null) return;
+    var X = window.TammiExtra || {};
+    var lijst = X.gedichtenLijst ? X.gedichtenLijst(seizoenHuidig()) : [];
+    var i = Math.max(0, Math.min(lijst.length - 1, T.gedichtLees | 0));
+    var gd = lijst[i];
+    if (!gd) return;
+    var k = gedichtKaart();
+    s.fillStyle = "rgba(14,20,12,0.6)"; s.fillRect(0, 0, DB, DH);
+    s.fillStyle = "rgba(255,252,242,0.98)";
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.fill();
+    s.strokeStyle = "#c9a13a"; s.lineWidth = 2;
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.stroke();
+    tekstPassend(gd.titel, k.x + k.b / 2, k.y + 34, 17, "#8a6a12", 800, k.b - 28);
+    tekstPassend(seizoenLabel(gd.seizoen) + "-gedicht", k.x + k.b / 2, k.y + 54, 11, "#9a8a6a", 500, k.b - 24);
+    var ly = k.y + 88, regH = 20;
+    for (var r = 0; r < gd.regels.length; r++) {
+      tekstPassend(gd.regels[r], k.x + k.b / 2, ly + r * regH, 14, "#3a2a12", 500, k.b - 40);
+    }
+    knopVlak(gedichtSluitKnop(), "#8a5a34", "#fff", "Sluiten");
+  }
   function tekenBieb() {
     var X = window.TammiExtra;
     var lijst = (X && X.WEETJES) ? X.WEETJES : [];
     var heb = (X && X.bieb) ? X.bieb() : [];
-    menuKop("Bosboek-bibliotheek", heb.length + " van " + lijst.length + " boeken", T.kiesHoofdstuk);
+    var seiz = seizoenHuidig();
+    var gedichten = (X && X.gedichtenLijst) ? X.gedichtenLijst(seiz) : [];
+    var gelezenG = (X && X.gedichtenGelezen) ? X.gedichtenGelezen() : [];
+    menuKop("Bosboek-bibliotheek", heb.length + " van " + lijst.length + " boeken · " + gelezenG.length + " van " + gedichten.length + " gedichten", T.kiesHoofdstuk);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
 
-    // Boeken op een plank: elke gevonden weetje is een kleurige rug.
+    // De gedichtenplank: het gedicht van het huidige seizoen staat vooraan.
+    var plank = biebGedichtTegels();
+    for (var g = 0; g < plank.tegels.length; g++) {
+      var t = plank.tegels[g], gd = t.gedicht;
+      var isNu = gd.seizoen === seiz;
+      var gelezen = gelezenG.indexOf(gd.seizoen) >= 0;
+      tegelVlak(t, gelezen ? "rgba(214,236,205,0.94)" : (isNu ? "rgba(255,248,224,0.96)" : "rgba(255,255,255,0.92)"),
+        isNu ? "rgba(201,161,58,0.7)" : "rgba(52,90,44,0.3)");
+      var bx = t.x + t.b / 2, bw = Math.min(18, t.b * 0.32);
+      s.fillStyle = gd.seizoen === "lente" ? "#e39ab5" : gd.seizoen === "zomer" ? "#d9a83c" : gd.seizoen === "herfst" ? "#c06a2a" : "#6f9bc4";
+      rond(bx, t.y + t.h * 0.34, bw, bw * 0.6, 3); s.fill();
+      s.strokeStyle = "rgba(40,30,15,0.35)"; s.lineWidth = 1;
+      rond(bx, t.y + t.h * 0.34, bw, bw * 0.6, 3); s.stroke();
+      tekstPassend(seizoenLabel(gd.seizoen), bx, t.y + t.h * 0.66, Math.min(12, Math.max(9, t.h * 0.2)), "#20401f", 700, t.b - 8);
+      tekstPassend(gelezen ? "✓ gelezen" : (isNu ? "nu · tik" : "tik om te lezen"), bx, t.y + t.h * 0.88,
+        Math.min(10, Math.max(8, t.h * 0.15)), gelezen ? "#2e6b2a" : "#6a8a62", 500, t.b - 6);
+    }
+
+    // De weetjes-boeken eronder, op een plank.
     var kol = 6;
     var marge = Math.max(14, Math.round(DB * 0.06));
     var gat = Math.max(6, Math.round(DB * 0.02));
     var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
-    var top = Math.round(DH * 0.26);
+    var top = plank.y + plank.h + 12;
+    var onderkant = Math.round(DH * 0.84);
     var rijen = Math.ceil(lijst.length / kol);
-    var bh = Math.min(cel * 2.0, (DH * 0.62 - (rijen - 1) * gat) / Math.max(1, rijen));
+    var bh = Math.min(cel * 2.0, (onderkant - top - (rijen - 1) * gat) / Math.max(1, rijen));
     var kleuren = ["#8b5a2b", "#a0522d", "#6b7a3a", "#4a6e8a", "#8a4a6a", "#7a6a2a"];
     for (var i = 0; i < lijst.length; i++) {
       var cx = marge + (i % kol) * (cel + gat);
@@ -6692,7 +7192,6 @@
       rond(cx + cel / 2, cy + bh / 2, cel / 2, bh / 2, 4); s.stroke();
       if (heeft) {
         tekst("W" + (i + 1), cx + cel / 2, cy + bh * 0.34, Math.min(12, cel * 0.5), "#fff6dc", 700, "center");
-        // een paar gouden bandjes op de rug
         s.strokeStyle = "rgba(233,169,60,0.8)"; s.lineWidth = 1.5;
         s.beginPath(); s.moveTo(cx + 4, cy + bh * 0.6); s.lineTo(cx + cel - 4, cy + bh * 0.6); s.stroke();
         s.beginPath(); s.moveTo(cx + 4, cy + bh * 0.75); s.lineTo(cx + cel - 4, cy + bh * 0.75); s.stroke();
@@ -6704,7 +7203,9 @@
     var laatsteTekst = "";
     if (heb.length > 0) laatsteTekst = lijst[heb[heb.length - 1]];
     if (laatsteTekst) tekstPassend("Laatst gelezen: " + laatsteTekst, DB / 2, DH - 24, 11, "#3c5a37", 500, DB - 24);
-    tekstPassend(AANRAAK ? "Lees een missie uit om boeken te winnen" : "Escape gaat terug", DB / 2, DH - 10, 11, "#5a7755", 500, DB - 16);
+    tekstPassend(AANRAAK ? "tik een gedicht of lees missies uit voor boeken" : "Escape gaat terug", DB / 2, DH - 10, 11, "#5a7755", 500, DB - 16);
+    // Een opengeslagen gedicht dekt het scherm af.
+    tekenGedichtLees();
   }
 
   // ================================================================
@@ -8284,6 +8785,11 @@
     else if (d.soort === "vossenjong") { s.fillStyle = helder ? "#cf6f2c" : "#9a9a92"; s.beginPath(); s.ellipse(0, 3, 11, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(8, -3, 6, 0, 7); s.fill(); s.beginPath(); s.moveTo(5, -8); s.lineTo(4, -14); s.lineTo(9, -9); s.closePath(); s.fill(); s.beginPath(); s.moveTo(10, -9); s.lineTo(11, -15); s.lineTo(14, -9); s.closePath(); s.fill(); }
     else if (d.soort === "reiger") { s.fillStyle = helder ? "#a7b2ba" : "#9a9a92"; s.beginPath(); s.ellipse(0, 5, 9, 6, 0, 0, 7); s.fill(); s.beginPath(); s.ellipse(3, -8, 5, 8, 0.2, 0, 7); s.fill(); s.beginPath(); s.arc(5, -15, 4, 0, 7); s.fill(); s.fillStyle = helder ? "#e0a83c" : "#b6b6ad"; s.beginPath(); s.moveTo(8, -15); s.lineTo(16, -14); s.lineTo(8, -13); s.closePath(); s.fill(); }
     else if (d.soort === "eend") { s.fillStyle = helder ? "#8a6b4a" : "#9a9a92"; s.beginPath(); s.ellipse(0, 3, 10, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(7, -5, 5, 0, 7); s.fill(); s.fillStyle = helder ? "#3c5a3a" : "#8a8a82"; s.beginPath(); s.arc(7, -6, 4, 0, 7); s.fill(); s.fillStyle = helder ? "#e8a13c" : "#b6b6ad"; s.beginPath(); s.moveTo(11, -4); s.lineTo(16, -3); s.lineTo(11, -2); s.closePath(); s.fill(); }
+    // v4.9: het eigen dier per seizoen.
+    else if (d.soort === "lam") { s.fillStyle = helder ? "#f2efe6" : "#9a9a92"; s.beginPath(); s.ellipse(0, 3, 10, 7, 0, 0, 7); s.fill(); s.fillStyle = helder ? "#2c2620" : "#8a8a82"; s.beginPath(); s.arc(8, -3, 5, 0, 7); s.fill(); s.fillStyle = helder ? "#e8e4da" : "#b6b6ad"; s.beginPath(); s.ellipse(6, -8, 2, 3.4, -0.5, 0, 7); s.fill(); s.beginPath(); s.ellipse(11, -8, 2, 3.4, 0.5, 0, 7); s.fill(); }
+    else if (d.soort === "libelle") { s.fillStyle = helder ? "rgba(190,225,235,0.75)" : "#b6b6ad"; s.beginPath(); s.ellipse(-6, -2, 5, 9, -0.3, 0, 7); s.fill(); s.beginPath(); s.ellipse(6, -2, 5, 9, 0.3, 0, 7); s.fill(); s.fillStyle = helder ? "#3a7a8a" : "#9a9a92"; s.beginPath(); s.ellipse(0, 0, 2.4, 10, 0, 0, 7); s.fill(); s.beginPath(); s.arc(0, -11, 3.4, 0, 7); s.fill(); }
+    else if (d.soort === "egel") { s.fillStyle = helder ? "#7a5836" : "#9a9a92"; s.beginPath(); s.ellipse(0, 1, 11, 8, 0, 0, 7); s.fill(); s.strokeStyle = helder ? "#4a3620" : "#7a7a72"; s.lineWidth = 1.2; for (var egA = 0; egA < 7; egA++) { var ega = Math.PI + (egA / 6) * Math.PI; s.beginPath(); s.moveTo(Math.cos(ega) * 9, Math.sin(ega) * 6); s.lineTo(Math.cos(ega) * 13, Math.sin(ega) * 10); s.stroke(); } s.fillStyle = helder ? "#c9a878" : "#b6b6ad"; s.beginPath(); s.arc(9, 1, 3.4, 0, 7); s.fill(); }
+    else if (d.soort === "roodborst") { s.fillStyle = helder ? "#8a6a44" : "#9a9a92"; s.beginPath(); s.ellipse(0, 2, 9, 7, 0, 0, 7); s.fill(); s.fillStyle = helder ? "#e0602c" : "#b6b6ad"; s.beginPath(); s.ellipse(2, 3, 5, 5, 0, 0, 7); s.fill(); s.fillStyle = helder ? "#5a4630" : "#8a8a82"; s.beginPath(); s.arc(5, -5, 5, 0, 7); s.fill(); s.fillStyle = helder ? "#e0a83c" : "#b6b6ad"; s.beginPath(); s.moveTo(9, -5); s.lineTo(13, -4); s.lineTo(9, -3); s.closePath(); s.fill(); }
     else { s.fillStyle = vacht; s.beginPath(); s.arc(0, 0, 8, 0, 7); s.fill(); s.beginPath(); s.arc(0, -10, 5, 0, 7); s.fill(); }
     s.globalAlpha = 1;
     s.restore();
@@ -9664,6 +10170,8 @@
     // De zes nieuwe sfeerdetails (v4.8): vlinder op de neus, nadruppelen, moddersporen,
     // bijen, sneeuw die smelt en de regenboog na een flinke bui.
     sfeerDetails2Stap(dt);
+    // v4.9: het jaar rond — bloesem, vallende eikels, wuivend gras en het ijs op de plas.
+    seizoenVerdiepingStap(dt);
 
     // Natuur: bladeren dwarrelen, pluisjes zweven, kevers schieten weg, vogel vliegt.
     for (var bli = 0; bli < T.bladeren.length; bli++) {
@@ -10202,8 +10710,22 @@
       return;
     }
     if (T.stand === "kaart" || T.stand === "sterrenkaart" || T.stand === "agenda" || T.stand === "bieb") {
+      // Een gedicht staat open: een tik sluit het weer.
+      if (T.stand === "bieb" && T.gedichtLees != null) { klinkt("tik"); T.gedichtLees = null; return; }
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       if (T.stand === "kaart" && inTegel(kaartBewonerKnop(), p)) { klinkt("tik"); T.stand = "bewoners"; return; }
+      if (T.stand === "bieb") {
+        var plankG = biebGedichtTegels();
+        for (var pg = 0; pg < plankG.tegels.length; pg++) {
+          if (inTegel(plankG.tegels[pg], p)) {
+            klinkt("tik");
+            T.gedichtLees = plankG.tegels[pg].nr;
+            var Xgb = window.TammiExtra || {};
+            if (Xgb.markeerGedichtGelezen) Xgb.markeerGedichtGelezen(plankG.tegels[pg].gedicht.seizoen);
+            return;
+          }
+        }
+      }
       return;
     }
     if (T.stand === "fossielen" || T.stand === "vlinders") {
@@ -10672,6 +11194,20 @@
       if (!dd2.o.schuil) continue;
       if (afstand(dd2.o.x - cxN, dd2.o.y - cyN, p.x, p.y) < 44) {
         toonBallon(dd2.d, regelsSchuilZin(dd2.d), 5);
+        klinkt("tik");
+        return;
+      }
+    }
+    // Het eigen dier van dit seizoen (v4.9): tik erop en het zegt een korte zin.
+    if (T.seizoenDier) {
+      var sdT = T.seizoenDier;
+      if (afstand(sdT.x - cxN, sdT.y - cyN, p.x, p.y) < 46) {
+        toonBallon(sdT.soort, sdT.zin, 6);
+        if (!sdT.herkend) {
+          sdT.herkend = true;
+          var Xd3 = window.TammiExtra || {};
+          if (Xd3.markeerDier) Xd3.markeerDier(sdT.soort, sdT.waar);
+        }
         klinkt("tik");
         return;
       }

@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.8.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.9.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,31 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.9.0 — het jaar rond: zes verdiepingen
+
+Elk seizoen krijgt zijn eigen gezicht in de wereld, zijn eigen dier, en de bieb krijgt
+vier gedichten. Alles is met paden getekend (geen plaatjes), de app blijft volledig
+offline, en het verandert niets aan de missies zelf.
+
+* **Lente — bloesem op de takken.** In de lente bloeien de bomen: roze en witte bloesem
+  op de kruin. Af en toe laat een blaadje los en dwarrelt naar beneden. Na de lente is het
+  weer gewoon blad.
+* **Zomer — hoog gras en hooi.** In de zomer staat het gras hoog met aren die meebewegen
+  in de wind, en op de open plek liggen hooibalen. Duidelijk anders dan de andere seizoenen.
+* **Herfst — eikels die vallen.** In de herfst kleuren de bomen rood en goud, en er vallen
+  eikels uit de kruin naar beneden. Je hoort ze op de grond tikken (via de synthesizer, geen
+  bestanden).
+* **Winter — een dichtgevroren plas.** In de winter ligt de plas dicht: een spiegel van ijs
+  met scheuren. Je kunt er voorzichtig overheen lopen; het ijs kraakt onder je poten en af en
+  toe glijdt Tammi uit en herstelt zich weer. In de andere seizoenen is de plas gewoon water.
+* **Elk seizoen een eigen dier.** In de lente een lammetje, in de zomer een libelle, in de
+  herfst een egel die eikels verzamelt, in de winter een roodborstje. Elk zit op een vaste
+  plek in zijn seizoen en zegt een korte zin als je het aantikt; daarna staat het in het
+  scherm 'Dieren'.
+* **Een gedicht per seizoen in de bieb.** Vier korte gedichten (vier tot acht regels) over
+  het jaar. Ze staan in de bieb: het gedicht van het huidige seizoen staat vooraan, de andere
+  zijn ook leesbaar, en wat je gelezen hebt krijgt een vinkje.
 
 ## Wat is nieuw in 4.8.0 — zes sfeerdetails die het bos nog levendiger maken
 

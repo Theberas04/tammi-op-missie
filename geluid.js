@@ -283,6 +283,60 @@
     return true;
   }
 
+  // ------------------------------------------------------------ een vallende eikel
+  // Een eikel valt uit de boom en tikt op de grond (v4.9, herfst). Een kort, dof tikje:
+  // een droge ruisstoot met een lage, snel wegzakkende toon eronder. De sterkte volgt de
+  // afstand tot Tammi, zodat een eikel dichtbij duidelijk hoorbaar is en ver weg zacht.
+  function eikelTik(sterkte) {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var v = Math.max(0.02, Math.min(1, Number(sterkte) || 0));
+    var t0 = c.currentTime;
+    ruisStoot(c, t0, 0.055, 900, "bandpass", 0.06 * v);
+    var osc = c.createOscillator();
+    var g = c.createGain();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(220, t0);
+    osc.frequency.exponentialRampToValueAtTime(90, t0 + 0.09);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.07 * v, t0 + 0.006);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.11);
+    osc.connect(g); g.connect(c.destination);
+    osc.start(t0); osc.stop(t0 + 0.13);
+    return true;
+  }
+
+  // ------------------------------------------------------------ het ijs kraakt
+  // Je loopt voorzichtig over de dichtgevroren plas (v4.9, winter). Het ijs kraakt onder
+  // je poten: een paar korte, droge knalletjes plus een lage dreun, alsof het ijs even
+  // zucht. Elke stap klinkt weer anders doordat de knallen willekeurig geplaatst zijn.
+  function ijsKraak(sterkte) {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var v = Math.max(0.05, Math.min(1, Number(sterkte) || 0.7));
+    var t0 = c.currentTime;
+    // lage dreun onder het ijs
+    var dreun = c.createOscillator();
+    var dg = c.createGain();
+    dreun.type = "sine";
+    dreun.frequency.setValueAtTime(120, t0);
+    dreun.frequency.exponentialRampToValueAtTime(60, t0 + 0.5);
+    dg.gain.setValueAtTime(0.0001, t0);
+    dg.gain.exponentialRampToValueAtTime(0.06 * v, t0 + 0.05);
+    dg.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.55);
+    dreun.connect(dg); dg.connect(c.destination);
+    dreun.start(t0); dreun.stop(t0 + 0.6);
+    // een paar droge knallen op willekeurige momenten
+    for (var k = 0; k < 3; k++) {
+      var w = t0 + 0.02 + Math.random() * 0.4;
+      ruisStoot(c, w, 0.03, 2600 + Math.random() * 1600, "highpass", 0.05 * v);
+      toon(c, 900 - k * 180, "square", 0.03 * v, w, 0.02);
+    }
+    return true;
+  }
+
   // ------------------------------------------------------------ baasmuziek
   // Elke baas heeft zijn eigen deuntje. Het is GEEN korte loop: de noten worden één
   // keer ingepland en bouwen op (van laag en traag naar hoog en snel), zodat het de
@@ -706,6 +760,9 @@
       stappen: function () { return Object.keys(STAPPEN); },
       // Het getik van de specht, met een sterkte die de afstand volgt.
       spechtKlop: spechtKlop,
+      // v4.9: het tikken van een vallende eikel en het kraken van het ijs.
+      eikelTik: eikelTik,
+      ijsKraak: ijsKraak,
       // Het kabbelen van de beek, anders na een regenbui.
       beekKabbel: beekKabbel,
       // Het gepiep van de jonge vogels in het nestje.

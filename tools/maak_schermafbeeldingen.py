@@ -153,6 +153,14 @@ SCHERMEN = [
     ("83-bijen", "spelen", "bijenwereld"),
     ("84-sneeuw-smelt", "spelen", "sneeuwwereld"),
     ("85-regenboog", "spelen", "regenboogwereld"),
+    # Ronde 16: het jaar rond (v4.9). De gedichten staan in de bieb; de vier
+    # seizoenswerelden komen HELEMAAL als laatste, want ze zetten het seizoen vast.
+    ("90-bieb-gedichten", "bieb", "biebgedichten"),
+    ("91-gedicht-lezen", "bieb", "gedichtlezen"),
+    ("92-wereld-lente", "spelen", "wereldlente"),
+    ("93-wereld-zomer", "spelen", "wereldzomer"),
+    ("94-wereld-herfst", "spelen", "wereldherfst"),
+    ("95-wereld-winter", "spelen", "wereldwinter"),
 ]
 
 # De tuin met planten in verschillende groeistadia (voor de foto's per seizoen).
@@ -485,6 +493,53 @@ ZET = {
                " T.dagWeer='droog'; T.buiVoorbij=true; T.naBuiTijd=4; T.flinkeBui=true; T.regenboogGedaan=true;"
                " T.regenboog={leven:1}; T.regenboogTijd=14;"
                " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.62;"),
+    # Ronde 16: het jaar rond (v4.9).
+    "biebgedichten": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " T.stand='bieb'; T.gedichtLees=null;"
+               " window.TammiExtra.markeerGedichtGelezen('herfst'); T.gedichtLees=null;"),
+    "gedichtlezen": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " T.stand='bieb'; T.gedichtLees=0;"),
+    "wereldlente": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiExtra.seizoenNu=function(){return 'lente';};"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.hooibalen=[]; T.eikelsVal=[]; T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5; T.tammi.vaart=0;"
+               " T.seizoenDier={x:T.tammi.x+70, y:T.tammi.y+40, soort:'lam', naam:'Het lammetje',"
+               "  zin:'Het lammetje dartelt door de wei.', fase:0.6, herkend:true, waar:'het bos'};"
+               " for (var d=0; d<24; d++){ T.bloesems.push({x:T.tammi.x+(-180+Math.random()*360),"
+               "  y:T.tammi.y+(-180+Math.random()*220), vy:(22+Math.random()*16), zwaai:20,"
+               "  fase:Math.random()*6.28, rot:Math.random()*6.28, rotv:1.4, maat:3,"
+               "  kleur:(d%2?'#ffffff':'#ffd3e2')}); }"
+               " T.lagen.sort(function(a,b){return a.y-b.y;});"),
+    "wereldzomer": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiExtra.seizoenNu=function(){return 'zomer';};"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.bloesems=[]; T.eikelsVal=[]; T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5; T.tammi.vaart=0;"
+               " T.hooibalen=[{x:T.tammi.x-110, y:T.tammi.y+60, maat:1.1, hoek:0.1},"
+               "  {x:T.tammi.x+120, y:T.tammi.y+70, maat:1.0, hoek:-0.15}];"
+               " T.seizoenDier={x:T.tammi.x+40, y:T.tammi.y-70, soort:'libelle', naam:'De libelle',"
+               "  zin:'De libelle schiet over het water.', fase:0.4, herkend:true, waar:'het bos'};"
+               " T.lagen.push({y:T.tammi.y+60, hooibaal:T.hooibalen[0]});"
+               " T.lagen.push({y:T.tammi.y+70, hooibaal:T.hooibalen[1]});"
+               " T.lagen.sort(function(a,b){return a.y-b.y;});"),
+    "wereldherfst": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiExtra.seizoenNu=function(){return 'herfst';};"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.hooibalen=[]; T.bloesems=[]; T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5; T.tammi.vaart=0;"
+               " T.eikelsVal=[];"
+               " T.seizoenDier={x:T.tammi.x-80, y:T.tammi.y+46, soort:'egel', naam:'De egel',"
+               "  zin:'De egel prikt eikels aan zijn stekels.', fase:0.5, herkend:true, waar:'het bos'};"
+               " for (var d=0; d<18; d++){ var val=(d%3!==0);"
+               "  T.eikelsVal.push({x:T.tammi.x+(-170+Math.random()*340), y:T.tammi.y+(-150+Math.random()*160),"
+               "  vy:(d%3===1?70:0), grond:T.tammi.y+(-150+Math.random()*160)+30, op:!val, leven:(val?1:(0.5+Math.random()*0.5)), rot:Math.random()*6.28}); }"
+               " T.lagen.sort(function(a,b){return a.y-b.y;});"),
+    "wereldwinter": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiExtra.seizoenNu=function(){return 'winter';};"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.hooibalen=[]; T.bloesems=[]; T.eikelsVal=[];"
+               " T.tammi.x=T.plas.x; T.tammi.y=T.plas.y; T.tammi.vaart=0;"
+               " T.seizoenDier={x:T.plas.x+T.plas.r+50, y:T.plas.y+10, soort:'roodborst', naam:'Het roodborstje',"
+               "  zin:'Het roodborstje houdt je gezelschap in de kou.', fase:0.5, herkend:true, waar:'het bos'};"
+               " T.lagen.sort(function(a,b){return a.y-b.y;});"),
 }
 
 
