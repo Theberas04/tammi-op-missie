@@ -416,6 +416,58 @@
     osc.connect(g); g.connect(c.destination);
     osc.start(t0); osc.stop(t0 + 0.2);
   }
+  // Het kabbelen van de beek. De loop (nieuw of oud) bepaalt hoe het klinkt: de
+  // nieuwe loop na de regen kabbelt hoger en sneller, de oude loop lager en rustiger.
+  // Zo hóór je dat de beek anders loopt, nog voor je hem ziet.
+  function beekKabbel(nieuw) {
+    var c = context();
+    if (!c || !aan) return false;
+    try {
+      var t0 = c.currentTime + 0.02;
+      var hoog = nieuw ? 1.0 : 0.72;      // toonhoogte van het gekabbel
+      var aantal = nieuw ? 4 : 3;
+      var tussen = nieuw ? 0.08 : 0.13;   // sneller of rustiger
+      for (var i = 0; i < aantal; i++) {
+        var osc = c.createOscillator();
+        var g = c.createGain();
+        osc.type = "sine";
+        var f = (420 + Math.random() * 260) * hoog;
+        var start = t0 + i * tussen;
+        osc.frequency.setValueAtTime(f * 1.5, start);
+        osc.frequency.exponentialRampToValueAtTime(f, start + 0.09);
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.exponentialRampToValueAtTime(0.028, start + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.16);
+        osc.connect(g); g.connect(c.destination);
+        osc.start(start); osc.stop(start + 0.18);
+      }
+    } catch (e) { return false; }
+    return true;
+  }
+  // Het gepiep van de jonge vogels in het nestje. Hoe meer jongen, hoe meer piepjes.
+  function piep(aantal) {
+    var c = context();
+    if (!c || !aan) return false;
+    try {
+      var n = Math.max(1, Math.min(4, aantal | 0));
+      var t0 = c.currentTime + 0.02;
+      for (var i = 0; i < n; i++) {
+        var osc = c.createOscillator();
+        var g = c.createGain();
+        osc.type = "triangle";
+        var f = 2400 + Math.random() * 700;
+        var start = t0 + i * 0.14;
+        osc.frequency.setValueAtTime(f, start);
+        osc.frequency.exponentialRampToValueAtTime(f * 1.2, start + 0.05);
+        g.gain.setValueAtTime(0.0001, start);
+        g.gain.exponentialRampToValueAtTime(0.03, start + 0.008);
+        g.gain.exponentialRampToValueAtTime(0.0001, start + 0.09);
+        osc.connect(g); g.connect(c.destination);
+        osc.start(start); osc.stop(start + 0.1);
+      }
+    } catch (e) { return false; }
+    return true;
+  }
   // Een krekel tjirpt met een korte roffel van hoge tikjes.
   function krekelTjirp(c) {
     if (!c) return;
@@ -552,6 +604,10 @@
       stappen: function () { return Object.keys(STAPPEN); },
       // Het getik van de specht, met een sterkte die de afstand volgt.
       spechtKlop: spechtKlop,
+      // Het kabbelen van de beek, anders na een regenbui.
+      beekKabbel: beekKabbel,
+      // Het gepiep van de jonge vogels in het nestje.
+      piep: piep,
       // Baasmuziek met een eigen deuntje per baas.
       startBaasMuziek: startBaasMuziek,
       stopBaasMuziek: stopBaasMuziek,

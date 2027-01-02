@@ -614,6 +614,13 @@
     reiger: null,          // de reiger die stil bij het water op een vis wacht
     eenden: null,          // het eendenfamilie dat het pad oversteekt
     stil: 0,               // seconden dat Tammi stil blijft staan (voor de reiger)
+    // --- de vijf natuurverschijnselen (v4.6) ---
+    beek: null,            // de beek { nieuw, oud, nieuwPad }
+    beekKabbelTijd: 0,     // wachttijd tot het volgende gekabbel van de beek
+    mosStenen: [],         // de stenen langs de beek met groeiend mos (per steen een stap)
+    heksenkring: null,     // de kring paddenstoelen in het mos (of null)
+    nesten: [],            // de nestjes in de bomen (jongen groeien in de lente)
+    sven: null,            // Sven de eekhoorn die bij regen onder een blad schuilt
     bewonerCursor: 0,      // welke bewoner in het bewoners-overzicht onder de hand ligt
     // --- ronde 10: de verzamelingen krijgen diepte (v4.2) ---
     infoKaart: null,       // het uitlegkaartje dat open staat { titel, tekst, kleur, soort, naam }
@@ -1420,6 +1427,85 @@
     }
     T.lagen.sort(function (a, b6) { return a.y - b6.y; });
 
+    // --- v4.6: de vijf natuurverschijnselen in de wereld ---
+    // De beek door het bos. Zijn loop hangt af van het weer van de laatste dagen:
+    // regent het (net), dan zoekt hij een nieuwe weg; bleef het droog, dan loopt hij
+    // weer oud. We bepalen dat uit de echte dagen, zodat de verandering klopt.
+    var kabbHist = [];
+    for (var kabb_i = 0; kabb_i <= (REGELS && REGELS.BEEK_DROOG ? REGELS.BEEK_DROOG : 3); kabb_i++) {
+      kabbHist.push(dagWeerVoor(-kabb_i));
+    }
+    var beekNieuwNu = (REGELS && REGELS.beekNieuw) ? REGELS.beekNieuw(kabbHist) : false;
+    var bkpaden = beekPaden();
+    T.beek = { nieuw: beekNieuwNu, oud: bkpaden.oud, nieuwPad: bkpaden.nieuw };
+    T.beekKabbelTijd = 0;
+
+    // Mosstenen langs de beek: per steen onthouden we hoe ver het mos is (0..4). Het
+    // wordt een stapje dikker elke keer dat je langs de steen komt.
+    T.mosStenen = [];
+    var mosPlekken = [
+      { x: m.b * 0.20, y: m.h * 0.57 },
+      { x: m.b * 0.50, y: m.h * 0.705 },
+      { x: m.b * 0.80, y: m.h * 0.63 }
+    ];
+    for (var mos_i = 0; mos_i < mosPlekken.length; mos_i++) {
+      var msleutel = "s" + i + "_" + mos_i;
+      var mstap = (window.TammiExtra && window.TammiExtra.mosStapVan) ? window.TammiExtra.mosStapVan(msleutel) : 0;
+      var mosSteen = { x: mosPlekken[mos_i].x, y: mosPlekken[mos_i].y, sleutel: msleutel, stap: mstap, gezien: false };
+      T.mosStenen.push(mosSteen);
+      T.lagen.push({ y: mosPlekken[mos_i].y, mossteen: mosSteen });
+    }
+
+    // Heksenkring: een kring paddenstoelen in het mos. Alleen op mos, en in het najaar
+    // vaker dan in de andere seizoenen.
+    T.heksenkring = null;
+    var heksenSeizoen = (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+    var rhk = rnd(1000 + i * 761);
+    var hkRol = rhk();
+    if (regelsHeksenkring(T.ondergrond, heksenSeizoen, hkRol)) {
+      var hakl = vrijePlek(rnd(1000 + i * 763)) || { x: m.b * 0.36, y: m.h * 0.42 };
+      var hkStraal = tussen(rhk, 34, 46);
+      var hkRing = [];
+      var hkAantal = 8;
+      for (var hk_i = 0; hk_i < hkAantal; hk_i++) {
+        var hkA = hk_i / hkAantal * Math.PI * 2;
+        hkRing.push({ x: hakl.x + Math.cos(hkA) * hkStraal, y: hakl.y + Math.sin(hkA) * hkStraal * 0.62,
+          maat: tussen(rhk, 0.72, 1.06) });
+      }
+      T.heksenkring = { x: hakl.x, y: hakl.y, straal: hkStraal, paddenstoelen: hkRing };
+      T.lagen.push({ y: hakl.y, heksenkring: T.heksenkring });
+    }
+
+    // Nestjes in de bomen. In de lente bewoond; kom je vaker, dan groeien de jongen.
+    T.nesten = [];
+    var nestPlekken = [
+      { x: m.b * 0.30, y: m.h * 0.30 },
+      { x: m.b * 0.76, y: m.h * 0.26 }
+    ];
+    for (var nest_i = 0; nest_i < nestPlekken.length; nest_i++) {
+      var nsleutel = "n" + i + "_" + nest_i;
+      var nstap = (window.TammiExtra && window.TammiExtra.nestStapVan) ? window.TammiExtra.nestStapVan(nsleutel) : 0;
+      var nestObj = { x: nestPlekken[nest_i].x, y: nestPlekken[nest_i].y, sleutel: nsleutel, stap: nstap, gezien: false };
+      T.nesten.push(nestObj);
+      T.lagen.push({ y: nestPlekken[nest_i].y, nest: nestObj });
+    }
+
+    // Schuilplaatsen voor de dieren bij regen. Bij regen trekken ze hierheen en zeggen
+    // iets over de regen als je ze daar aanraakt.
+    if (T.haas) { T.haas.schuilx = Math.max(60, T.haas.x - 52); T.haas.schuily = T.haas.y - 4; T.haas.schuil = false; }
+    if (T.specht) { T.specht.schuilx = T.specht.x; T.specht.schuily = T.specht.y; T.specht.schuil = false; }
+    if (T.vos) { T.vos.schuilx = Math.round(m.b * 0.20); T.vos.schuily = Math.round(m.h * 0.24); T.vos.schuil = false; }
+    if (T.reiger) { T.reiger.schuilx = Math.max(70, T.reiger.x - 46); T.reiger.schuily = T.reiger.y - 10; T.reiger.schuil = false; }
+    if (T.eenden) { T.eenden.schuilx = Math.round(m.b * 0.60); T.eenden.schuily = Math.round(m.h * 0.50); T.eenden.schuil = false; }
+    // Sven de eekhoorn schuilt tijdens de regen onder een blad. Hij is er alleen te
+    // zien als het regent; zodra het droog is, is hij weer weg.
+    T.sven = null;
+    if (regentNu()) {
+      T.sven = { x: Math.round(m.b * 0.42), y: Math.round(m.h * 0.60), schuil: true };
+    }
+
+    T.lagen.sort(function (a, b8) { return a.y - b8.y; });
+
     T.stand = "spelen";
     klinkt("blaf");
     Speelhal.bezig(0);
@@ -1908,6 +1994,145 @@
   }
   // De tien stenen en mineralen, elk met een eigen tekening. Alles met paden, geen
   // plaatjes (de app is volledig offline). De maat is de halve breedte.
+  // ---------------------------------------------------------------- de vijf natuurverschijnselen (v4.6)
+  // De beek die na regen anders loopt: we tekenen de stromende loop én de drooggevallen
+  // oude bedding, zodat je meteen ziet dat hij van weg veranderd is.
+  function tekenBeek() {
+    if (!T.beek) return;
+    var nat = T.beek.nieuw ? T.beek.nieuwPad : T.beek.oud;
+    var droogPad = T.beek.nieuw ? T.beek.oud : T.beek.nieuwPad;
+    function padje(pts) {
+      s.beginPath();
+      s.moveTo(pts[0].x, pts[0].y);
+      for (var i2 = 1; i2 < pts.length; i2++) {
+        var p = pts[i2], q = pts[i2 - 1];
+        s.quadraticCurveTo((q.x + p.x) / 2, (q.y + p.y) / 2, p.x, p.y);
+      }
+    }
+    s.save();
+    s.lineCap = "round"; s.lineJoin = "round";
+    // 1. de drooggevallen bedding (de loop van de vorige keer): zand met steentjes
+    s.strokeStyle = "#b6a06c"; s.lineWidth = 30; padje(droogPad); s.stroke();
+    s.strokeStyle = "rgba(150,130,92,0.85)"; s.lineWidth = 20; padje(droogPad); s.stroke();
+    for (var di = 0; di < droogPad.length; di++) {
+      var dp = droogPad[di];
+      s.fillStyle = "rgba(120,106,80,0.7)";
+      s.beginPath(); s.ellipse(dp.x - 6, dp.y + 5, 4, 2.5, 0, 0, 7); s.fill();
+      s.beginPath(); s.ellipse(dp.x + 8, dp.y - 4, 3, 2, 0, 0, 7); s.fill();
+    }
+    // 2. de stromende beek
+    s.strokeStyle = "#6a5636"; s.lineWidth = 34; padje(nat); s.stroke();
+    s.strokeStyle = "#3f7fa6"; s.lineWidth = 26; padje(nat); s.stroke();
+    s.strokeStyle = "#5aa6cc"; s.lineWidth = 15; padje(nat); s.stroke();
+    // 3. kabbelende golfjes die met het water meebewegen
+    s.strokeStyle = "rgba(214,238,250,0.75)"; s.lineWidth = 2;
+    var fase0 = T.tammi.loop * 0.9;
+    for (var wi = 0; wi < nat.length; wi++) {
+      var wp = nat[wi];
+      var fase = Math.sin(fase0 + wi) * 2;
+      s.beginPath();
+      s.moveTo(wp.x - 13, wp.y + fase - 3);
+      s.quadraticCurveTo(wp.x, wp.y + fase - 8, wp.x + 13, wp.y + fase - 3);
+      s.stroke();
+    }
+    s.restore();
+  }
+
+  // De heksenkring: een kring paddenstoelen met daaronder het mycelium als een fijne
+  // kring van draden in het mos.
+  function tekenHeksenkring(hk) {
+    if (!hk) return;
+    s.save();
+    s.strokeStyle = "rgba(242,240,214,0.38)"; s.lineWidth = 1.6;
+    s.beginPath(); s.ellipse(hk.x, hk.y, hk.straal, hk.straal * 0.62, 0, 0, 7); s.stroke();
+    s.strokeStyle = "rgba(232,232,200,0.20)";
+    s.beginPath(); s.ellipse(hk.x, hk.y, hk.straal * 0.68, hk.straal * 0.42, 0, 0, 7); s.stroke();
+    for (var i = 0; i < hk.paddenstoelen.length; i++) {
+      var p = hk.paddenstoelen[i];
+      tekenPaddenstoel(p.x, p.y, p.maat);
+    }
+    s.restore();
+  }
+  function tekenPaddenstoel(x, y, maat) {
+    s.save(); s.translate(x, y); s.scale(maat, maat);
+    s.fillStyle = "rgba(30,50,20,0.22)";
+    s.beginPath(); s.ellipse(0, 1, 7, 2.5, 0, 0, 7); s.fill();
+    s.fillStyle = "#f0e6d0";
+    s.fillRect(-2, -8, 4, 9);
+    s.fillStyle = "#b4512e";
+    s.beginPath(); s.moveTo(-8, -8); s.quadraticCurveTo(0, -20, 8, -8); s.closePath(); s.fill();
+    s.fillStyle = "#d9703f";
+    s.beginPath(); s.moveTo(-8, -8); s.quadraticCurveTo(-2, -16, 2, -8); s.closePath(); s.fill();
+    s.fillStyle = "rgba(255,250,235,0.85)";
+    s.beginPath(); s.arc(-3, -11, 1.3, 0, 7); s.fill();
+    s.beginPath(); s.arc(4, -10, 1.1, 0, 7); s.fill();
+    s.restore();
+  }
+
+  // Een steen langs de beek met mos dat dikker is geworden (kleur en dikte groeien mee).
+  function tekenMosSteen(ms) {
+    var dikte = (REGELS && REGELS.mosDikte) ? REGELS.mosDikte(ms.stap) : (ms.stap / 4);
+    s.save(); s.translate(ms.x, ms.y);
+    s.fillStyle = "rgba(30,40,20,0.22)";
+    s.beginPath(); s.ellipse(0, 8, 26, 8, 0, 0, 7); s.fill();
+    s.fillStyle = "#8a8577";
+    s.beginPath(); s.ellipse(0, 0, 26, 16, 0, 0, 7); s.fill();
+    s.fillStyle = "#a49f90";
+    s.beginPath(); s.ellipse(-7, -4, 15, 9, 0, 0, 7); s.fill();
+    if (ms.stap > 0) {
+      var kleuren = ["#9ab86a", "#7ba548", "#5f8c34", "#467022"];
+      var kleur = kleuren[Math.max(0, Math.min(3, ms.stap - 1))];
+      s.globalAlpha = 0.5 + dikte * 0.45;
+      s.fillStyle = kleur;
+      s.beginPath();
+      s.ellipse(0, -dikte * 7, 24 * (0.78 + dikte * 0.22), 9 + dikte * 7, 0, 0, 7);
+      s.fill();
+      s.globalAlpha = 1;
+      var pluk = 6 + Math.round(dikte * 9);
+      for (var i = 0; i < pluk; i++) {
+        var a = (i / pluk) * Math.PI * 2;
+        var px = Math.cos(a) * 17, py = -dikte * 7 + Math.sin(a) * (7 + dikte * 6) - 2;
+        s.fillStyle = kleur;
+        s.beginPath(); s.arc(px, py, 2.4 + dikte * 2.2, 0, 7); s.fill();
+      }
+    }
+    s.restore();
+  }
+
+  // Een nestje in de boom. In de lente kruipen de jongen eruit (meer naarmate je vaker
+  // komt); buiten de lente is het nestje leeg.
+  function tekenNest(nest) {
+    var seizoen = (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+    var lente = (REGELS && REGELS.nestBewoond) ? REGELS.nestBewoond(seizoen) : (seizoen === "lente");
+    s.save(); s.translate(nest.x, nest.y);
+    // de tak waaraan het nest hangt
+    s.strokeStyle = "#6a4a26"; s.lineWidth = 5; s.lineCap = "round";
+    s.beginPath(); s.moveTo(-46, -30); s.quadraticCurveTo(0, -44, 46, -34); s.stroke();
+    // het nestje van gevlochten takjes
+    s.fillStyle = "#8a6a3c";
+    s.beginPath(); s.ellipse(0, 0, 20, 12, 0, 0, 7); s.fill();
+    s.fillStyle = "#6f5230";
+    s.beginPath(); s.ellipse(0, -2, 14, 8, 0, 0, 7); s.fill();
+    s.strokeStyle = "#5e4626"; s.lineWidth = 2;
+    s.beginPath(); s.ellipse(0, -3, 16, 9, 0, 0, 7); s.stroke();
+    if (lente && nest.stap > 0) {
+      var aantal = Math.max(1, (REGELS && REGELS.nestJongen) ? REGELS.nestJongen(nest.stap) : nest.stap);
+      var span = 22;
+      for (var i = 0; i < aantal; i++) {
+        var jx = (aantal === 1) ? 0 : (-span / 2 + i * (span / (aantal - 1)));
+        var jy = -9 - Math.min(6, nest.stap * 1.3);
+        s.fillStyle = "#e0b56a";
+        s.beginPath(); s.arc(jx, jy, 4 + nest.stap * 0.4, 0, 7); s.fill();
+        s.fillStyle = "#e08a2e";
+        s.beginPath(); s.moveTo(jx - 2, jy); s.lineTo(jx + 2, jy); s.lineTo(jx, jy + 4); s.closePath(); s.fill();
+        s.fillStyle = "#241a10";
+        s.beginPath(); s.arc(jx - 1.4, jy - 1, 0.9, 0, 7); s.fill();
+        s.beginPath(); s.arc(jx + 1.4, jy - 1, 0.9, 0, 7); s.fill();
+      }
+    }
+    s.restore();
+  }
+
   function tekenSteen(naam, x, y, maat) {
     var m = maat || 13;
     s.save(); s.translate(x, y);
@@ -2139,62 +2364,173 @@
   function regelsVosAfstand(g) { return (REGELS && REGELS.vosAfstand) ? REGELS.vosAfstand(g) : 290; }
   function regelsReigerKlaar(sec) { return (REGELS && REGELS.reigerSlaatToe) ? REGELS.reigerSlaatToe(sec) : sec >= 3; }
   function regelsEendenWachten(af) { return (REGELS && REGELS.eendenWachten) ? REGELS.eendenWachten(af) : af < 92; }
+  // --- v4.6: de vijf natuurverschijnselen ---
+  function regelsHeksenkring(ondergrond, seizoen, rol) {
+    return (REGELS && REGELS.heksenkring) ? REGELS.heksenkring(ondergrond, seizoen, rol) : (ondergrond === "mos" && rol < 0.12);
+  }
+  function regelsSchuilZin(dier) { return (REGELS && REGELS.schuilZin) ? REGELS.schuilZin(dier) : "Ik schuil even tot de regen voorbij is."; }
+  function heksenkringUitleg() { return (REGELS && REGELS.HEKSENKRING_UITLEG) ? REGELS.HEKSENKRING_UITLEG : "Een kring paddenstoelen in het mos."; }
+  // Het weer van een dag geleden (0 = vandaag, -1 = gisteren). Nodig om te weten of
+  // het net geregend heeft, zodat de beek zijn loop kan kiezen.
+  function dagWeerVoor(offset) {
+    if (!REGELS || !REGELS.dagNummer || !REGELS.dagWeer) return "droog";
+    return REGELS.dagWeer(REGELS.dagNummer(Date.now()) + (offset | 0));
+  }
+  // Regent het nu? Het weer van vandaag of het thema van dit hoofdstuk.
+  function regentNu() {
+    if (T.dagWeer === "regen") return true;
+    var th = themaNu();
+    return !!(th && th.weer === "regen");
+  }
+  // De twee lopen van de beek: de oude loop en de nieuwe loop na een regenbui. Ze
+  // wijken flink van elkaar af, zodat je meteen ziet dat hij anders loopt.
+  function beekPaden() {
+    var m = T.wereld;
+    var oud = [
+      { x: 0, y: m.h * 0.60 },
+      { x: m.b * 0.25, y: m.h * 0.71 },
+      { x: m.b * 0.50, y: m.h * 0.62 },
+      { x: m.b * 0.75, y: m.h * 0.73 },
+      { x: m.b, y: m.h * 0.64 }
+    ];
+    var nieuw = [
+      { x: 0, y: m.h * 0.60 },
+      { x: m.b * 0.25, y: m.h * 0.49 },
+      { x: m.b * 0.50, y: m.h * 0.82 },
+      { x: m.b * 0.75, y: m.h * 0.56 },
+      { x: m.b, y: m.h * 0.74 }
+    ];
+    return { oud: oud, nieuw: nieuw };
+  }
+
+  // De vijf natuurverschijnselen bijwerken (v4.6): mos groeit als je langs de steen
+  // komt, nestjes groeien in de lente en de beek kabbelt zolang je in de buurt bent.
+  function natuurVerschijnselenStap(dt) {
+    var t = T.tammi;
+    var X = window.TammiExtra || {};
+    // Mos op de beekstenen: kom je langs de steen, dan wordt het mos een stap dikker.
+    if (T.mosStenen) {
+      for (var i = 0; i < T.mosStenen.length; i++) {
+        var ms = T.mosStenen[i];
+        if (ms.gezien) continue;
+        if (afstand(t.x, t.y, ms.x, ms.y) < 90) {
+          ms.gezien = true;
+          var nieuweStap = (X.mosGroeiEen) ? X.mosGroeiEen(ms.sleutel) : 0;
+          if (nieuweStap > ms.stap) {
+            ms.stap = nieuweStap;
+            meldKort("Het mos op de steen is een stukje dikker geworden.");
+            klinkt("vondst");
+          }
+        }
+      }
+    }
+    // Nestjes: kom je in de lente langs een nest, dan groeien de jongen een stap.
+    if (T.nesten) {
+      var seizoen = (X.seizoenNu) ? X.seizoenNu() : "zomer";
+      var lente = (REGELS && REGELS.nestBewoond) ? REGELS.nestBewoond(seizoen) : (seizoen === "lente");
+      for (var n = 0; n < T.nesten.length; n++) {
+        var nest = T.nesten[n];
+        if (nest.gezien || !lente) continue;
+        if (afstand(t.x, t.y, nest.x, nest.y) < 90) {
+          nest.gezien = true;
+          var ns = (X.nestGroeiEen) ? X.nestGroeiEen(nest.sleutel) : 0;
+          if (ns > nest.stap) {
+            nest.stap = ns;
+            meldKort("De jonge vogels in het nestje zijn een beetje gegroeid.");
+            klinkt("vondst");
+            if (GELUID && GELUID.piep) GELUID.piep(nest.stap);
+          }
+        }
+      }
+    }
+    // De beek: loop je langs het water, dan hoor je hem kabbelen — anders na een regenbui.
+    if (T.beek) {
+      T.beekKabbelTijd = Math.max(0, (T.beekKabbelTijd || 0) - dt);
+      var nat = T.beek.nieuw ? T.beek.nieuwPad : T.beek.oud;
+      var dichtbij = false;
+      for (var p = 1; p < nat.length; p++) {
+        if (afstand(t.x, t.y, nat[p].x, nat[p].y) < 150) { dichtbij = true; break; }
+      }
+      if (dichtbij && T.beekKabbelTijd <= 0 && bosgeluidAan()) {
+        T.beekKabbelTijd = 1.6;
+        if (GELUID && GELUID.beekKabbel) GELUID.beekKabbel(T.beek.nieuw);
+      }
+    }
+  }
 
   function dierenStap(dt) {
     var t = T.tammi;
     var X = window.TammiExtra || {};
+    // Regent het? Dan zoeken de dieren een schuilplaats en blijven daar zitten. Zodra
+    // het droog is, gaan ze terug naar hun gewone plek.
+    var regen = regentNu();
 
     // --- de haas: blijft zitten tot je te dichtbij komt, dan hupt hij een stukje weg ---
     if (T.haas) {
       var ha = T.haas;
-      var afh = afstand(t.x, t.y, ha.x, ha.y);
-      if (afh < 320) ha.kijk = (t.x >= ha.x) ? 1 : -1;
-      if (ha.hup > 0) {
-        ha.hup = Math.max(0, ha.hup - dt);
-        ha.x += (ha.doelx - ha.x) * Math.min(1, dt * 5);
-        ha.y += (ha.doely - ha.y) * Math.min(1, dt * 5);
-      } else if (regelsHaasHupt(afh)) {
-        var ddx = ha.x - t.x, ddy = ha.y - t.y;
-        var ll = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
-        ha.doelx = Math.max(60, Math.min(T.wereld.b - 60, ha.x + ddx / ll * 130));
-        ha.doely = Math.max(60, Math.min(T.wereld.h - 60, ha.y + ddy / ll * 130));
-        ha.hup = 0.45;
-        klinkt("tik");
-      }
-      if (!ha.herkend && afh < 250) {
-        ha.herkend = true;
-        if (X.markeerDier) X.markeerDier("haas", ha.waar);
+      if (regen) {
+        // Hij schuilt onder de struik en hupt nu niet weg.
+        ha.schuil = true; ha.hup = 0;
+        ha.x += (ha.schuilx - ha.x) * Math.min(1, dt * 4);
+        ha.y += (ha.schuily - ha.y) * Math.min(1, dt * 4);
+      } else {
+        ha.schuil = false;
+        var afh = afstand(t.x, t.y, ha.x, ha.y);
+        if (afh < 320) ha.kijk = (t.x >= ha.x) ? 1 : -1;
+        if (ha.hup > 0) {
+          ha.hup = Math.max(0, ha.hup - dt);
+          ha.x += (ha.doelx - ha.x) * Math.min(1, dt * 5);
+          ha.y += (ha.doely - ha.y) * Math.min(1, dt * 5);
+        } else if (regelsHaasHupt(afh)) {
+          var ddx = ha.x - t.x, ddy = ha.y - t.y;
+          var ll = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+          ha.doelx = Math.max(60, Math.min(T.wereld.b - 60, ha.x + ddx / ll * 130));
+          ha.doely = Math.max(60, Math.min(T.wereld.h - 60, ha.y + ddy / ll * 130));
+          ha.hup = 0.45;
+          klinkt("tik");
+        }
+        if (!ha.herkend && afh < 250) {
+          ha.herkend = true;
+          if (X.markeerDier) X.markeerDier("haas", ha.waar);
+        }
       }
     }
 
     // --- de specht: tikt harder als je dichterbij komt; zie je hem, dan vliegt hij weg ---
     if (T.specht) {
       var sp = T.specht;
-      var afs = afstand(t.x, t.y, sp.x, sp.y);
-      if (sp.vlucht > 0) {
-        sp.vlucht = Math.max(0, sp.vlucht - dt);
-        sp.x += (sp.doelx - sp.x) * Math.min(1, dt * 3);
-        sp.y += (sp.doely - sp.y) * Math.min(1, dt * 3);
-        if (sp.vlucht <= 0) sp.rust = 3;
+      if (regen) {
+        sp.schuil = true; sp.vlucht = 0;
+        sp.x += (sp.schuilx - sp.x) * Math.min(1, dt * 4);
+        sp.y += (sp.schuily - sp.y) * Math.min(1, dt * 4);
       } else {
-        if (sp.rust > 0) sp.rust = Math.max(0, sp.rust - dt);
-        sp.klop -= dt;
-        if (sp.klop <= 0) {
-          sp.klop = 0.85;
-          var vols = regelsSpechtVolume(afs);
-          if (GELUID && GELUID.spechtKlop) GELUID.spechtKlop(vols);
-          else if (vols > 0.3) klinkt("tik");
-        }
-        // Hij is in beeld: stop even en vlieg naar een andere boom, maar niet naar Tammi toe.
-        if (afs < 330) {
-          if (!sp.herkend) { sp.herkend = true; if (X.markeerDier) X.markeerDier("specht", sp.waar); }
-          if (sp.rust <= 0) {
-            var rsp = rnd(1000 + T.mi * 811 + Math.floor(sp.x) + Math.floor(sp.y));
-            var nx2 = tussen(rsp, 90, T.wereld.b - 90), ny2 = tussen(rsp, 90, T.wereld.h - 90);
-            if (afstand(t.x, t.y, nx2, ny2) < 300) {
-              nx2 = Math.max(90, Math.min(T.wereld.b - 90, t.x + (nx2 < t.x ? -280 : 280)));
+        sp.schuil = false;
+        var afs = afstand(t.x, t.y, sp.x, sp.y);
+        if (sp.vlucht > 0) {
+          sp.vlucht = Math.max(0, sp.vlucht - dt);
+          sp.x += (sp.doelx - sp.x) * Math.min(1, dt * 3);
+          sp.y += (sp.doely - sp.y) * Math.min(1, dt * 3);
+          if (sp.vlucht <= 0) sp.rust = 3;
+        } else {
+          if (sp.rust > 0) sp.rust = Math.max(0, sp.rust - dt);
+          sp.klop -= dt;
+          if (sp.klop <= 0) {
+            sp.klop = 0.85;
+            var vols = regelsSpechtVolume(afs);
+            if (GELUID && GELUID.spechtKlop) GELUID.spechtKlop(vols);
+            else if (vols > 0.3) klinkt("tik");
+          }
+          // Hij is in beeld: stop even en vlieg naar een andere boom, maar niet naar Tammi toe.
+          if (afs < 330) {
+            if (!sp.herkend) { sp.herkend = true; if (X.markeerDier) X.markeerDier("specht", sp.waar); }
+            if (sp.rust <= 0) {
+              var rsp = rnd(1000 + T.mi * 811 + Math.floor(sp.x) + Math.floor(sp.y));
+              var nx2 = tussen(rsp, 90, T.wereld.b - 90), ny2 = tussen(rsp, 90, T.wereld.h - 90);
+              if (afstand(t.x, t.y, nx2, ny2) < 300) {
+                nx2 = Math.max(90, Math.min(T.wereld.b - 90, t.x + (nx2 < t.x ? -280 : 280)));
+              }
+              sp.doelx = nx2; sp.doely = ny2; sp.vlucht = 1.2;
             }
-            sp.doelx = nx2; sp.doely = ny2; sp.vlucht = 1.2;
           }
         }
       }
@@ -2203,36 +2539,44 @@
     // --- het vossenjong: volgt je rustig en durft na elke keer dichterbij te komen ---
     if (T.vos) {
       var vo = T.vos;
-      vo.durf = regelsVosAfstand(vo.stap);
-      var afv = afstand(t.x, t.y, vo.x, vo.y);
-      var rustig = (t.vaart > 0.1 && t.vaart <= 250 && !t.snuffel);
-      if (vo.staat === "duikt") {
-        vo.timer -= dt;
-        var dvx = vo.x - t.x, dvy = vo.y - t.y, dv = Math.sqrt(dvx * dvx + dvy * dvy) || 1;
-        vo.x = Math.max(50, Math.min(T.wereld.b - 50, vo.x + dvx / dv * 150 * dt));
-        vo.y = Math.max(50, Math.min(T.wereld.h - 50, vo.y + dvy / dv * 150 * dt));
-        vo.volgTijd = Math.max(0, vo.volgTijd - dt);
-        if (vo.timer <= 0) vo.staat = "volgt";
-      } else if (!rustig) {
-        // Tammi staat stil of gaat te snel: hij blijft waar hij is, duikt weg als je naast hem staat.
-        vo.volgTijd = Math.max(0, vo.volgTijd - dt);
-        if (afv < vo.durf - 40) { vo.staat = "duikt"; vo.timer = 1.5; }
-      } else if (afv < vo.durf - 40) {
-        vo.staat = "duikt"; vo.timer = 1.5;
+      if (regen) {
+        // Hij schuilt onder de takken in plaats van je te volgen.
+        vo.schuil = true;
+        vo.x += (vo.schuilx - vo.x) * Math.min(1, dt * 4);
+        vo.y += (vo.schuily - vo.y) * Math.min(1, dt * 4);
       } else {
-        // Hij loopt mee op zijn durf-afstand, achter Tammi.
-        var vhoek = Math.atan2(vo.y - t.y, vo.x - t.x);
-        var goalx = t.x + Math.cos(vhoek) * vo.durf;
-        var goaly = t.y + Math.sin(vhoek) * vo.durf;
-        var vsp = 3.2 * dt * (afv > vo.durf ? 1.0 : 0.55);
-        vo.x += (goalx - vo.x) * Math.min(1, vsp);
-        vo.y += (goaly - vo.y) * Math.min(1, vsp);
-        vo.volgTijd += dt;
-        if (!vo.herkend) { vo.herkend = true; if (X.markeerDier) X.markeerDier("vossenjong", vo.waar); }
-        if (vo.volgTijd >= 6) {
-          vo.volgTijd = 0;
-          if (X.vosStapOmhoog) X.vosStapOmhoog();
-          vo.stap = (X.vosStappen) ? X.vosStappen() : vo.stap;
+        vo.schuil = false;
+        vo.durf = regelsVosAfstand(vo.stap);
+        var afv = afstand(t.x, t.y, vo.x, vo.y);
+        var rustig = (t.vaart > 0.1 && t.vaart <= 250 && !t.snuffel);
+        if (vo.staat === "duikt") {
+          vo.timer -= dt;
+          var dvx = vo.x - t.x, dvy = vo.y - t.y, dv = Math.sqrt(dvx * dvx + dvy * dvy) || 1;
+          vo.x = Math.max(50, Math.min(T.wereld.b - 50, vo.x + dvx / dv * 150 * dt));
+          vo.y = Math.max(50, Math.min(T.wereld.h - 50, vo.y + dvy / dv * 150 * dt));
+          vo.volgTijd = Math.max(0, vo.volgTijd - dt);
+          if (vo.timer <= 0) vo.staat = "volgt";
+        } else if (!rustig) {
+          // Tammi staat stil of gaat te snel: hij blijft waar hij is, duikt weg als je naast hem staat.
+          vo.volgTijd = Math.max(0, vo.volgTijd - dt);
+          if (afv < vo.durf - 40) { vo.staat = "duikt"; vo.timer = 1.5; }
+        } else if (afv < vo.durf - 40) {
+          vo.staat = "duikt"; vo.timer = 1.5;
+        } else {
+          // Hij loopt mee op zijn durf-afstand, achter Tammi.
+          var vhoek = Math.atan2(vo.y - t.y, vo.x - t.x);
+          var goalx = t.x + Math.cos(vhoek) * vo.durf;
+          var goaly = t.y + Math.sin(vhoek) * vo.durf;
+          var vsp = 3.2 * dt * (afv > vo.durf ? 1.0 : 0.55);
+          vo.x += (goalx - vo.x) * Math.min(1, vsp);
+          vo.y += (goaly - vo.y) * Math.min(1, vsp);
+          vo.volgTijd += dt;
+          if (!vo.herkend) { vo.herkend = true; if (X.markeerDier) X.markeerDier("vossenjong", vo.waar); }
+          if (vo.volgTijd >= 6) {
+            vo.volgTijd = 0;
+            if (X.vosStapOmhoog) X.vosStapOmhoog();
+            vo.stap = (X.vosStappen) ? X.vosStappen() : vo.stap;
+          }
         }
       }
     }
@@ -2240,21 +2584,29 @@
     // --- de reiger: staat stil; blijf jij ook stil, dan slaat hij toe en vangt een vis ---
     if (T.reiger) {
       var re = T.reiger;
-      var afr = afstand(t.x, t.y, re.x, re.y);
-      if (re.toe > 0) {
-        re.toe = Math.max(0, re.toe - dt);
-      } else if (afr < 220 && regelsReigerKlaar(T.stil)) {
-        re.toe = 1.3;
-        T.stil = 0;
-        klinkt("vondst");
-        if (GELUID && GELUID.stap) GELUID.stap("water");
-        if (X.markeerDier) X.markeerDier("reiger", re.waar);
-        for (var rvo = 0; rvo < 12; rvo++) {
-          var rva = rvo / 12 * Math.PI * 2;
-          T.vonken.push({ x: re.x, y: re.y - 8,
-            vx: Math.cos(rva) * tussen(Math.random, 30, 90),
-            vy: Math.sin(rva) * tussen(Math.random, 30, 80) - 20,
-            r: tussen(Math.random, 1.4, 2.6), kleur: "#bfe6f2", leven: 1 });
+      if (regen) {
+        // Hij schuilt onder de overhangende oever en wacht daar op beter weer.
+        re.schuil = true; re.toe = 0;
+        re.x += (re.schuilx - re.x) * Math.min(1, dt * 4);
+        re.y += (re.schuily - re.y) * Math.min(1, dt * 4);
+      } else {
+        re.schuil = false;
+        var afr = afstand(t.x, t.y, re.x, re.y);
+        if (re.toe > 0) {
+          re.toe = Math.max(0, re.toe - dt);
+        } else if (afr < 220 && regelsReigerKlaar(T.stil)) {
+          re.toe = 1.3;
+          T.stil = 0;
+          klinkt("vondst");
+          if (GELUID && GELUID.stap) GELUID.stap("water");
+          if (X.markeerDier) X.markeerDier("reiger", re.waar);
+          for (var rvo = 0; rvo < 12; rvo++) {
+            var rva = rvo / 12 * Math.PI * 2;
+            T.vonken.push({ x: re.x, y: re.y - 8,
+              vx: Math.cos(rva) * tussen(Math.random, 30, 90),
+              vy: Math.sin(rva) * tussen(Math.random, 30, 80) - 20,
+              r: tussen(Math.random, 1.4, 2.6), kleur: "#bfe6f2", leven: 1 });
+          }
         }
       }
     }
@@ -2262,43 +2614,128 @@
     // --- het eendenfamilie: steekt het pad over en wacht tot je opzij gaat ---
     if (T.eenden) {
       var ee2 = T.eenden;
-      var emid = (ee2.vanX + ee2.naarX) / 2;
-      if (ee2.staat === "wacht") {
-        if (afstand(t.x, t.y, emid, ee2.pad) < 340) ee2.staat = "steekt";
-      }
-      if (ee2.staat === "steekt") {
-        var leid = ee2.kop;
-        // Sta je in de weg, dan wachten ze tot je opzij gaat.
-        if (!regelsEendenWachten(afstand(t.x, t.y, leid.x, leid.y))) {
-          leid.x += 26 * dt;
+      if (regen) {
+        // Ze schuilen onder de oever. Was het gezin al over, dan blijven ze daar.
+        if (ee2.staat !== "klaar") {
+          ee2.schuil = true;
+          var leid2 = ee2.kop;
+          leid2.x += (ee2.schuilx - leid2.x) * Math.min(1, dt * 4);
+          leid2.y += (ee2.schuily - leid2.y) * Math.min(1, dt * 4);
+          for (var jr = 0; jr < ee2.jongen.length; jr++) {
+            var jjr = ee2.jongen[jr];
+            jjr.x += (leid2.x - (jr + 1) * 15 - jjr.x) * Math.min(1, dt * 5);
+            jjr.y = leid2.y;
+          }
         }
-        var vorige = leid;
-        for (var jj = 0; jj < ee2.jongen.length; jj++) {
-          var jo = ee2.jongen[jj];
-          var doelX = vorige.x - 15;
-          jo.x += (doelX - jo.x) * Math.min(1, dt * 6);
-          jo.y = ee2.pad;
-          vorige = jo;
+      } else {
+        if (ee2.schuil) {
+          // De bui is over: terug naar het gewone pad en begin opnieuw.
+          if (ee2.staat !== "klaar") {
+            ee2.kop.x = ee2.vanX; ee2.kop.y = ee2.pad; ee2.staat = "wacht";
+            for (var jr2 = 0; jr2 < ee2.jongen.length; jr2++) ee2.jongen[jr2].y = ee2.pad;
+          }
+          ee2.schuil = false;
         }
-        if (!ee2.herkend && afstand(t.x, t.y, leid.x, ee2.pad) < 300) {
-          ee2.herkend = true;
-          if (X.markeerDier) X.markeerDier("eenden", ee2.waar);
+        var emid = (ee2.vanX + ee2.naarX) / 2;
+        if (ee2.staat === "wacht") {
+          if (afstand(t.x, t.y, emid, ee2.pad) < 340) ee2.staat = "steekt";
         }
-        if (leid.x >= ee2.naarX + 140) ee2.staat = "klaar";
+        if (ee2.staat === "steekt") {
+          var leid = ee2.kop;
+          // Sta je in de weg, dan wachten ze tot je opzij gaat.
+          if (!regelsEendenWachten(afstand(t.x, t.y, leid.x, leid.y))) {
+            leid.x += 26 * dt;
+          }
+          var vorige = leid;
+          for (var jj = 0; jj < ee2.jongen.length; jj++) {
+            var jo = ee2.jongen[jj];
+            var doelX = vorige.x - 15;
+            jo.x += (doelX - jo.x) * Math.min(1, dt * 6);
+            jo.y = ee2.pad;
+            vorige = jo;
+          }
+          if (!ee2.herkend && afstand(t.x, t.y, leid.x, ee2.pad) < 300) {
+            ee2.herkend = true;
+            if (X.markeerDier) X.markeerDier("eenden", ee2.waar);
+          }
+          if (leid.x >= ee2.naarX + 140) ee2.staat = "klaar";
+        }
       }
     }
+
+    // Sven de eekhoorn: bij regen zit hij onder een blad in plaats van bij de bomen.
+    if (T.sven) T.sven.schuil = regen;
   }
 
   // De vijf dieren tekenen, elk met paden in de stijl van het spel.
+  // Een schuilplaats voor een dier dat voor de regen wegkruipt. Getekend met paden,
+  // net als de rest van het bos: een struik, een overhangende oever of een groot blad.
+  function schuilDak(soort, x, y) {
+    s.save(); s.translate(x, y);
+    if (soort === "struik") {
+      s.fillStyle = "#3f6b2e";
+      s.beginPath(); s.ellipse(0, -14, 26, 15, 0, 0, 7); s.fill();
+      s.fillStyle = "#4e8438";
+      s.beginPath(); s.arc(-15, -18, 13, 0, 7); s.fill();
+      s.beginPath(); s.arc(15, -18, 13, 0, 7); s.fill();
+      s.beginPath(); s.arc(0, -27, 14, 0, 7); s.fill();
+    } else if (soort === "oever") {
+      s.fillStyle = "#6d5230";
+      s.beginPath(); s.ellipse(0, -30, 44, 13, 0, Math.PI, 0); s.fill();
+      s.fillStyle = "#7d6238";
+      s.fillRect(-44, -30, 88, 9);
+      s.fillStyle = "#5a7a3a";
+      s.beginPath(); s.ellipse(0, -31, 44, 6, 0, Math.PI, 0); s.fill();
+    } else if (soort === "blad") {
+      s.fillStyle = "#4a8a3a";
+      s.beginPath(); s.moveTo(0, -22); s.quadraticCurveTo(-26, -42, -30, -14);
+      s.quadraticCurveTo(-16, -20, 0, -22); s.closePath(); s.fill();
+      s.beginPath(); s.moveTo(0, -22); s.quadraticCurveTo(26, -42, 30, -14);
+      s.quadraticCurveTo(16, -20, 0, -22); s.closePath(); s.fill();
+      s.strokeStyle = "rgba(30,60,24,0.6)"; s.lineWidth = 1.4;
+      s.beginPath(); s.moveTo(0, -22); s.lineTo(0, -36); s.stroke();
+    } else if (soort === "takken") {
+      s.strokeStyle = "#6a4a26"; s.lineWidth = 4; s.lineCap = "round";
+      s.beginPath(); s.moveTo(-24, -10); s.quadraticCurveTo(-6, -34, 22, -30); s.stroke();
+      s.beginPath(); s.moveTo(-20, -22); s.quadraticCurveTo(0, -12, 20, -20); s.stroke();
+      s.fillStyle = "#4e8438";
+      s.beginPath(); s.arc(-18, -26, 9, 0, 7); s.fill();
+      s.beginPath(); s.arc(18, -24, 9, 0, 7); s.fill();
+    }
+    s.restore();
+  }
+
+  // Sven de eekhoorn die in de regen onder een blad schuilt. In de wereld te zien als
+  // het regent, op zijn vaste schuilplek.
+  function tekenSven(sv) {
+    schuilDak("blad", sv.x, sv.y);
+    s.save(); s.translate(sv.x, sv.y + 2);
+    s.fillStyle = "rgba(30,50,20,0.2)";
+    s.beginPath(); s.ellipse(0, 4, 12, 5, 0, 0, 7); s.fill();
+    s.fillStyle = "#c8682e";
+    s.beginPath(); s.ellipse(0, -10, 11, 9, 0, 0, 7); s.fill();
+    s.beginPath(); s.arc(10, -20, 8, 0, 7); s.fill();
+    s.fillStyle = "#a04e1e";
+    s.beginPath(); s.moveTo(6, -27); s.lineTo(9, -34); s.lineTo(14, -27); s.closePath(); s.fill();
+    s.beginPath(); s.moveTo(14, -26); s.lineTo(17, -33); s.lineTo(20, -26); s.closePath(); s.fill();
+    s.fillStyle = "#1a0800"; s.beginPath(); s.arc(13, -21, 1.8, 0, 7); s.fill();
+    s.fillStyle = "#6b1a0a"; s.beginPath(); s.arc(18, -19, 1.2, 0, 7); s.fill();
+    s.strokeStyle = "#c8682e"; s.lineWidth = 4; s.lineCap = "round";
+    s.beginPath(); s.moveTo(-8, -4); s.quadraticCurveTo(-24, -22, -18, -36); s.stroke();
+    s.restore();
+  }
+
   function dierenTeken() {
     if (T.reiger) tekenReiger(T.reiger);
     if (T.eenden && T.eenden.staat !== "klaar") tekenEenden(T.eenden);
     if (T.haas) tekenHaas(T.haas);
     if (T.vos) tekenVos(T.vos);
     if (T.specht) tekenSpecht(T.specht);
+    if (T.sven) tekenSven(T.sven);
   }
 
   function tekenHaas(h) {
+    if (h.schuil) schuilDak("struik", h.x, h.y);
     s.save(); s.translate(h.x, h.y);
     // zandhoopje waar de haas altijd zit
     s.fillStyle = "#d8c48e";
@@ -2322,12 +2759,15 @@
   }
 
   function tekenSpecht(sp) {
+    if (sp.schuil) schuilDak("blad", sp.x, sp.y - 26);
     s.save(); s.translate(sp.x, sp.y);
     s.fillStyle = "rgba(30,50,20,0.2)";
     s.beginPath(); s.ellipse(0, 4, 12, 5, 0, 0, 7); s.fill();
-    // de stam waartegen hij tikt
-    s.fillStyle = "#5a4226"; s.fillRect(-6, -74, 12, 74);
-    s.fillStyle = "#46341e"; s.fillRect(-6, -74, 4, 74);
+    // de stam waartegen hij tikt (niet als hij onder een blad schuilt)
+    if (!sp.schuil) {
+      s.fillStyle = "#5a4226"; s.fillRect(-6, -74, 12, 74);
+      s.fillStyle = "#46341e"; s.fillRect(-6, -74, 4, 74);
+    }
     var tik = (sp.vlucht <= 0 && sp.klop < 0.2) ? 2 : 0;
     // de vogel
     s.fillStyle = "#2c2c30";
@@ -2344,6 +2784,7 @@
   }
 
   function tekenVos(vo) {
+    if (vo.schuil) schuilDak("takken", vo.x, vo.y);
     s.save(); s.translate(vo.x, vo.y);
     s.fillStyle = "rgba(30,50,20,0.18)";
     s.beginPath(); s.ellipse(0, 4, 14, 5, 0, 0, 7); s.fill();
@@ -2366,6 +2807,7 @@
   }
 
   function tekenReiger(re) {
+    if (re.schuil) schuilDak("oever", re.x, re.y);
     s.save(); s.translate(re.x, re.y);
     // de plas waar hij in staat
     s.fillStyle = "rgba(86,146,174,0.55)";
@@ -2425,6 +2867,7 @@
   }
 
   function tekenEenden(ee2) {
+    if (ee2.schuil) schuilDak("oever", ee2.kop.x, ee2.kop.y);
     tekenEendVorm(ee2.kop.x, ee2.kop.y, 1, true);
     for (var j = 0; j < ee2.jongen.length; j++) {
       tekenEendVorm(ee2.jongen[j].x, ee2.jongen[j].y, 0.55, false);
@@ -2893,6 +3336,8 @@
     s.translate(-cx + schudx, -cy + schudy);
 
     if (T.bodem) s.drawImage(T.bodem, 0, 0);
+    // De beek ligt op de bodem, onder al het andere (met zijn drooggevallen oude bedding).
+    tekenBeek();
     // Tammi's pootafdrukken liggen op de bodem, onder al het andere.
     if (T.voetsporen && T.voetsporen.length) tekenVoetsporen();
     // Je oude voetstappen van een vorige keer liggen er ook, maar bleek.
@@ -3029,6 +3474,9 @@
         tekenFeestTeken(it.feest.x, it.feest.y);
         continue;
       }
+      if (it.heksenkring) { tekenHeksenkring(it.heksenkring); continue; }
+      if (it.mossteen) { tekenMosSteen(it.mossteen); continue; }
+      if (it.nest) { tekenNest(it.nest); continue; }
       if (it.d) {
         var D = it.d;
         var gr = Math.max(260, D.spr.height * D.g);
@@ -4459,6 +4907,11 @@
     T.meeloper = null;
     T.meeloperTijd = 0;
     stopSpraak();
+  }
+  // Een ballon met een eigen naam (bijvoorbeeld Weetje) in plaats van een personage.
+  function toonWeetjeBallon(tekst, sec) {
+    T.ballon = { naam: "Weetje", sleutel: "", tekst: tekst, tijd: (sec || 9) };
+    spreekBallon("Weetje", tekst);
   }
   // De naam van de speler invullen (de naam-herinnering). Zonder naam blijft het "Tammi".
   function naamVan() {
@@ -8405,6 +8858,8 @@
     if (t.vaart > 0.1) T.stil = 0; else T.stil = (T.stil || 0) + dt;
     // De vijf dieren met een eigen leven (v4.5).
     dierenStap(dt);
+    // De vijf natuurverschijnselen (v4.6).
+    natuurVerschijnselenStap(dt);
 
     // Natuur: bladeren dwarrelen, pluisjes zweven, kevers schieten weg, vogel vliegt.
     for (var bli = 0; bli < T.bladeren.length; bli++) {
@@ -9357,6 +9812,63 @@
       if (afstand(T.feestPlek.x - cxv2, T.feestPlek.y - cyv2, p.x, p.y) < 34) {
         var fv2 = feestVandaag();
         if (fv2) { meldKort("Vandaag is het " + fv2.naam + ". " + fv2.uitleg); klinkt("vondst"); }
+        return;
+      }
+    }
+    // Natuurverschijnselen (v4.6): tik op een paddenstoel van de heksenkring, op een
+    // mossteen, op een nestje of op een dier dat op zijn schuilplaats zit.
+    var cxN = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
+    var cyN = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
+    if (T.heksenkring) {
+      for (var hkt = 0; hkt < T.heksenkring.paddenstoelen.length; hkt++) {
+        var hkp = T.heksenkring.paddenstoelen[hkt];
+        if (afstand(hkp.x - cxN, hkp.y - cyN, p.x, p.y) < 26) {
+          toonWeetjeBallon(heksenkringUitleg(), 9);
+          klinkt("vondst");
+          return;
+        }
+      }
+    }
+    if (T.mosStenen) {
+      for (var mst = 0; mst < T.mosStenen.length; mst++) {
+        var mso = T.mosStenen[mst];
+        if (afstand(mso.x - cxN, mso.y - cyN, p.x, p.y) < 30) {
+          var stapN = mso.stap | 0;
+          meldKort(stapN <= 0 ? "Nog geen mos op deze steen. Kom later nog eens terug."
+            : ("Mos op deze steen: " + stapN + " van 4. Het wordt elke keer een beetje dikker."));
+          klinkt("tik");
+          return;
+        }
+      }
+    }
+    if (T.nesten) {
+      var seizN = (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+      var lentN = (REGELS && REGELS.nestBewoond) ? REGELS.nestBewoond(seizN) : (seizN === "lente");
+      for (var nst2 = 0; nst2 < T.nesten.length; nst2++) {
+        var nso = T.nesten[nst2];
+        if (afstand(nso.x - cxN, nso.y - cyN, p.x, p.y) < 34) {
+          if (!lentN) meldKort("Het nestje is leeg. In de lente komen de jongen uit.");
+          else if ((nso.stap | 0) <= 0) meldKort("Het nestje is nog leeg. Kom binnenkort nog eens terug.");
+          else { meldKort("Er zitten " + nso.stap + " jonge vogels in het nestje."); if (GELUID && GELUID.piep) GELUID.piep(nso.stap); }
+          klinkt("tik");
+          return;
+        }
+      }
+    }
+    // Dieren op hun schuilplaats: tik erop en ze zeggen iets over de regen.
+    var dierenTik = [];
+    if (T.haas) dierenTik.push({ o: T.haas, d: "haas" });
+    if (T.specht) dierenTik.push({ o: T.specht, d: "specht" });
+    if (T.vos) dierenTik.push({ o: T.vos, d: "vos" });
+    if (T.reiger) dierenTik.push({ o: T.reiger, d: "reiger" });
+    if (T.eenden && T.eenden.staat !== "klaar") dierenTik.push({ o: T.eenden.kop, d: "eenden" });
+    if (T.sven) dierenTik.push({ o: T.sven, d: "sven" });
+    for (var dt2 = 0; dt2 < dierenTik.length; dt2++) {
+      var dd2 = dierenTik[dt2];
+      if (!dd2.o.schuil) continue;
+      if (afstand(dd2.o.x - cxN, dd2.o.y - cyN, p.x, p.y) < 44) {
+        toonBallon(dd2.d, regelsSchuilZin(dd2.d), 5);
+        klinkt("tik");
         return;
       }
     }

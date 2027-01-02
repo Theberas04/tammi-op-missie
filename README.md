@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.5.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.6.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,40 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.6.0 — vijf natuurverschijnselen die je echt ziet gebeuren
+
+Vijf dingen die in de wereld zelf gebeuren, met de tijd en het weer erachter. Alles is
+met paden getekend (geen plaatjes) en de app blijft helemaal offline.
+
+* **Paddenstoelen in een kring (een heksenkring).** Op sommige plekken in het mos staat
+  een kring paddenstoelen. Je ziet in het mos ook de fijne draden van het mycelium waar de
+  kring uit groeit. Raak een paddenstoel aan en je leest de eerlijke uitleg: het is geen
+  toverkring, maar het netwerk van draden onder de grond dat gelijkmatig naar buiten groeit,
+  met de paddenstoelen op de rand. De kring staat **alleen op mos**, en in het **najaar**
+  zie je hem vaker dan in de andere seizoenen.
+* **Mos dat je ziet groeien.** Op de stenen langs de beek zit mos dat in vier stappen
+  dikker wordt (een dun waas tot een dikke, donkere laag). Kom je langs de steen, dan groeit
+  het mos een stapje en dat wordt per steen bewaard. Speel je later opnieuw, dan is het mos
+  dikker dan de vorige keer. Tik een steen aan en je ziet hoe ver het mos al is.
+* **Een beek die na regen anders loopt.** De beek door het bos zoekt na een flinke regenbui
+  een nieuwe weg: je ziet de verse, kabbels stromende loop én de drooggevallen oude bedding
+  met steentjes ernaast, zodat meteen duidelijk is dat hij anders loopt. Het water kabbelt
+  ook hoorbaar anders (de nieuwe loop hoger en sneller dan de oude). Na een paar droge dagen
+  keert de oude loop terug. Het spel kijkt daarvoor naar het echte weer van de laatste dagen.
+* **Nestjes die in de lente uitkomen.** In het voorjaar kruipen er kleine snaveltjes boven
+  de rand van de nestjes in de bomen uit, met een gepiep erbij. Kom je het nest vaker
+  bezoeken, dan groeien de jongen (vier stappen; per nest bewaard). Buiten de lente zijn de
+  nestjes leeg.
+* **Dieren die schuilen als het regent.** Regent het, dan zoeken de dieren een schuilplaats:
+  de haas onder de struik, het eendenfamilie onder de oever, het vossenjong onder de takken,
+  de reiger onder de overhangende oever, de specht onder een groot blad en Sven de eekhoorn
+  onder een blad. Je ziet ze daar zitten in plaats van op hun gewone plek, en als je ze daar
+  aantikt zeggen ze een korte zin over de regen. Zodra het droog is, gaan ze terug naar hun
+  gewone plek.
+
+De regels van deze verschijnselen staan in `voortgang.js`, zodat de proeven ze zonder
+browser kunnen natrekken.
 
 ## Wat is nieuw in 4.5.0 — vijf dieren met een eigen leven
 

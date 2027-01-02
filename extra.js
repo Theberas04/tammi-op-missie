@@ -2156,6 +2156,55 @@
     } catch (e) { return 0; }
   }
 
+  // ---------------------------------------------------------------- de vijf natuurverschijnselen (v4.6)
+  // 2. Mos op de stenen bij de beek: per steen bewaren we hoe ver het mos is (0..4).
+  // Het groeit een stapje elke keer dat je langs de steen komt, en blijft bewaard als
+  // je het spel later opnieuw opent.
+  var S_MOS = "tammi.mos-stenen";
+  function mosAlles() {
+    try {
+      var m = JSON.parse(localStorage.getItem(S_MOS) || "{}");
+      return (m && typeof m === "object" && Object.prototype.toString.call(m) !== "[object Array]") ? m : {};
+    } catch (e) { return {}; }
+  }
+  function mosStapVan(sleutel) {
+    var m = mosAlles();
+    var v = m[String(sleutel)];
+    return (isFinite(v) && v > 0) ? Math.min(4, v | 0) : 0;
+  }
+  function mosGroeiEen(sleutel) {
+    try {
+      var m = mosAlles();
+      var v = Math.min(4, ((m[String(sleutel)] | 0) + 1));
+      m[String(sleutel)] = v;
+      localStorage.setItem(S_MOS, JSON.stringify(m));
+      return v;
+    } catch (e) { return 0; }
+  }
+
+  // 4. Nestjes in de lente: per nest bewaren we hoe ver de jongen zijn (0..4).
+  var S_NEST = "tammi.nesten";
+  function nestenAlles() {
+    try {
+      var m = JSON.parse(localStorage.getItem(S_NEST) || "{}");
+      return (m && typeof m === "object" && Object.prototype.toString.call(m) !== "[object Array]") ? m : {};
+    } catch (e) { return {}; }
+  }
+  function nestStapVan(sleutel) {
+    var m = nestenAlles();
+    var v = m[String(sleutel)];
+    return (isFinite(v) && v > 0) ? Math.min(4, v | 0) : 0;
+  }
+  function nestGroeiEen(sleutel) {
+    try {
+      var m = nestenAlles();
+      var v = Math.min(4, ((m[String(sleutel)] | 0) + 1));
+      m[String(sleutel)] = v;
+      localStorage.setItem(S_NEST, JSON.stringify(m));
+      return v;
+    } catch (e) { return 0; }
+  }
+
   // De dieren die echt in het spel voorkomen. Elke rij weet waar je hem tegenkwam
   // en hoe vaak je hem zag; dat leiden we af uit wat er al in de opslag staat
   // (missies, bazen, verhalen), nooit uit iets dat we verzinnen.
@@ -2426,6 +2475,13 @@
     dierenOntmoetingen: dierenOntmoetingen,
     vosStappen: vosStappen,
     vosStapOmhoog: vosStapOmhoog,
+    // De vijf natuurverschijnselen (v4.6): mos op de stenen en de nestjes.
+    mosAlles: mosAlles,
+    mosStapVan: mosStapVan,
+    mosGroeiEen: mosGroeiEen,
+    nestenAlles: nestenAlles,
+    nestStapVan: nestStapVan,
+    nestGroeiEen: nestGroeiEen,
     momenten: momenten,
     BRIEF_WACHT: BRIEF_WACHT,
     brieven: brieven,

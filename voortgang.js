@@ -309,6 +309,82 @@
     return af < EEND_WACHT;
   }
 
+  // ---------------------------------------------------------------- de vijf natuurverschijnselen (v4.6)
+  // Vijf dingen die je in de wereld ECHT ziet gebeuren: een heksenkring in het mos,
+  // mos dat op de stenen groeit, een beek die na regen anders loopt, nestjes die in
+  // de lente uitkomen en dieren die bij regen een schuilplaats zoeken. Hier staan
+  // alleen de regels (geen opslag), zodat een gewone proef ze kan natrekken.
+
+  // --- 1. de heksenkring ---
+  // Een kring paddenstoelen in het mos. Hij ontstaat doordat het mycelium (het
+  // netwerk van draden onder de grond) gelijkmatig naar buiten groeit en op de rand
+  // paddenstoelen maakt. Geen tooverij dus, gewoon schimmelgroei. De kring komt
+  // ALLEEN op mos voor en in het najaar vaker dan in de andere seizoenen.
+  var HEKSENKRING_KANS = { herfst: 0.55, lente: 0.14, zomer: 0.12, winter: 0.09 };
+  function heksenkringKans(seizoen) {
+    return (HEKSENKRING_KANS[seizoen] !== undefined) ? HEKSENKRING_KANS[seizoen] : 0.1;
+  }
+  function heksenkring(ondergrond, seizoen, rol) {
+    if (ondergrond !== "mos") return false;
+    var r = (typeof rol === "number") ? rol : 0;
+    return r < heksenkringKans(seizoen);
+  }
+  // De uitleg die je krijgt als je een paddenstoel aanraakt. Feitelijk, en zonder
+  // het bijgeloof als waarheid te brengen.
+  var HEKSENKRING_UITLEG = "Een heksenkring is een kring paddenstoelen, geen toverkring. " +
+    "Onder de grond groeit het mycelium van een schimmel: een netwerk van dunne draden " +
+    "dat zich gelijkmatig naar buiten uitbreidt. Op de buitenrand daarvan komen de " +
+    "paddenstoelen te staan, en zo ontstaat vanzelf een kring. In het najaar zie je ze " +
+    "het vaakst.";
+
+  // --- 2. mos dat groeit op de stenen bij de beek ---
+  // Vier stappen: van een dun waas tot een dikke, donkere laag. Hoe vaker je langs de
+  // steen komt, hoe dikker het mos; de stand wordt per steen bewaard.
+  var MOS_STAPPEN_MAX = 4;
+  function mosStap(keer) { return Math.max(0, Math.min(MOS_STAPPEN_MAX, keer | 0)); }
+  function mosGroei(stap) { return Math.min(MOS_STAPPEN_MAX, Math.max(0, stap | 0) + 1); }
+  function mosDikte(stap) { return mosStap(stap) / MOS_STAPPEN_MAX; }
+
+  // --- 3. de beek die na regen anders loopt ---
+  // De geschiedenis is een lijst weersoorten met de nieuwste dag VOORAAN. Regent het
+  // (weer) of regende het net, dan zoekt de beek een nieuwe loop. Bleef het
+  // BEEK_DROOG dagen droog, dan keert de oude loop terug.
+  var BEEK_DROOG = 3;
+  function beekLoop(geschiedenis, droogDrempel) {
+    var dr = (typeof droogDrempel === "number" && droogDrempel > 0) ? Math.floor(droogDrempel) : BEEK_DROOG;
+    var h = (Object.prototype.toString.call(geschiedenis) === "[object Array]") ? geschiedenis : [];
+    var droog = 0;
+    for (var i = 0; i < h.length; i++) {
+      if (h[i] === "regen") return "nieuw";
+      if (h[i] === "droog") { droog++; if (droog >= dr) return "oud"; }
+      else droog = 0;
+    }
+    return "oud";
+  }
+  function beekNieuw(geschiedenis, droogDrempel) { return beekLoop(geschiedenis, droogDrempel) === "nieuw"; }
+
+  // --- 4. nestjes die in de lente uitkomen ---
+  // Alleen in de lente zijn de nestjes bewoond. Hoe vaker je terugkomt, hoe groter de
+  // jongen worden (vier stappen). Buiten de lente zijn de nestjes leeg.
+  var NEST_JONGEN_MAX = 4;
+  function nestBewoond(seizoen) { return seizoen === "lente"; }
+  function nestJongen(stap) { return Math.max(0, Math.min(NEST_JONGEN_MAX, stap | 0)); }
+  function nestGroei(stap) { return Math.min(NEST_JONGEN_MAX, Math.max(0, stap | 0) + 1); }
+
+  // --- 5. dieren die schuilen als het regent ---
+  // Bij regen zoekt elk dier een schuilplaats en zegt iets over de regen als je het
+  // daar aanraakt. Zodra het droog is, gaat het terug naar zijn gewone plek.
+  function dierenSchuilen(weer) { return weer === "regen"; }
+  var SCHUIL = {
+    haas: "Ik schuil onder de struik tot de bui over is. Mijn vacht wordt zo nat!",
+    eenden: "Wij zitten veilig onder de oever. Het water stijgt, hoor je het?",
+    vos: "Even droog blijven onder deze takken. Regen vind ik maar niets.",
+    reiger: "Ik wacht geduldig uit. De vissen komen vanzelf dichterbij.",
+    specht: "Een groot blad als paraplu, en mijn stam blijft droog.",
+    sven: "Ik zit lekker droog onder dit blad. Hoe gaat het met jou in de regen?"
+  };
+  function schuilZin(dier) { return SCHUIL[dier] || "Ik schuil tot de regen voorbij is."; }
+
   var regels = {
     SPECHT_GEHOOR: SPECHT_GEHOOR,
     spechtVolume: spechtVolume,
@@ -324,6 +400,24 @@
     reigerSlaatToe: reigerSlaatToe,
     EEND_WACHT: EEND_WACHT,
     eendenWachten: eendenWachten,
+    // de vijf natuurverschijnselen (v4.6)
+    HEKSENKRING_KANS: HEKSENKRING_KANS,
+    heksenkringKans: heksenkringKans,
+    heksenkring: heksenkring,
+    HEKSENKRING_UITLEG: HEKSENKRING_UITLEG,
+    MOS_STAPPEN_MAX: MOS_STAPPEN_MAX,
+    mosStap: mosStap,
+    mosGroei: mosGroei,
+    mosDikte: mosDikte,
+    BEEK_DROOG: BEEK_DROOG,
+    beekLoop: beekLoop,
+    beekNieuw: beekNieuw,
+    NEST_JONGEN_MAX: NEST_JONGEN_MAX,
+    nestBewoond: nestBewoond,
+    nestJongen: nestJongen,
+    nestGroei: nestGroei,
+    dierenSchuilen: dierenSchuilen,
+    schuilZin: schuilZin,
     open: open,
     haalOmhoog: haalOmhoog,
     gehaaldInHoofdstuk: gehaaldInHoofdstuk,

@@ -130,6 +130,13 @@ SCHERMEN = [
     # Helemaal als laatste: het instellingenpaneel (dat blijft anders openstaan).
     ("22-instellingen", "start", "instellingen"),
     ("23-instellingen-onder", "start", "instellingenonder"),
+    # Ronde 13: de vijf natuurverschijnselen (v4.6). Helemaal als laatste, want een paar
+    # zetten het seizoen of het weer tijdelijk vast.
+    ("60-heksenkring", "spelen", "heksenkringwereld"),
+    ("61-mossteen", "spelen", "mossteenwereld"),
+    ("62-beek-nieuwe-loop", "spelen", "beekwereld"),
+    ("63-nestje-lente", "spelen", "nestwereld"),
+    ("64-schuilen-regen", "spelen", "schuilwereld"),
 ]
 
 # De tuin met planten in verschillende groeistadia (voor de foto's per seizoen).
@@ -354,6 +361,36 @@ ZET = {
     "instellingenonder": ("T.stand='start';"
                " try { var p=document.getElementById('inst-paneel'); if(p){ p.classList.remove('verborgen');"
                " var k=p.querySelector('.inst-inhoud'); if(k){ k.scrollTop = k.scrollHeight; } } } catch(e) {}"),
+    # Ronde 13: de vijf natuurverschijnselen (v4.6). Tammi wordt meteen in het wereldje
+    # gezet (de camera volgt Tammi). De instellingenpaneel-klasse wordt teruggezet.
+    "heksenkringwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.ondergrond='mos'; window.TammiExtra.seizoenNu=function(){return 'herfst';};"
+               " var mx=T.wereld.b*0.30, my=T.wereld.h*0.38, st=42, ring=[];"
+               " for (var i=0;i<8;i++){ var a=i/8*Math.PI*2; ring.push({x:mx+Math.cos(a)*st, y:my+Math.sin(a)*st*0.62, maat:0.95}); }"
+               " T.heksenkring={x:mx,y:my,straal:st,paddenstoelen:ring};"
+               " T.lagen.push({y:my,heksenkring:T.heksenkring}); T.lagen.sort(function(a,b){return a.y-b.y;});"
+               " T.tammi.x=T.wereld.b*0.30; T.tammi.y=T.wereld.h*0.44;"),
+    "mossteenwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " for (var i=0;i<T.mosStenen.length;i++) T.mosStenen[i].stap=(i===0?4:(i===1?3:2));"
+               " T.tammi.x=T.mosStenen[0].x; T.tammi.y=T.mosStenen[0].y+44;"),
+    "beekwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.beek.nieuw=true; T.tammi.x=T.wereld.b*0.27; T.tammi.y=T.wereld.h*0.60;"),
+    "nestwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " window.TammiExtra.seizoenNu=function(){return 'lente';};"
+               " for (var i=0;i<T.nesten.length;i++) T.nesten[i].stap=(i===0?3:2);"
+               " T.tammi.x=T.wereld.b*0.30; T.tammi.y=T.wereld.h*0.46;"),
+    "schuilwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.dagWeer='regen';"
+               " var dr=[T.haas,T.specht,T.vos,T.reiger];"
+               " for (var i=0;i<dr.length;i++){ var a=dr[i]; if(a){ a.x=a.schuilx; a.y=a.schuily; a.schuil=true; } }"
+               " if(T.eenden){ T.eenden.kop.x=T.eenden.schuilx; T.eenden.kop.y=T.eenden.schuily; T.eenden.schuil=true;"
+               "  for (var j=0;j<T.eenden.jongen.length;j++){ T.eenden.jongen[j].x=T.eenden.schuilx-(j+1)*15; T.eenden.jongen[j].y=T.eenden.schuily; } }"
+               " T.sven={x:T.wereld.b*0.42,y:T.wereld.h*0.60,schuil:true};"
+               " T.tammi.x=T.haas.x-20; T.tammi.y=T.haas.y+72;"),
 }
 
 

@@ -2309,3 +2309,129 @@ test("de vijf dieren leven mee in de wereld (opzet, gedrag en tekenen)", () => {
   // Het scherm Dieren blijft werken en de nieuwe dieren komen er echt in voor.
   assert.ok(SPEL.includes("tekenDierPortret"), "de dierenportretten horen te blijven bestaan");
 });
+
+// ---------------------------------------------------------------- ronde 13: de vijf natuurverschijnselen (v4.6)
+
+test("de heksenkring staat alleen in het mos en vaker in het najaar", () => {
+  // Alleen op mos: op elke andere ondergrond komt er geen kring.
+  for (const og of ["zand", "steen", "water", "sneeuw", "bladeren"]) {
+    assert.strictEqual(REGELS.heksenkring(og, "herfst", 0), false,
+      `op ${og} hoort geen heksenkring te staan`);
+    assert.strictEqual(REGELS.heksenkring(og, "herfst", 0.9), false,
+      `op ${og} hoort ook bij een lage worp geen kring te staan`);
+  }
+  // Op mos komt hij voor.
+  assert.strictEqual(REGELS.heksenkring("mos", "herfst", 0), true, "op mos hoort een kring te kunnen staan");
+  // In het najaar vaker dan in de andere seizoenen.
+  assert.ok(REGELS.heksenkringKans("herfst") > REGELS.heksenkringKans("zomer"),
+    "in het najaar hoort de kring vaker voor te komen dan in de zomer");
+  assert.ok(REGELS.heksenkringKans("herfst") > REGELS.heksenkringKans("lente"),
+    "in het najaar hoort de kring vaker voor te komen dan in de lente");
+  assert.ok(REGELS.heksenkringKans("herfst") > REGELS.heksenkringKans("winter"),
+    "in het najaar hoort de kring vaker voor te komen dan in de winter");
+  // De uitleg is feitelijk: het gaat over het mycelium en noemt geen tooverij als waar.
+  assert.ok(/mycelium/.test(REGELS.HEKSENKRING_UITLEG), "de uitleg hoort over het mycelium te gaan");
+  assert.ok(/kring/i.test(REGELS.HEKSENKRING_UITLEG), "de uitleg hoort uit te leggen dat het een kring is");
+  // En het spel zet de kring echt in de wereld en tekent hem.
+  assert.ok(SPEL.includes("T.heksenkring"), "spel.js hoort de heksenkring in de wereld te zetten");
+  assert.ok(SPEL.includes("function tekenHeksenkring"), "spel.js hoort de heksenkring te tekenen");
+  assert.ok(SPEL.includes("heksenkringUitleg()"), "spel.js hoort de uitleg te tonen als je een paddenstoel aanraakt");
+});
+
+test("het mos op de stenen groeit in vier stappen en blijft bewaard", () => {
+  assert.strictEqual(REGELS.MOS_STAPPEN_MAX, 4, "het mos hoort in vier stappen te groeien");
+  assert.strictEqual(REGELS.mosStap(0), 0, "een verse steen heeft nog geen mos");
+  assert.strictEqual(REGELS.mosStap(2), 2);
+  assert.strictEqual(REGELS.mosStap(99), 4, "meer dan vier stappen kan niet");
+  assert.strictEqual(REGELS.mosGroei(0), 1, "een keer langs de steen maakt het mos een stap dikker");
+  assert.strictEqual(REGELS.mosGroei(4), 4, "voorbij de vierde stap groeit het niet door");
+  // De dikte loopt mee met de stap.
+  assert.ok(REGELS.mosDikte(4) > REGELS.mosDikte(1), "de vierde stap hoort dikker te zijn dan de eerste");
+  // En de stand wordt per steen in de opslag bewaard.
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  assert.strictEqual(api.mosStapVan("s1_0"), 0, "een onbekende steen begint zonder mos");
+  assert.strictEqual(api.mosGroeiEen("s1_0"), 1, "de eerste keer langs de steen: stap 1");
+  assert.strictEqual(api.mosGroeiEen("s1_0"), 2, "de tweede keer: stap 2");
+  assert.strictEqual(api.mosStapVan("s1_0"), 2, "de steen onthoudt zijn mos");
+  assert.strictEqual(api.mosStapVan("s1_1"), 0, "een andere steen heeft zijn eigen mos");
+  for (let k = 0; k < 5; k++) api.mosGroeiEen("s1_0");
+  assert.strictEqual(api.mosStapVan("s1_0"), REGELS.MOS_STAPPEN_MAX, "meer dan vier kan niet");
+  assert.ok(winkel.has("tammi.mos-stenen"), "het mos hoort bewaard te worden");
+  // Het blijft bewaard als je het spel opnieuw opent.
+  const api2 = laadExtraMet(winkel);
+  assert.strictEqual(api2.mosStapVan("s1_0"), REGELS.MOS_STAPPEN_MAX, "het mos overleeft een nieuwe sessie");
+  assert.ok(SPEL.includes("function tekenMosSteen"), "spel.js hoort het mos op de steen te tekenen");
+});
+
+test("de beek zoekt na regen een nieuwe loop en keert na droogte terug", () => {
+  // De nieuwste dag staat vooraan in de geschiedenis.
+  assert.strictEqual(REGELS.beekLoop(["regen"]), "nieuw", "na een regenbui loopt de beek nieuw");
+  assert.strictEqual(REGELS.beekLoop(["droog", "regen"]), "nieuw", "een regenbui van gisteren telt nog");
+  assert.strictEqual(REGELS.beekLoop(["droog", "droog", "droog"]), "oud", "na drie droge dagen keert de oude loop terug");
+  assert.strictEqual(REGELS.beekLoop(["droog", "droog", "regen"]), "nieuw", "een verse bui geeft de nieuwe loop");
+  // De droogte is recenter dan de regen: dus de oude loop.
+  assert.strictEqual(REGELS.beekLoop(["droog", "droog", "droog", "regen"]), "oud",
+    "droogte na een oude bui brengt de oude loop terug");
+  // De drempel is drie dagen en instelbaar.
+  assert.strictEqual(REGELS.BEEK_DROOG, 3, "de beek keert na drie droge dagen terug");
+  assert.strictEqual(REGELS.beekLoop(["droog", "droog"], 2), "oud", "met een lagere drempel keert hij eerder terug");
+  assert.strictEqual(REGELS.beekNieuw(["regen"]), true, "beekNieuw is waar na regen");
+  // En het spel kiest de loop uit het echte weer.
+  assert.ok(SPEL.includes("beekNieuw"), "spel.js hoort de loop van de beek te kiezen");
+  assert.ok(SPEL.includes("function tekenBeek"), "spel.js hoort de beek te tekenen");
+  const GELUID_BRON_BEEK = fs.readFileSync(path.join(WORTEL, "geluid.js"), "utf8");
+  assert.ok(GELUID_BRON_BEEK.includes("function beekKabbel"), "geluid.js hoort het kabbelen van de beek te kennen");
+  assert.ok(GELUID_BRON_BEEK.includes("beekKabbel: beekKabbel"), "het kabbelen hoort via de geluids-API beschikbaar te zijn");
+  assert.ok(SPEL.includes("beekKabbel(T.beek.nieuw)"), "spel.js hoort het kabbelen anders te laten klinken na regen");
+});
+
+test("de nestjes komen alleen in de lente uit en de jongen groeien", () => {
+  assert.strictEqual(REGELS.nestBewoond("lente"), true, "in de lente zijn de nestjes bewoond");
+  for (const s of ["zomer", "herfst", "winter"]) {
+    assert.strictEqual(REGELS.nestBewoond(s), false, `buiten de lente (${s}) zijn de nestjes leeg`);
+  }
+  assert.strictEqual(REGELS.NEST_JONGEN_MAX, 4, "er horen vier groeistappen te zijn");
+  assert.strictEqual(REGELS.nestJongen(2), 2);
+  assert.strictEqual(REGELS.nestJongen(99), 4, "meer dan vier jongen kan niet");
+  assert.strictEqual(REGELS.nestGroei(0), 1, "elke keer terugkomen laat de jongen groeien");
+  assert.strictEqual(REGELS.nestGroei(4), 4, "voorbij vier groeit het nestje niet door");
+  // De stand wordt bewaard.
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  assert.strictEqual(api.nestStapVan("n1_0"), 0, "een leeg nestje begint bij nul");
+  assert.strictEqual(api.nestGroeiEen("n1_0"), 1);
+  assert.strictEqual(api.nestStapVan("n1_0"), 1, "het nestje onthoudt de jongen");
+  assert.ok(winkel.has("tammi.nesten"), "de nestjes horen bewaard te worden");
+  // En het spel tekent de nestjes en laat de jongen alleen in de lente zien.
+  assert.ok(SPEL.includes("function tekenNest"), "spel.js hoort de nestjes te tekenen");
+  assert.ok(SPEL.includes("nestBewoond"), "spel.js hoort de nestjes alleen in de lente te vullen");
+});
+
+test("de dieren schuilen bij regen en gaan daarna terug naar hun gewone plek", () => {
+  assert.strictEqual(REGELS.dierenSchuilen("regen"), true, "bij regen schuilen de dieren");
+  assert.strictEqual(REGELS.dierenSchuilen("droog"), false, "bij droog weer blijven ze op hun plek");
+  assert.strictEqual(REGELS.dierenSchuilen("mist"), false, "mist laat ze gewoon zitten");
+  // Elk dier heeft een eigen zin over de regen.
+  for (const dier of ["haas", "eenden", "vos", "reiger", "specht", "sven"]) {
+    assert.ok(REGELS.schuilZin(dier) && REGELS.schuilZin(dier).length > 8,
+      `het dier ${dier} hoort iets over de regen te zeggen`);
+  }
+  assert.ok(/regen|bui|droog|nat/i.test(REGELS.schuilZin("haas")), "de zin van de haas hoort over de regen te gaan");
+  // En het spel zet de schuilplaatsen klaar en tekent ze.
+  assert.ok(SPEL.includes("schuilx"), "spel.js hoort de schuilplaatsen klaar te zetten");
+  assert.ok(SPEL.includes("function schuilDak"), "spel.js hoort de schuilplaats te tekenen");
+  assert.ok(SPEL.includes("regelsSchuilZin(dd2.d)"), "spel.js hoort een dier op zijn schuilplaats te laten praten");
+});
+
+test("de vijf natuurverschijnselen staan in de wereld, de stap en de tekenlus", () => {
+  for (const veld of ["T.beek =", "T.mosStenen =", "T.heksenkring =", "T.nesten =", "T.sven ="]) {
+    assert.ok(SPEL.includes(veld), `spel.js hoort ${veld} in maakMissie te zetten`);
+  }
+  assert.ok(SPEL.includes("function natuurVerschijnselenStap"), "spel.js hoort de verschijnselen bij te werken");
+  assert.ok(SPEL.includes("natuurVerschijnselenStap(dt)"), "de verschijnselen horen elke stap bijgewerkt te worden");
+  assert.ok(SPEL.includes("tekenBeek();"), "de beek hoort in de tekenlus te staan");
+  assert.ok(SPEL.includes("it.heksenkring"), "de heksenkring hoort in de tekenlus te staan");
+  assert.ok(SPEL.includes("it.mossteen"), "de mossteen hoort in de tekenlus te staan");
+  assert.ok(SPEL.includes("it.nest"), "het nestje hoort in de tekenlus te staan");
+});
