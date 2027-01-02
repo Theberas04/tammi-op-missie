@@ -10129,12 +10129,17 @@
     var X = window.TammiExtra || {};
     markeerVerhaalStuk(bl, bl.i);
     // Het keuzeverhaal: na het laatste stuk komt de afloop erbij, als je klaar bent.
+    // Daarachter nog één blad met wat het bos ervan onthoudt: de afloop komt zo ook
+    // als zin van een personage terug.
     if (bl.id === "keuze" && bl.i >= bl.scenes.length - 1) {
       if (!bl.afloopToe && X.keuzeVerhaalCompleet && X.keuzeVerhaalCompleet()) {
         var af = X.keuzeVerhaalAfloop();
-        bl.scenes.push({ tekst: af.tekst, afloop: af.sleutel });
+        bl.scenes.push({ tekst: af.tekst });
+        var bz = X.keuzeVerhaalBoszin ? X.keuzeVerhaalBoszin(af.sleutel) : "";
+        if (bz) bl.scenes.push({ tekst: bz });
         bl.afloopToe = true;
         bl.i++;
+        klinkt("tik");
         return;
       }
       T.verhaalLees = null;
