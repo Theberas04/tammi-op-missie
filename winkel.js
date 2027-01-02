@@ -19,8 +19,10 @@
     { naam: "zonsondergang", titel: "Zonsondergang", prijs: 500, kleur: "255,142,92", sterkte: 0.42 },
     { naam: "sterrenvacht", titel: "Sterrenvacht", prijs: -1, kleur: "150,205,255", sterkte: 0.62 },
     // De verjaardagsvacht heeft eigen sprites (met het feesthoedje) en is niet te
-    // kopen: alleen via de actiecode TAMMI-JARIG te krijgen.
+    // kopen: alleen via de actiecode TAMMI-JARIG te krijgen. verborgen:true zorgt
+    // dat hij pas in de kast verschijnt nadat de speler hem heeft ontgrendeld.
     { naam: "verjaardag", titel: "Verjaardag", prijs: -1, kleur: "255,220,50", sterkte: 0,
+      verborgen: true,
       sprites: { loop: "tammi-verjaardag-loop", snuffel: "tammi-verjaardag-snuffel",
                  front: "tammi-verjaardag-front" } }
   ];

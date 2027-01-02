@@ -388,7 +388,15 @@
   function vachtLijst() { return (VOORTGANG && VOORTGANG.vachten) ? VOORTGANG.vachten() : ["wild"]; }
   function voorraadVan() { return (VOORTGANG && VOORTGANG.voorraad) ? VOORTGANG.voorraad() : {}; }
   function spullenLijst() { return WINKEL ? WINKEL.SPULLEN : []; }
-  function vachtenLijst() { return WINKEL ? WINKEL.VACHTEN : []; }
+  // Verborgen vachten (zoals de verjaardagsvacht) worden alleen getoond als de
+  // speler ze al heeft; anders verschijnen ze niet in de kast.
+  function vachtenLijst() {
+    if (!WINKEL) return [];
+    var heb = vachtLijst();
+    return WINKEL.VACHTEN.filter(function (v) {
+      return !v.verborgen || heb.indexOf(v.naam) >= 0;
+    });
+  }
 
   var vachtCache = {};
   // Een vacht is een gekleurde laag over het bont van Tammi. We maken die laag één
@@ -1312,7 +1320,7 @@
   }
   function rasterBoven() { return Math.round(DH * 0.20); }
   function rasterOnder() { return Math.round(DH * 0.90); }
-  function hoofdstukTegels() { return raster(HOOFDSTUKKEN.length, 4, rasterBoven(), rasterOnder()); }
+  function hoofdstukTegels() { return raster(HOOFDSTUKKEN.length, 3, rasterBoven(), rasterOnder()); }
   function missieTegels() { return raster(PER_HOOFDSTUK, 5, rasterBoven(), rasterOnder()); }
   function inTegel(t, p) {
     return p.x >= t.x && p.x <= t.x + t.b && p.y >= t.y && p.y <= t.y + t.h;
@@ -1489,13 +1497,12 @@
   function tekenStart() {
     var gehaald = hoogsteGehaald() + 1;
     var onder = VOORTGANG
-      ? gehaald + " van " + MISSIES.length + " missies  .  " + sterrenTotaal() + " sterren"
+      ? gehaald + "/" + MISSIES.length + " missies  \u00b7  " + sterrenTotaal() + "\u2605"
       : "Kies een hoofdstuk om te spelen";
-    // De dagreeks: hoeveel dagen je de dagmissie al achter elkaar speelt. Bij zeven
-    // dagen hoort de sterrenvacht.
+    // De dagreeks: hoeveel dagen je de dagmissie al achter elkaar speelt.
     var reeks = (VOORTGANG && VOORTGANG.reeks) ? VOORTGANG.reeks() : 0;
     var nodig = (REGELS && REGELS.REEKS_VOOR_VACHT) || 7;
-    if (reeks > 0) onder += "  .  reeks " + reeks + (reeks >= nodig ? " \u2713" : "/" + nodig);
+    if (reeks > 0) onder += "  \u00b7  reeks " + reeks + (reeks >= nodig ? " \u2713" : "/" + nodig);
     menuKop("Tammi op missie", onder, T.cursor);
     var knoppen = startKnoppen();
     knopVlak(knoppen.verder, "#2e6b2a", "#fff", VOORTGANG
@@ -1508,7 +1515,7 @@
         dagKlaar ? "#7a8a76" : "#2a2119", dagLabel);
     }
     if (VOORTGANG && knoppen.kast) {
-      knopVlak(knoppen.kast, "rgba(255,255,255,0.9)", "#2e6b2a", "Kast \u00b7 " + muntenVan());
+      knopVlak(knoppen.kast, "rgba(255,255,255,0.9)", "#2e6b2a", "\uD83D\uDCB0 " + muntenVan());
     }
 
     var tegels = hoofdstukTegels();
