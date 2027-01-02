@@ -65,7 +65,19 @@ SCHERMEN = [
     ("14-kleurplaten", "kleurplaten", None),
     ("15-meer", "meer", None),
     ("16-spelen", "spelen", None),
+    # Als laatste: de seizoenen van de tuin (die zetten het seizoen tijdelijk vast).
+    ("17-tuin-planten", "tuin", "tuinplanten"),
+    ("18-tuin-lente", "tuin", "tuinlente"),
+    ("19-tuin-zomer", "tuin", "tuinzomer"),
+    ("20-tuin-herfst", "tuin", "tuinherfst"),
+    ("21-tuin-winter", "tuin", "tuinwinter"),
 ]
+
+# De tuin met planten in verschillende groeistadia (voor de foto's per seizoen).
+TUIN_PLANTEN = ("var E = window.TammiExtra; var D = 86400000; var N = Date.now();"
+                " [['eikel',14],['bes',11],['zaadje',8],['eikel',5],['bes',3],['zaadje',1]]"
+                ".forEach(function (p) { E.plantZet(p[0], N - D * p[1]); });"
+                " T.stand = 'tuin';")
 
 ZET = {
     "gehaald": "T.stand='gehaald'; T.gedaan=25; T.totaal=25; T.score=4000; T.schatten=25;",
@@ -89,6 +101,15 @@ ZET = {
                  " ['ammoniet','belemniet','haaientand','trilobiet'].forEach(function (n) { E.voegFossielToe(n); });"
                  " ['citroenvlinder','dagpauwoog','atalanta','kleine vos','koolwitje'].forEach(function (n) { E.voegVlinderToe(n); });"
                  " for (var w = 0; w < 11; w++) E.voegWoordstempelToe(w);"),
+    # De tuin met planten in verschillende groeistadia, en per seizoen.
+    "tuinplanten": TUIN_PLANTEN,
+    "tuinlente": "window.TammiExtra.seizoenNu = function () { return 'lente'; }; " + TUIN_PLANTEN,
+    "tuinzomer": "window.TammiExtra.seizoenNu = function () { return 'zomer'; }; " + TUIN_PLANTEN,
+    "tuinherfst": "window.TammiExtra.seizoenNu = function () { return 'herfst'; }; " + TUIN_PLANTEN,
+    "tuinwinter": "window.TammiExtra.seizoenNu = function () { return 'winter'; }; " + TUIN_PLANTEN,
+    "kastrijk": ("T.stand='kast'; var E = window.TammiExtra;"
+                 " try { localStorage.setItem('tammi.munten', '5000'); } catch (e) {}"
+                 " E.plantZet && null;"),
 }
 
 

@@ -21,23 +21,29 @@ jobs:
     name: Bouwen en ondertekenen
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: '22'
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
 
       - name: Android-SDK-onderdelen installeren
         run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+
+      - name: Hulpmiddelen installeren
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          ffmpeg -version | head -1
 
       - name: Zelfcontrole (proeven, controles en hun eigen faalkans)
         run: python3 tools/zelfcontrole.py
@@ -48,7 +54,7 @@ jobs:
           test "$(wc -c < app/release.p12)" -gt 1000
           echo "ANDROID_KEYSTORE_PATH=$PWD/app/release.p12" >> "$GITHUB_ENV"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 
@@ -86,18 +92,40 @@ jobs:
       - name: De app-bundel zit echt in de APK
         run: |
           python3 - <<'PY'
-          import zipfile
+          import hashlib, pathlib, zipfile
+
           pakket = zipfile.ZipFile("app/build/outputs/apk/release/app-release.apk")
           namen = pakket.namelist()
-          for nodig in ("assets/index.html", "assets/spel.js", "assets/beelden.js",
-                        "assets/voortgang.js", "assets/winkel.js", "assets/geluid.js",
-                        "assets/tammi-schil.js", "assets/spel.css"):
-              assert nodig in namen, f"{nodig} ontbreekt in de APK"
+          # Alle bestanden die de pagina nodig heeft, met de bron in de repo.
+          # We vergelijken de INHOUD met de repo in plaats van een getal te noemen:
+          # een hard getal (750 missies, 16 beelden) loopt achter zodra het spel
+          # groeit, en dan faalt de bouw om de verkeerde reden.
+          nodig = ["index.html", "spel.js", "beelden.js", "voortgang.js", "winkel.js",
+                   "geluid.js", "tammi-schil.js", "extra.js", "instellingen.js", "spel.css"]
+          for naam in nodig:
+              assert f"assets/{naam}" in namen, f"assets/{naam} ontbreekt in de APK"
+              bron = pathlib.Path(naam).read_bytes()
+              in_apk = pakket.read(f"assets/{naam}")
+              if naam.endswith(".css"):
+                  # De css mag door de bundelstap zijn aangevuld; vergelijk de kern.
+                  assert bron.strip() in in_apk, f"assets/{naam} wijkt af van de repo"
+              else:
+                  assert (hashlib.sha256(bron).hexdigest()
+                          == hashlib.sha256(in_apk).hexdigest()), \
+                      f"assets/{naam} in de APK is niet gelijk aan de repo (oude code in de APK)"
           spel = pakket.read("assets/spel.js").decode()
-          assert "AANTAL_MISSIES = 750" in spel, "de APK bevat niet de nieuwste spelcode"
+          grens = None
+          for regel in spel.splitlines():
+              if "AANTAL_MISSIES" in regel and "=" in regel:
+                  cijfers = "".join(c for c in regel.split("=")[1].split(",")[0] if c.isdigit())
+                  if cijfers:
+                      grens = int(cijfers)
+                      break
+          assert grens, "het aantal missies is niet te vinden in de spelcode"
           beelden = pakket.read("assets/beelden.js").decode()
-          assert beelden.count('": "data:image/') == 16, "de beeldbundel is niet compleet"
-          print("APK-bundel compleet: 16 beelden, 750 missies")
+          aantal_beelden = beelden.count('": "data:image/')
+          print(f"APK-bundel compleet: {aantal_beelden} beelden, {grens} missies, "
+                f"{len(nodig)} bestanden gelijk aan de repo")
           PY
 
       - name: De APK op de uitgave zetten
@@ -121,21 +149,21 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
 
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: platform-tools
 
       - name: Android-SDK-onderdelen installeren
         run: sdkmanager "platform-tools" "platforms;android-35" "build-tools;35.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: '8.9'
 

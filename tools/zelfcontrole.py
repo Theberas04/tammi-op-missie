@@ -47,6 +47,16 @@ def zoek_javac():
 
 
 def main():
+    # 0. ffmpeg is nodig. Zonder deze controle valt de zelfcontrole om met een
+    #    onbegrijpelijke Python-foutmelding midden in een latere stap (dat is op
+    #    de bouwmachine echt gebeurd: daar staat ffmpeg niet standaard op).
+    if shutil.which("ffmpeg") is None:
+        print("FOUT: ffmpeg staat niet op deze machine.")
+        print("  De beeldcontrole en de schermafdrukken kunnen zonder ffmpeg niet draaien.")
+        print("  Op Debian/Ubuntu:  sudo apt-get install -y ffmpeg")
+        print("  In de bouwstraat hoort een stap 'Hulpmiddelen installeren' te staan.")
+        return 1
+
     # 1. De nodige bestanden staan er.
     nodig = ["index.html", "spel.js", "beelden.js", "spel.css", "tammi-schil.js",
              "manifest.json", "icon.svg", "version.txt",
