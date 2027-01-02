@@ -151,6 +151,27 @@ test("de beeldbundel is compleet", () => {
   }
 });
 
+// Deze proef voert beelden.js ECHT uit. Een losse komma of een afgekapt bestand
+// laat het hele beeldbestand alsnog niet laden: dan tekent het spel niets meer
+// (een leeg groen vlak), terwijl de losse naam-controle hierboven dat niet ziet.
+test("beelden.js is geldige JavaScript en levert alle beelden", () => {
+  let uit;
+  try {
+    uit = new Function("window", BEELDEN + "\nreturn window.TAMMI_BEELDEN;")({});
+  } catch (e) {
+    assert.fail(`beelden.js is geen geldige JavaScript: ${e.message}`);
+  }
+  assert.ok(uit && typeof uit === "object", "beelden.js zet window.TAMMI_BEELDEN niet");
+  const sleutels = Object.keys(uit);
+  assert.strictEqual(sleutels.length, 19, `beelden.js hoort negentien beelden te bevatten, niet ${sleutels.length}`);
+  for (const naam of Object.keys(uit)) {
+    const waarde = uit[naam];
+    assert.ok(typeof waarde === "string" && waarde.startsWith("data:image/"),
+      `beeld ${naam} is geen data-URI`);
+    assert.ok(waarde.length > 200, `beeld ${naam} is te kort om een echte afbeelding te zijn`);
+  }
+});
+
 test("het spel tekent op de pixeldichtheid van het scherm", () => {
   assert.ok(SPEL.includes("devicePixelRatio"),
     "het spel hoort op de pixeldichtheid van het scherm te tekenen, anders wordt het op een telefoon wazig");
