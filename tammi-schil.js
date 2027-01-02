@@ -131,6 +131,11 @@
     } catch (e) { return "wild"; }
   })() : "wild";
   var voorraad = leesVoorraad();
+  // Seizoensspullen en bijzonderheden: blijvend van jou zodra je ze koopt. Ze
+  // bezetten geen plek in je zak; hun effect hangt aan het seizoen of werkt altijd.
+  var S_SEIZOEN = "tammi.seizoenspullen", S_BIJZONDER = "tammi.bijzonderheden";
+  var seizoenspullen = leesLijst(S_SEIZOEN, []);
+  var bijzonderheden = leesLijst(S_BIJZONDER, []);
   // Het niveau van elk spul (1, 2 of 3). Bijgehouden onder tammi.spulniveau.
   var S_SPULNIVEAU = "tammi.spulniveau";
   function leesNiveau() {
@@ -225,6 +230,30 @@
       bewaarMunten();
     } catch (e) { /* geen opslag: geen ramp */ }
   })();
+
+  // Feestdagencadeau (ronde 7): is het vandaag een feestdag (Sinterklaas, Kerst,
+  // Nieuwjaar, Pasen, Zomerfeest of Herfstfeest), dan krijg je één keer per jaar
+  // een cadeau in munten. De vlag wordt per feestdag én jaar onthouden, zodat je
+  // hetzelfde feest niet twee keer in één jaar viert. Dit staat los van de
+  // verjaardagsmodus, die gewoon blijft werken.
+  var FEESTDAG_CADEAU = 40;
+  function feestdagVandaag(nu) {
+    if (!(window.TammiExtra && window.TammiExtra.feestOpDag)) return null;
+    return window.TammiExtra.feestOpDag(nu === undefined ? Date.now() : nu);
+  }
+  (function () {
+    try {
+      var f = feestdagVandaag();
+      if (!f) return;
+      var jaar = new Date().getFullYear();
+      var vlag = f.naam + "-" + jaar;
+      if (window.localStorage.getItem("tammi.feestdagGift") === vlag) return;
+      window.localStorage.setItem("tammi.feestdagGift", vlag);
+      munten += FEESTDAG_CADEAU;
+      bewaarMunten();
+    } catch (e) { /* geen opslag: geen ramp */ }
+  })();
+
 
   // ------------------------------------------------- de dagreeks en de medailles
   // De reeks loopt mee zolang je de dagelijkse missie elke dag speelt. De stand
@@ -352,7 +381,11 @@
       eieren: (window.TammiExtra && window.TammiExtra.eieren) ? window.TammiExtra.eieren() : 0,
       bladeren: (window.TammiExtra && window.TammiExtra.bladeren) ? window.TammiExtra.bladeren() : 0,
       perfecteHoofdstukken: perfecte,
-      bosboom: (window.TammiExtra && window.TammiExtra.bosboomStadium) ? window.TammiExtra.bosboomStadium() : 0
+      bosboom: (window.TammiExtra && window.TammiExtra.bosboomStadium) ? window.TammiExtra.bosboomStadium() : 0,
+      // Ronde 7: de sterrenhemel en de stenen, plus de gekochte seizoensspullen.
+      sterrenbeelden: (window.TammiExtra && window.TammiExtra.sterrenbeelden) ? window.TammiExtra.sterrenbeelden().length : 0,
+      stenen: (window.TammiExtra && window.TammiExtra.stenen) ? window.TammiExtra.stenen().length : 0,
+      seizoenspullen: seizoenspullen.length
     };
   }
 
@@ -509,10 +542,13 @@
       for (var k in voorraad) if (Object.prototype.hasOwnProperty.call(voorraad, k)) kopie[k] = voorraad[k];
       return kopie;
     },
-    koopVacht: function (naam) {
+    koopVacht: function (naam, procent) {
       var v = WINKEL ? WINKEL.vindVacht(naam) : null;
-      if (!v || vachten.indexOf(v.naam) >= 0 || !WINKEL.kanKopen(munten, v.prijs)) return false;
-      munten -= v.prijs;
+      if (!v || vachten.indexOf(v.naam) >= 0) return false;
+      var prijs = v.prijs;
+      if (procent && procent > 0 && prijs > 0) prijs = Math.max(0, Math.round(prijs * (100 - procent) / 100));
+      if (!WINKEL.kanKopen(munten, prijs)) return false;
+      munten -= prijs;
       vachten.push(v.naam);
       bewaarMunten();
       schrijf(S_VACHTEN, JSON.stringify(vachten));
@@ -525,18 +561,50 @@
       schrijf(S_VACHT, naam);
       return true;
     },
-    koopSpul: function (naam) {
+    koopSpul: function (naam, procent) {
       var s = WINKEL ? WINKEL.vindSpul(naam) : null;
-      if (!s || !WINKEL.kanKopen(munten, s.prijs)) return false;
+      if (!s) return false;
+      var prijs = s.prijs;
+      if (procent && procent > 0) prijs = Math.max(0, Math.round(prijs * (100 - procent) / 100));
+      if (!WINKEL.kanKopen(munten, prijs)) return false;
       var heb = voorraad[naam] | 0;
       if (heb >= WINKEL.MAX_SPULLEN) return false;
-      munten -= s.prijs;
+      munten -= prijs;
       voorraad[naam] = heb + 1;
       bewaarMunten();
       schrijf(S_SPULLEN, JSON.stringify(voorraad));
       toonVoortgang();
       return true;
     },
+    // Seizoensspullen en bijzonderheden: blijvend van jou zodra je ze koopt.
+    koopSeizoensspul: function (naam) {
+      var sp = WINKEL ? WINKEL.vindSeizoensspul(naam) : null;
+      if (!sp || seizoenspullen.indexOf(naam) >= 0) return false;
+      if (!WINKEL.kanKopen(munten, sp.prijs)) return false;
+      munten -= sp.prijs;
+      seizoenspullen.push(naam);
+      bewaarMunten();
+      schrijf(S_SEIZOEN, JSON.stringify(seizoenspullen));
+      toonVoortgang();
+      return true;
+    },
+    koopBijzonderheid: function (naam, st) {
+      var b = WINKEL ? WINKEL.vindBijzonderheid(naam) : null;
+      if (!b || bijzonderheden.indexOf(naam) >= 0) return false;
+      if (!WINKEL.eisVoldaan(b.eis, st || stand())) return false;
+      if (!WINKEL.kanKopen(munten, b.prijs)) return false;
+      munten -= b.prijs;
+      bijzonderheden.push(naam);
+      bewaarMunten();
+      schrijf(S_BIJZONDER, JSON.stringify(bijzonderheden));
+      toonVoortgang();
+      return true;
+    },
+    seizoenspullen: function () { return seizoenspullen.slice(); },
+    heeftSeizoensspul: function (naam) { return seizoenspullen.indexOf(naam) >= 0; },
+    bijzonderheden: function () { return bijzonderheden.slice(); },
+    heeftBijzonderheid: function (naam) { return bijzonderheden.indexOf(naam) >= 0; },
+    feestdagVandaag: feestdagVandaag,
     gebruikSpul: function (naam) {
       var heb = voorraad[naam] | 0;
       if (heb <= 0) return false;

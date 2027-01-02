@@ -73,6 +73,10 @@ SCHERMEN = [
     ("15f-boeken-lezen", "boeken", "boekenlezen"),
     ("15g-boeken-leeg", "boeken", "boekenleeg"),
     ("16-spelen", "spelen", None),
+    ("16a-stenen", "stenen", "stenen"),
+    ("16b-stenen-kras", "stenen", "stenenkras"),
+    ("16c-sterrenhemel", "sterrenhemel", "sterrenhemel"),
+    ("16d-boswinkel", "boswinkel", "boswinkelrijk"),
     # Als laatste: de seizoenen van de tuin (die zetten het seizoen tijdelijk vast).
     ("17-tuin-planten", "tuin", "tuinplanten"),
     ("18-tuin-lente", "tuin", "tuinlente"),
@@ -157,6 +161,17 @@ ZET = {
     "kastrijk": ("T.stand='kast'; var E = window.TammiExtra;"
                  " try { localStorage.setItem('tammi.munten', '5000'); } catch (e) {}"
                  " E.plantZet && null;"),
+    # Ronde 7: stenen, sterrenhemel en de boswinkel.
+    "stenen": ("T.stand='stenen'; var E = window.TammiExtra;"
+               " ['vuursteen','kwarts','graniet','leisteen','barnsteen'].forEach(function (n) { E.voegSteenToe(n); });"
+               " E.zetSteenKras('vuursteen'); E.zetSteenKras('kwarts');"),
+    "stenenkras": ("T.stand='stenen'; var E = window.TammiExtra;"
+               " ['vuursteen','kwarts','graniet','leisteen','barnsteen'].forEach(function (n) { E.voegSteenToe(n); });"
+               " T.steenKras='vuursteen'; T.krasStreken=[1,1];"),
+    "sterrenhemel": ("T.stand='sterrenhemel'; var E = window.TammiExtra;"
+               " ['Grote Beer','Orion','Cassiopeia'].forEach(function (n) { E.voegSterrenbeeldToe(n); });"),
+    "boswinkelrijk": ("T.stand='boswinkel';"
+               " if (window.TammiVoortgang && window.TammiVoortgang.zetMunten) window.TammiVoortgang.zetMunten(9000);"),
 }
 
 

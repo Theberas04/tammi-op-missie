@@ -215,7 +215,12 @@
     { naam: "eindbaas-verslagen", titel: "Eindbaas verslagen", uitleg: "versla de schaduwwolf",
       haal: function (s) { return !!s.eindbaas; } },
     { naam: "eieren-tien", titel: "Eierenzoeker", uitleg: "vind 10 paaseieren",
-      haal: function (s) { return (s.eieren | 0) >= 10; } }
+      haal: function (s) { return (s.eieren | 0) >= 10; } },
+    // Ronde 7: de sterrenhemel en de stenen.
+    { naam: "sterrenkijker", titel: "Sterrenkijker", uitleg: "vind alle 8 sterrenbeelden",
+      haal: function (s) { return (s.sterrenbeelden | 0) >= 8; } },
+    { naam: "steenkenner", titel: "Steenkenner", uitleg: "vind alle 10 stenen",
+      haal: function (s) { return (s.stenen | 0) >= 10; } }
   ];
 
   // Welke medailles horen bij deze stand? "nieuw" staat op de medailles die er nog

@@ -1115,6 +1115,247 @@
     return uit;
   }
 
+  // ---------------------------------------------------------------- stenen (ronde 7: tien stenen)
+  // Tien stenen en mineralen die je in het bos vindt. Elke steen heeft een eigen
+  // tekening (in spel.js), een vindplaats en een waar weetje. Met de krasproef kras
+  // je de steen over een ruw vlak: laat hij een streep achter, en welke kleur? Zo
+  // herken je de steen. `kras` is de kleur van de streep; null betekent: geen streep.
+  var STENEN = [
+    { naam: "vuursteen", vindplaats: "op de open plek", kras: "#c9c9c0",
+      krasTekst: "een lichte grijze streep", hardheid: 7,
+      weetje: "Vuursteen: hiermee maakten ze vroeger vuur." },
+    { naam: "kwarts", vindplaats: "bij de beek", kras: "#f6f6ee",
+      krasTekst: "een zuiver witte streep", hardheid: 7,
+      weetje: "Kwarts: de wijzer van een oude klok tikte met een klein kwartskristal." },
+    { naam: "glimmer", vindplaats: "in de grot", kras: null,
+      krasTekst: "geen streep, alleen glinsterende schilfertjes", hardheid: 2,
+      weetje: "Glimmer (mica): het glinstert en laat zich in dunne plakjes afschilferen." },
+    { naam: "graniet", vindplaats: "op de open plek", kras: "#d6d2c8",
+      krasTekst: "een grijs-witte streep", hardheid: 6,
+      weetje: "Graniet: keihard gesteente dat uit korrels van andere steensoorten bestaat." },
+    { naam: "leisteen", vindplaats: "bij de beek", kras: "#6a6a64",
+      krasTekst: "een donkergrijze streep", hardheid: 3,
+      weetje: "Leisteen: hiervan werden vroeger daken gemaakt, in dunne platen." },
+    { naam: "kalksteen", vindplaats: "in de grot", kras: "#f2efe6",
+      krasTekst: "een witte streep", hardheid: 3,
+      weetje: "Kalksteen: het bestaat uit de resten van kleine zeedieren van heel lang geleden." },
+    { naam: "basalt", vindplaats: "op de open plek", kras: "#8a9488",
+      krasTekst: "een grijsgroene streep", hardheid: 6,
+      weetje: "Basalt: dit stolt uit lava en is meestal donker en fijn van korrel." },
+    { naam: "zandsteen", vindplaats: "bij de beek", kras: "#e8e0bd",
+      krasTekst: "een geelwitte streep", hardheid: 6,
+      weetje: "Zandsteen: het bestaat uit samengeperst zand en voelt korrelig aan." },
+    { naam: "obsidiaan", vindplaats: "in de grot", kras: null,
+      krasTekst: "geen streep, want het is glasachtig glad", hardheid: 5,
+      weetje: "Obsidiaan: gestolde lava die zo glad is als glas, met scherpe randjes." },
+    { naam: "barnsteen", vindplaats: "bij de beek", kras: "#efe6c8",
+      krasTekst: "een lichtgele streep", hardheid: 2,
+      weetje: "Barnsteen: geen echt gesteente, maar versteend hars van heel oude bomen." }
+  ];
+  var S_STENEN = "tammi.stenen";
+  function stenen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_STENEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) {
+        return STENEN.some(function (st) { return st.naam === n; });
+      });
+    } catch (e) { return []; }
+  }
+  function voegSteenToe(naam) {
+    if (!STENEN.some(function (st) { return st.naam === naam; })) return false;
+    try {
+      var lijst = stenen();
+      if (lijst.indexOf(naam) >= 0) return false;
+      lijst.push(naam);
+      localStorage.setItem(S_STENEN, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+  function vindSteen(naam) {
+    for (var i = 0; i < STENEN.length; i++) if (STENEN[i].naam === naam) return STENEN[i];
+    return null;
+  }
+  // De stenen waarvan je de krasproef al gedaan hebt.
+  var S_STENEN_KRAS = "tammi.stenen-kras";
+  function stenenKras() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_STENEN_KRAS) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return typeof n === "string"; });
+    } catch (e) { return []; }
+  }
+  function zetSteenKras(naam) {
+    if (!vindSteen(naam)) return false;
+    try {
+      var lijst = stenenKras();
+      if (lijst.indexOf(naam) >= 0) return true;
+      lijst.push(naam);
+      localStorage.setItem(S_STENEN_KRAS, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---------------------------------------------------------------- sterrenbeelden (acht)
+  // Acht herkenbare sterrenbeelden met Nederlandse namen. Elk beeld heeft sterren
+  // (met een plek tussen 0 en 1 binnen zijn eigen vak), de lijnen die het beeld
+  // vormen (als paren indices) en de volgorde waarin je de sterren moet aanraken.
+  // De uitleg is eenvoudig maar klopt: de genoemde sterren en hun beeld zijn echt.
+  var STERRENBEELDEN = [
+    { naam: "Grote Beer",
+      uitleg: "Zeven heldere sterren die samen een steelpan vormen. In Nederland zie je hem het hele jaar door.",
+      sterren: [
+        { x: 0.12, y: 0.42 }, { x: 0.24, y: 0.30 }, { x: 0.40, y: 0.30 }, { x: 0.52, y: 0.44 },
+        { x: 0.68, y: 0.38 }, { x: 0.82, y: 0.26 }, { x: 0.92, y: 0.34 }
+      ],
+      lijn: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]],
+      volgorde: [0, 1, 2, 3, 4, 5, 6] },
+    { naam: "Kleine Beer",
+      uitleg: "Een kleinere steelpan, vlak bij de Grote Beer. De ster aan het einde van de steel heet de Poolster.",
+      sterren: [
+        { x: 0.20, y: 0.48 }, { x: 0.34, y: 0.38 }, { x: 0.50, y: 0.40 }, { x: 0.60, y: 0.52 },
+        { x: 0.72, y: 0.44 }, { x: 0.82, y: 0.32 }, { x: 0.88, y: 0.42 }
+      ],
+      lijn: [[0, 1], [1, 2], [2, 3], [3, 0], [3, 4], [4, 5], [5, 6]],
+      volgorde: [0, 1, 2, 3, 4, 5, 6] },
+    { naam: "Orion",
+      uitleg: "Een jager met drie sterren op een rij als zijn gordel. In de winter staat hij hoog aan de hemel.",
+      sterren: [
+        { x: 0.24, y: 0.20 }, { x: 0.76, y: 0.22 }, { x: 0.62, y: 0.46 }, { x: 0.50, y: 0.48 },
+        { x: 0.38, y: 0.50 }, { x: 0.24, y: 0.82 }, { x: 0.74, y: 0.80 }
+      ],
+      lijn: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6]],
+      volgorde: [0, 1, 2, 3, 4, 5, 6] },
+    { naam: "Cassiopeia",
+      uitleg: "Vijf sterren in de vorm van een W. Je vindt haar het hele jaar door, dicht bij de Poolster.",
+      sterren: [
+        { x: 0.12, y: 0.68 }, { x: 0.32, y: 0.30 }, { x: 0.50, y: 0.64 }, { x: 0.70, y: 0.26 }, { x: 0.90, y: 0.60 }
+      ],
+      lijn: [[0, 1], [1, 2], [2, 3], [3, 4]],
+      volgorde: [0, 1, 2, 3, 4] },
+    { naam: "Zwaan",
+      uitleg: "Een kruis van sterren dat langs de Melkweg lijkt te vliegen. De helderste ster heet Deneb.",
+      sterren: [
+        { x: 0.50, y: 0.10 }, { x: 0.50, y: 0.48 }, { x: 0.50, y: 0.86 }, { x: 0.16, y: 0.42 }, { x: 0.84, y: 0.46 }
+      ],
+      lijn: [[0, 1], [1, 3], [1, 4], [1, 2]],
+      volgorde: [0, 1, 3, 4, 2] },
+    { naam: "Lier",
+      uitleg: "Een klein sterrenbeeld met de heldere ster Wega. In de zomer staat het hoog aan de hemel.",
+      sterren: [
+        { x: 0.50, y: 0.12 }, { x: 0.32, y: 0.48 }, { x: 0.64, y: 0.44 },
+        { x: 0.36, y: 0.82 }, { x: 0.68, y: 0.78 }
+      ],
+      lijn: [[0, 1], [0, 2], [1, 3], [3, 4], [4, 2]],
+      volgorde: [0, 1, 3, 4, 2] },
+    { naam: "Tweeling",
+      uitleg: "Twee heldere sterren als de hoofden van een tweeling, met daaronder hun lichamen.",
+      sterren: [
+        { x: 0.30, y: 0.16 }, { x: 0.72, y: 0.16 }, { x: 0.30, y: 0.52 },
+        { x: 0.72, y: 0.52 }, { x: 0.22, y: 0.86 }, { x: 0.80, y: 0.86 }
+      ],
+      lijn: [[0, 2], [2, 4], [1, 3], [3, 5], [0, 1]],
+      volgorde: [0, 1, 3, 2, 4, 5] },
+    { naam: "Stier",
+      uitleg: "Een sterrenbeeld met twee lange horens. De heldere ster Aldebaran is het oog van de stier.",
+      sterren: [
+        { x: 0.16, y: 0.16 }, { x: 0.50, y: 0.42 }, { x: 0.86, y: 0.14 },
+        { x: 0.34, y: 0.62 }, { x: 0.54, y: 0.84 }, { x: 0.70, y: 0.60 }
+      ],
+      lijn: [[0, 1], [1, 2], [1, 3], [3, 4], [4, 5], [5, 1]],
+      volgorde: [0, 1, 2, 3, 4, 5] }
+  ];
+  var S_STERRENBEELDEN = "tammi.sterrenbeelden";
+  function sterrenbeelden() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_STERRENBEELDEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) {
+        return STERRENBEELDEN.some(function (b) { return b.naam === n; });
+      });
+    } catch (e) { return []; }
+  }
+  function voegSterrenbeeldToe(naam) {
+    if (!STERRENBEELDEN.some(function (b) { return b.naam === naam; })) return false;
+    try {
+      var lijst = sterrenbeelden();
+      if (lijst.indexOf(naam) >= 0) return false;
+      lijst.push(naam);
+      localStorage.setItem(S_STERRENBEELDEN, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+  function vindSterrenbeeld(naam) {
+    for (var i = 0; i < STERRENBEELDEN.length; i++) if (STERRENBEELDEN[i].naam === naam) return STERRENBEELDEN[i];
+    return null;
+  }
+
+  // ---------------------------------------------------------------- feestdagen (zes)
+  // Zes feestdagen met een vaste datum, behalve Pasen: dat valt elk jaar op een
+  // andere dag. De paasdatum wordt hier echt uitgerekend (de formule van Gauss),
+  // zodat hij voor elk jaar klopt. Elke feestdag geeft één keer per jaar een cadeau.
+  var FEESTDAGEN = [
+    { naam: "Sinterklaas", maand: 12, dag: 5, teken: "pepernoot",
+      uitleg: "5 december: de dag dat Sinterklaas cadeautjes brengt." },
+    { naam: "Kerst", maand: 12, dag: 25, teken: "kerstboom",
+      uitleg: "25 december: het kerstfeest, met lichtjes en een boom." },
+    { naam: "Nieuwjaar", maand: 1, dag: 1, teken: "nieuwjaar",
+      uitleg: "1 januari: het begin van een nieuw jaar." },
+    { naam: "Pasen", maand: -1, dag: -1, teken: "ei",
+      uitleg: "Pasen valt elk jaar op een andere dag in maart of april." },
+    { naam: "Zomerfeest", maand: 6, dag: 21, teken: "zon",
+      uitleg: "21 juni: de langste dag van het jaar, het begin van de zomer." },
+    { naam: "Herfstfeest", maand: 9, dag: 21, teken: "blad",
+      uitleg: "21 september: de dagen worden weer even lang als de nachten, het begin van de herfst." }
+  ];
+  // De paasdatum volgens de formule van Gauss (Meeus/Jones/Butcher). Geeft {maand, dag}.
+  function paasDatum(jaar) {
+    var y = jaar | 0;
+    var a = y % 19, b = Math.floor(y / 100), c = y % 100;
+    var d = Math.floor(b / 4), e = b % 4;
+    var f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3);
+    var h = (19 * a + b - d - g + 15) % 30;
+    var i = Math.floor(c / 4), k = c % 4;
+    var l = (32 + 2 * e + 2 * i - h - k) % 7;
+    var m = Math.floor((a + 11 * h + 22 * l) / 451);
+    var maand = Math.floor((h + l - 7 * m + 114) / 31);
+    var dag = ((h + l - 7 * m + 114) % 31) + 1;
+    return { maand: maand, dag: dag };
+  }
+  function feestOpDag(nu) {
+    var d = new Date(typeof nu === "number" ? nu : Date.now());
+    var m = d.getMonth() + 1, dag = d.getDate();
+    for (var i = 0; i < FEESTDAGEN.length; i++) {
+      var f = FEESTDAGEN[i];
+      var fm = f.maand, fd = f.dag;
+      if (fm < 0) { var p = paasDatum(d.getFullYear()); fm = p.maand; fd = p.dag; }
+      if (m === fm && dag === fd) return f;
+    }
+    return null;
+  }
+  // Het eerstvolgende feest ná vandaag, met hoeveel dagen het nog duurt.
+  function volgendeFeest(nu) {
+    var vandaag = typeof nu === "number" ? nu : Date.now();
+    var d0 = new Date(vandaag);
+    d0.setHours(0, 0, 0, 0);
+    var jaar = d0.getFullYear();
+    var beste = null;
+    for (var i = 0; i < FEESTDAGEN.length; i++) {
+      var f = FEESTDAGEN[i];
+      for (var j = 0; j <= 1; j++) {
+        var yj = jaar + j, fm = f.maand, fd = f.dag;
+        if (fm < 0) { var p = paasDatum(yj); fm = p.maand; fd = p.dag; }
+        var datum = new Date(yj, fm - 1, fd);
+        datum.setHours(0, 0, 0, 0);
+        var dagen = Math.round((datum.getTime() - d0.getTime()) / 86400000);
+        if (dagen > 0 && (beste === null || dagen < beste.dagen)) {
+          beste = { naam: f.naam, dagen: dagen, uitleg: f.uitleg };
+        }
+      }
+    }
+    return beste;
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -1224,6 +1465,21 @@
     vondstPlekken: vondstPlekken,
     boekenGelezen: boekenGelezen,
     markeerBoekGelezen: markeerBoekGelezen,
-    boekenLijst: boekenLijst
+    boekenLijst: boekenLijst,
+    // Ronde 7: stenen, sterrenbeelden en feestdagen.
+    STENEN: STENEN,
+    stenen: stenen,
+    voegSteenToe: voegSteenToe,
+    vindSteen: vindSteen,
+    stenenKras: stenenKras,
+    zetSteenKras: zetSteenKras,
+    STERRENBEELDEN: STERRENBEELDEN,
+    sterrenbeelden: sterrenbeelden,
+    voegSterrenbeeldToe: voegSterrenbeeldToe,
+    vindSterrenbeeld: vindSterrenbeeld,
+    FEESTDAGEN: FEESTDAGEN,
+    paasDatum: paasDatum,
+    feestOpDag: feestOpDag,
+    volgendeFeest: volgendeFeest
   };
 })();

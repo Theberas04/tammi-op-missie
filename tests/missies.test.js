@@ -382,6 +382,7 @@ test("de medaillemuur valt niet stil om", () => {
   const groot = { aantal: 2000, perHoofdstuk: 40, missies: 2000, sterren: 6000, drieSterren: 2000, bazen: 50,
     beste: 99999, schatten: 99999, munten: 99999, reeks: 365, besteReeks: 365,
     dagmissies: 999, vachten: 9, sterrenvacht: true, eindbaas: true, eieren: 12, bladeren: 20,
+    sterrenbeelden: 8, stenen: 10, seizoenspullen: 4,
     seizoen: { lente: 99, zomer: 99, herfst: 99, winter: 99 } };
   const alles = REGELS.medailles(groot, []);
   for (const m of alles) assert.ok(m.gehaald, `medaille ${m.naam} hoort bij een volle stand gehaald te zijn`);
@@ -634,7 +635,7 @@ test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'M
   // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
   const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
   const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(standen.length, 11, `er horen elf schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  assert.strictEqual(standen.length, 14, `er horen veertien schermen achter 'Meer' te zitten, niet ${standen.length}`);
   for (const st of standen) {
     assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
   }
@@ -1429,3 +1430,166 @@ test("een nieuw scherm staat in de tekenlus, de aanraking en de standenlijsten",
     assert.ok(uitgebreid.includes(`"${st}"`), `proef-uitgebreid hoort ${st} te controleren`);
   }
 });
+
+// ---------------------------------------------------------------- ronde 7: stenen, sterrenhemel, feestdagen
+
+test("de steencollectie heeft tien unieke stenen met een eigen kras en weetje", () => {
+  const api = laadExtra();
+  assert.ok(Array.isArray(api.STENEN) && api.STENEN.length === 10, "tien stenen");
+  assert.strictEqual(new Set(api.STENEN.map((s) => s.naam)).size, 10, "de stenen zijn uniek");
+  for (const s of api.STENEN) {
+    assert.ok(s.naam && s.weetje && s.vindplaats, `steen ${s.naam} mist een veld`);
+    assert.ok(s.kras === null || /^#[0-9a-f]{6}$/.test(s.kras), `steen ${s.naam} heeft geen geldige kras-kleur`);
+    assert.ok(typeof s.krasTekst === "string" && s.krasTekst.length > 0, `steen ${s.naam} mist de krastekst`);
+  }
+  // Vindplaatsen: grot, beek en open plek.
+  const plekken = new Set(api.STENEN.map((s) => s.vindplaats));
+  for (const p of ["in de grot", "bij de beek", "op de open plek"]) {
+    assert.ok(plekken.has(p), `stenen horen ook ${p} gevonden te worden`);
+  }
+});
+
+test("de stenen worden bewaard en de krasproef wordt onthouden", () => {
+  const api = laadExtra();
+  assert.deepStrictEqual(api.stenen(), [], "nog geen stenen");
+  assert.strictEqual(api.voegSteenToe("vuursteen"), true);
+  assert.strictEqual(api.voegSteenToe("vuursteen"), false, "dezelfde steen maar één keer");
+  assert.strictEqual(api.voegSteenToe("bestaat-niet"), false);
+  assert.deepStrictEqual(api.stenen(), ["vuursteen"]);
+  assert.strictEqual(api.zetSteenKras("vuursteen"), true);
+  assert.deepStrictEqual(api.stenenKras(), ["vuursteen"]);
+  assert.strictEqual(api.vindSteen("vuursteen").kras, "#c9c9c0");
+  assert.ok(EXTRA_BRON.includes("tammi.stenen"), "extra.js hoort tammi.stenen te gebruiken");
+  assert.ok(EXTRA_BRON.includes("tammi.stenen-kras"), "extra.js hoort tammi.stenen-kras te gebruiken");
+  // Het spel tekent de stenen, de krasproef en de plank.
+  assert.ok(SPEL.includes("function tekenSteen"), "spel.js hoort de stenen te tekenen");
+  assert.ok(SPEL.includes("function tekenStenen"), "spel.js hoort de stenenkast te tekenen");
+  assert.ok(SPEL.includes("function tekenKras"), "spel.js hoort de krasproef te tekenen");
+  assert.ok(SPEL.includes("tekenSteen(") && SPEL.includes("voegSteenToe"), "een gevonden steen hoort in de verzameling te komen");
+});
+
+test("de sterrenhemel heeft acht sterrenbeelden met een geldige vorm en uitleg", () => {
+  const api = laadExtra();
+  assert.ok(Array.isArray(api.STERRENBEELDEN) && api.STERRENBEELDEN.length === 8, "acht sterrenbeelden");
+  assert.strictEqual(new Set(api.STERRENBEELDEN.map((b) => b.naam)).size, 8, "de sterrenbeelden zijn uniek");
+  for (const b of api.STERRENBEELDEN) {
+    assert.ok(b.naam && b.uitleg && b.uitleg.length > 10, `sterrenbeeld ${b.naam} mist uitleg`);
+    assert.ok(Array.isArray(b.sterren) && b.sterren.length >= 5, `sterrenbeeld ${b.naam} heeft te weinig sterren`);
+    for (const s of b.sterren) {
+      assert.ok(s.x >= 0 && s.x <= 1 && s.y >= 0 && s.y <= 1, `sterrenbeeld ${b.naam} heeft een ster buiten het vak`);
+    }
+    assert.ok(Array.isArray(b.lijn) && b.lijn.length >= 4, `sterrenbeeld ${b.naam} mist lijnen`);
+    for (const p of b.lijn) {
+      assert.ok(p[0] >= 0 && p[0] < b.sterren.length && p[1] >= 0 && p[1] < b.sterren.length,
+        `sterrenbeeld ${b.naam} heeft een lijn naar een onbestaande ster`);
+    }
+    assert.ok(Array.isArray(b.volgorde) && b.volgorde.length === b.sterren.length,
+      `sterrenbeeld ${b.naam} mist de volgorde`);
+    assert.strictEqual(new Set(b.volgorde).size, b.sterren.length, `sterrenbeeld ${b.naam} raakt niet elke ster`);
+  }
+  // De Nederlandse namen die het spel belooft.
+  for (const naam of ["Grote Beer", "Orion", "Cassiopeia"]) {
+    assert.ok(api.STERRENBEELDEN.some((b) => b.naam === naam), `sterrenbeeld ${naam} hoort erbij`);
+  }
+});
+
+test("de sterrenbeelden worden bewaard en de medaille Sterrenkijker hangt aan alle acht", () => {
+  const api = laadExtra();
+  assert.deepStrictEqual(api.sterrenbeelden(), []);
+  assert.strictEqual(api.voegSterrenbeeldToe("Grote Beer"), true);
+  assert.strictEqual(api.voegSterrenbeeldToe("Grote Beer"), false);
+  assert.deepStrictEqual(api.sterrenbeelden(), ["Grote Beer"]);
+  assert.ok(EXTRA_BRON.includes("tammi.sterrenbeelden"), "extra.js hoort tammi.sterrenbeelden te gebruiken");
+  assert.ok(SPEL.includes("function tekenSterrenhemel") && SPEL.includes('T.stand === "sterrenhemel"'),
+    "spel.js hoort de sterrenhemel te tekenen");
+  // De medaille Sterrenkijker valt pas bij acht beeldenden.
+  const zeven = REGELS.medailles({ sterrenbeelden: 7 }, []).find((m) => m.naam === "sterrenkijker");
+  assert.ok(zeven && !zeven.gehaald, "zeven sterrenbeelden is nog geen Sterrenkijker");
+  const acht = REGELS.medailles({ sterrenbeelden: 8 }, []).find((m) => m.naam === "sterrenkijker");
+  assert.ok(acht && acht.gehaald, "acht sterrenbeelden hoort de Sterrenkijker te geven");
+});
+
+test("de paasdatum klopt voor bekende jaren", () => {
+  const api = laadExtra();
+  const bekend = { 2024: [3, 31], 2025: [4, 20], 2026: [4, 5], 2027: [3, 28], 2028: [4, 16] };
+  for (const jaar of Object.keys(bekend)) {
+    const p = api.paasDatum(parseInt(jaar, 10));
+    assert.strictEqual(p.maand, bekend[jaar][0], `Pasen ${jaar} hoort in maand ${bekend[jaar][0]}`);
+    assert.strictEqual(p.dag, bekend[jaar][1], `Pasen ${jaar} hoort op dag ${bekend[jaar][1]}`);
+  }
+});
+
+test("de feestdagen worden herkend en het volgende feest telt de dagen", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.FEESTDAGEN.length, 6, "zes feestdagen");
+  const kerst = api.feestOpDag(new Date(2027, 11, 25).getTime());
+  assert.ok(kerst && kerst.naam === "Kerst", "25 december is Kerst");
+  assert.strictEqual(api.feestOpDag(new Date(2027, 0, 1).getTime()).naam, "Nieuwjaar", "1 januari is Nieuwjaar");
+  assert.strictEqual(api.feestOpDag(new Date(2027, 11, 5).getTime()).naam, "Sinterklaas", "5 december is Sinterklaas");
+  assert.strictEqual(api.feestOpDag(new Date(2027, 5, 21).getTime()).naam, "Zomerfeest", "21 juni is Zomerfeest");
+  assert.strictEqual(api.feestOpDag(new Date(2027, 8, 21).getTime()).naam, "Herfstfeest", "21 september is Herfstfeest");
+  // Een gewone dag levert niets en het volgende feest is Nieuwjaar.
+  const vlg = api.volgendeFeest(new Date(2027, 11, 28).getTime());
+  assert.ok(vlg && vlg.naam === "Nieuwjaar" && vlg.dagen === 4, `volgende feest hoort Nieuwjaar over 4 dagen te zijn, niet ${vlg && vlg.naam} ${vlg && vlg.dagen}`);
+  assert.ok(SCHIL.includes("tammi.feestdagGift"), "de schil hoort het feestdagencadeau te onthouden");
+  assert.ok(SCHIL.includes("feestdagVandaag"), "de schil hoort de feestdag te kennen");
+});
+
+test("de feestdagenlaag zit niet in de weg van de verjaardagsmodus", () => {
+  const api = laadExtra();
+  // Tammi's verjaardag (3 februari) valt niet op een feestdag, dus de twee gaan
+  // niet met elkaar in conflict.
+  assert.ok(api.geboorteVandaag(new Date(2027, 1, 3).getTime(), ""), "3 februari is Tammi's verjaardag");
+  assert.strictEqual(api.feestOpDag(new Date(2027, 1, 3).getTime()), null, "3 februari is geen feestdag");
+  assert.ok(SCHIL.includes("feestGift"), "de verjaardagsmodus hoort te blijven bestaan");
+  assert.ok(SCHIL.includes("tammi.feestdagGift"), "de feestdagengift heeft een eigen sleutel");
+});
+
+test("de boswinkel heeft seizoensaanbod, een dagaanbieding en bijzonderheden", () => {
+  assert.ok(Array.isArray(WINKEL.SEIZOENSPULLEN) && WINKEL.SEIZOENSPULLEN.length === 4, "vier seizoensspullen");
+  for (const s of WINKEL.SEIZOENSPULLEN) {
+    assert.ok(["lente", "zomer", "herfst", "winter"].includes(s.seizoen), `seizoensspul ${s.naam} mist een seizoen`);
+    assert.ok(s.prijs > 0 && s.uitleg, `seizoensspul ${s.naam} mist prijs of uitleg`);
+  }
+  assert.ok(Array.isArray(WINKEL.BIJZONDERHEDEN) && WINKEL.BIJZONDERHEDEN.length >= 3, "minstens drie bijzonderheden");
+  for (const b of WINKEL.BIJZONDERHEDEN) {
+    assert.ok(b.eis && b.eis.soort && b.eis.aantal > 0, `bijzonderheid ${b.naam} mist een eis`);
+    assert.ok(b.prijs > 0, `bijzonderheid ${b.naam} mist een prijs`);
+  }
+  // De eisen worden eerlijk getoetst.
+  const goud = WINKEL.vindBijzonderheid("goudenschep");
+  assert.ok(goud && !WINKEL.eisVoldaan(goud.eis, { missies: 99 }), "99 missies is nog geen gouden schep");
+  assert.ok(WINKEL.eisVoldaan(goud.eis, { missies: 100 }), "100 missies geeft de gouden schep");
+  assert.ok(WINKEL.eisTekst(goud.eis, { missies: 20 }).indexOf("80") >= 0, "de eis hoort te vertellen hoeveel er nog te gaan is");
+  assert.ok(SPEL.includes("function tekenBoswinkel") && SPEL.includes('T.stand === "boswinkel"'),
+    "spel.js hoort de boswinkel te tekenen");
+});
+
+test("de dagaanbieding wisselt per dag maar staat vast, met een eerlijke korting", () => {
+  const perDag = new Set();
+  for (let dag = 0; dag < 30; dag++) {
+    const a = WINKEL.dagAanbieding(dag);
+    assert.ok(a && a.procent >= 10 && a.procent <= 40, `dag ${dag} hoort een korting van 10-40% te hebben`);
+    assert.ok(a.kortingPrijs >= 0 && a.kortingPrijs < a.prijs, `dag ${dag} hoort een echte korting te hebben`);
+    assert.strictEqual(WINKEL.dagAanbieding(dag).naam, a.naam, "dezelfde dag geeft dezelfde aanbieding");
+    perDag.add(a.naam);
+  }
+  assert.ok(perDag.size > 5, "de aanbieding hoort over dagen te wisselen");
+  assert.strictEqual(WINKEL.prijsVandaag("spul", "bot", 30, 0),
+    WINKEL.dagAanbieding(0).naam === "bot" && WINKEL.dagAanbieding(0).soort === "spul"
+      ? WINKEL.dagAanbieding(0).kortingPrijs : 30,
+    "de prijs van vandaag hoort de korting te volgen");
+});
+
+test("de seizoensspullen en bijzonderheden werken echt in het spel", () => {
+  // De effecten staan op één plek in spel.js, waar de winkel ze belooft.
+  assert.ok(SPEL.includes('seizoensActief("sjaal")'), "de warme sjaal hoort de sneeuwvertraging op te heffen");
+  assert.ok(SPEL.includes('seizoensActief("zonnehoedje")'), "het zonnehoedje hoort sneller te maken");
+  assert.ok(SPEL.includes('seizoensActief("regenlaarzen")'), "de regenlaarzen horen sneller te maken in de regen");
+  assert.ok(SPEL.includes('seizoensActief("vlindernet")'), "het vlindernet hoort vlinders van verderaf te vangen");
+  assert.ok(SPEL.includes('heeftBijzonderheid("goudenschep")'), "de gouden schep hoort sneller te graven");
+  assert.ok(SPEL.includes('heeftBijzonderheid("verrekijker")'), "de verrekijker hoort de geur te rekken");
+  assert.ok(SCHIL.includes("koopSeizoensspul") && SCHIL.includes("koopBijzonderheid"),
+    "de schil hoort de aankoop van seizoensspullen en bijzonderheden te kennen");
+});
+

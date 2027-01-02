@@ -135,13 +135,114 @@
     return (munten | 0) >= p;
   }
 
+  // Seizoensaanbod: spullen die je alleen in hun eigen seizoen kunt kopen. Ze zijn
+  // blijvend van jou zodra je ze koopt, en hun effect werkt zolang het dat seizoen is.
+  // Wat hier staat, gebeurt ook echt in het spel (zie spel.js).
+  var SEIZOENSPULLEN = [
+    { naam: "sjaal", titel: "Warme sjaal", prijs: 150, seizoen: "winter",
+      uitleg: "In de sneeuw vertraagt Tammi niet." },
+    { naam: "zonnehoedje", titel: "Zonnehoedje", prijs: 180, seizoen: "zomer",
+      uitleg: "In de zomer loopt Tammi 15% sneller." },
+    { naam: "regenlaarzen", titel: "Regenlaarzen", prijs: 160, seizoen: "herfst",
+      uitleg: "In de regen loopt Tammi 25% sneller." },
+    { naam: "vlindernet", titel: "Vlindernet", prijs: 140, seizoen: "lente",
+      uitleg: "Je vangt vlinders van verderaf." }
+  ];
+
+  // Bijzonderheden: spullen die je alleen te zien krijgt als je iets gepresteerd
+  // hebt (een aantal missies, bazen of drie sterren). Ze zijn blijvend van jou.
+  var BIJZONDERHEDEN = [
+    { naam: "goudenschep", titel: "Gouden schep", prijs: 500, eis: { soort: "missies", aantal: 100 },
+      uitleg: "Graaft altijd drie keer zo snel." },
+    { naam: "verrekijker", titel: "Verrekijker", prijs: 800, eis: { soort: "bazen", aantal: 20 },
+      uitleg: "De geur reikt altijd 40% verder." },
+    { naam: "nachtlamp", titel: "Nachtlamp", prijs: 600, eis: { soort: "drieSterren", aantal: 30 },
+      uitleg: "In het donker is de lichtcirkel 40% groter." }
+  ];
+
+  function vindSeizoensspul(naam) {
+    for (var i = 0; i < SEIZOENSPULLEN.length; i++) if (SEIZOENSPULLEN[i].naam === naam) return SEIZOENSPULLEN[i];
+    return null;
+  }
+  function seizoenSpulVoor(seizoen) {
+    for (var i = 0; i < SEIZOENSPULLEN.length; i++) if (SEIZOENSPULLEN[i].seizoen === seizoen) return SEIZOENSPULLEN[i];
+    return null;
+  }
+  function vindBijzonderheid(naam) {
+    for (var i = 0; i < BIJZONDERHEDEN.length; i++) if (BIJZONDERHEDEN[i].naam === naam) return BIJZONDERHEDEN[i];
+    return null;
+  }
+  // Is de eis van deze bijzonderheid gehaald? De stand komt van de schil.
+  function eisVoldaan(eis, stand) {
+    if (!eis) return true;
+    var s = stand || {};
+    var waarde = 0;
+    if (eis.soort === "missies") waarde = s.missies | 0;
+    else if (eis.soort === "bazen") waarde = s.bazen | 0;
+    else if (eis.soort === "drieSterren") waarde = s.drieSterren | 0;
+    else if (eis.soort === "schatten") waarde = s.schatten | 0;
+    else if (eis.soort === "vachten") waarde = s.vachten | 0;
+    return waarde >= (eis.aantal | 0);
+  }
+  // Hoe de eis in woorden luidt, en hoeveel er nog te gaan is.
+  function eisTekst(eis, stand) {
+    if (!eis) return "";
+    var s = stand || {};
+    var waarde = 0, eenheid = "";
+    if (eis.soort === "missies") { waarde = s.missies | 0; eenheid = "missies"; }
+    else if (eis.soort === "bazen") { waarde = s.bazen | 0; eenheid = "bazen"; }
+    else if (eis.soort === "drieSterren") { waarde = s.drieSterren | 0; eenheid = "keer 3 sterren"; }
+    else if (eis.soort === "schatten") { waarde = s.schatten | 0; eenheid = "schatten"; }
+    else if (eis.soort === "vachten") { waarde = s.vachten | 0; eenheid = "vachten"; }
+    var nodig = eis.aantal | 0;
+    if (waarde >= nodig) return "haal je nu: " + waarde + " van " + nodig + " " + eenheid;
+    return "nog " + (nodig - waarde) + " van " + nodig + " " + eenheid;
+  }
+
+  // De dagelijkse aanbieding: één te koop zijnde vacht of spul met korting. Welke
+  // dat is en hoeveel eraf gaat hangt alleen van de dag af, dus het staat de hele
+  // dag vast en het is na te rekenen. De korting geldt tot middernacht.
+  function dagAanbieding(dag) {
+    var d = Math.floor(dag | 0);
+    var keuzes = [];
+    for (var i = 0; i < VACHTEN.length; i++) {
+      if (VACHTEN[i].prijs > 0) keuzes.push({ soort: "vacht", naam: VACHTEN[i].naam, titel: VACHTEN[i].titel, prijs: VACHTEN[i].prijs });
+    }
+    for (var j = 0; j < SPULLEN.length; j++) {
+      if (SPULLEN[j].prijs > 0) keuzes.push({ soort: "spul", naam: SPULLEN[j].naam, titel: SPULLEN[j].titel, prijs: SPULLEN[j].prijs });
+    }
+    if (keuzes.length === 0) return null;
+    var h1 = Math.imul(((d + 1) ^ 0x2545f491) >>> 0, 2654435761) >>> 0;
+    var h2 = Math.imul(((d + 71) ^ 0x9e3779b9) >>> 0, 40503) >>> 0;
+    var gekozen = keuzes[h1 % keuzes.length];
+    var procent = 10 + (h2 % 4) * 10;    // 10, 20, 30 of 40 procent
+    return { soort: gekozen.soort, naam: gekozen.naam, titel: gekozen.titel,
+      prijs: gekozen.prijs, procent: procent,
+      kortingPrijs: Math.max(0, Math.round(gekozen.prijs * (100 - procent) / 100)) };
+  }
+  // De prijs die je vandaag voor dit item betaalt (met de dagaanbieding eraf).
+  function prijsVandaag(soort, naam, prijs, dag) {
+    var aan = dagAanbieding(dag);
+    if (aan && aan.soort === soort && aan.naam === naam) return aan.kortingPrijs;
+    return prijs | 0;
+  }
+
   var api = {
     VACHTEN: VACHTEN,
     SPULLEN: SPULLEN,
     MAX_SPULLEN: MAX_SPULLEN,
     MAX_SPUL_NIVEAU: MAX_SPUL_NIVEAU,
+    SEIZOENSPULLEN: SEIZOENSPULLEN,
+    BIJZONDERHEDEN: BIJZONDERHEDEN,
     vindVacht: vindVacht,
     vindSpul: vindSpul,
+    vindSeizoensspul: vindSeizoensspul,
+    seizoenSpulVoor: seizoenSpulVoor,
+    vindBijzonderheid: vindBijzonderheid,
+    eisVoldaan: eisVoldaan,
+    eisTekst: eisTekst,
+    dagAanbieding: dagAanbieding,
+    prijsVandaag: prijsVandaag,
     spulWaarde: spulWaarde,
     spulUitleg: spulUitleg,
     opwaardeerPrijs: opwaardeerPrijs,

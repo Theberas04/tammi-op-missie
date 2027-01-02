@@ -218,6 +218,8 @@ function standen() {
     { naam: "boeken-lezen", zet: (T) => { T.stand = "boeken"; T.boekOpen = { boek: true, titel: "De kikkerprins", scenes: ["Bij de oude plas zat een kikker. Elke keer als Tammi voorbij kwam, sprong hij een stukje mee. Hij leek iets te willen zeggen."], i: 0 }; } },
     { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
     { naam: "certificaat" }, { naam: "intro" }, { naam: "afgelopen" }, { naam: "spelen" },
+    { naam: "stenen" }, { naam: "sterrenhemel" }, { naam: "boswinkel" },
+    { naam: "stenen-kras", zet: (T) => { T.stand = "stenen"; T.steenKras = "kwarts"; T.krasStreken = [1, 1, 1]; } },
     { naam: "gehaald", zet: (T) => { T.stand = "gehaald"; T.schatten = 12; T.totaal = 25; T.score = 4000; T.gedaan = 25; } },
     { naam: "gehaald+brief", zet: (T) => { T.stand = "gehaald"; T.briefPopup = { tekst: "Lieve Tammi, ik weet wie jij bent. Ik heb lang op je gewacht. Zoek me op bij de oudste boom. - Een vriend." }; } },
     { naam: "gehaald+verhaal", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "scene", titel: "De gevallen beuk", tekst: "Een oude beuk was over het pad gevallen, omgevallen in de storm van gisteren. Tammi kroop eronderdoor om te kijken wat er lag en vond een spoor in het natte mos." }]; } },
@@ -323,7 +325,8 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
   const BEKENDE_STANDEN = new Set(["start", "missies", "spelen", "gehaald", "kast", "stats", "dagboek",
     "medailles", "schattenboek", "intro", "kaart", "sterrenkaart", "agenda", "bieb", "fossielen",
     "vlinders", "training", "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records",
-    "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken"]);
+    "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken",
+    "stenen", "sterrenhemel", "boswinkel"]);
   const TOETSEN = ["escape", "enter", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "1", "2", "7"];
   const spel = laadSpel(412, 915);
   const EB = doekB, EH = doekH;

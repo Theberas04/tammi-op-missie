@@ -38,6 +38,8 @@ const STANDS = [
   { naam: "boeken-lezen", zet: (T) => { T.stand = "boeken"; T.boekOpen = { boek: true, titel: "De kikkerprins", scenes: ["Bij de oude plas zat een kikker. Elke keer als Tammi voorbij kwam, sprong hij een stukje mee. Hij leek iets te willen zeggen."], i: 0 }; } },
   { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
   { naam: "certificaat" },
+  { naam: "stenen" }, { naam: "sterrenhemel" }, { naam: "boswinkel" },
+  { naam: "stenen-kras", zet: (T) => { T.stand = "stenen"; T.steenKras = "vuursteen"; T.krasStreken = [1, 1]; } },
   { naam: "gehaald", zet: (T) => { T.stand = "gehaald"; T.schatten = 12; T.totaal = 25; T.tijd = 210; T.score = 4000; } },
   { naam: "medailles", zet: (T) => { T.stand = "medailles"; T.medaillePagina = 0; } },
   { naam: "medailles-blz2", zet: (T) => { T.stand = "medailles"; T.medaillePagina = 1; } },

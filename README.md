@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-3.8.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-3.9.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,38 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 3.9.0 — het bos vol dingen om te vinden, en het jaar rond
+
+Vier verdiepingen erbij (geen nieuwe spelletjes):
+
+* **Steencollectie.** Tien stenen en mineralen die je in het bos vindt: in de grot, bij de
+  beek en op de open plek. Elke steen heeft een eigen tekening en een waar weetje
+  (vuursteen, kwarts, glimmer, graniet, leisteen, kalksteen, basalt, zandsteen, obsidiaan
+  en barnsteen). In het scherm **Stenenkast** (achter **Meer**) doe je per gevonden steen
+  de **krasproef**: je wrijft de steen over een ruw vlak en ziet of er een streep komt en
+  welke kleur die heeft — zo herken je de steen. Bewaard in `tammi.stenen` en
+  `tammi.stenen-kras`. Het huis heeft er een eigen plank bij (naam, "x van 10", tekeningetjes).
+* **Sterrenhemel.** Nieuw scherm (achter **Meer**): acht sterrenbeelden met Nederlandse namen
+  (Grote Beer, Kleine Beer, Orion, Cassiopeia, Zwaan, Lier, Tweeling en Stier). Raak de
+  sterren van een beeld in de juiste vorm aan; dan licht het op. Gevonden beelden licht
+  helder op, niet gevonden beelden blijven een vage schets. Bij elk beeld een korte uitleg
+  die klopt (Deneb, Wega, Aldebaran, de Poolster). Vind je alle acht, dan krijg je de
+  medaille **Sterrenkijker**. Bewaard in `tammi.sterrenbeelden`.
+* **De boswinkel.** Het kastscherm heeft nu een knop **Boswinkel** met: (a) een
+  **seizoensaanbod** (warme sjaal in de winter, zonnehoedje in de zomer, regenlaarzen in de
+  herfst, vlindernet in de lente — alleen in hun eigen seizoen te koop, met een effect dat
+  echt werkt), (b) een **dagaanbieding** met korting die per dag wisselt, met hoeveel procent
+  eraf gaat en dat het tot middernacht geldt (de korting wordt ook echt gerekend), en (c) een
+  vak **bijzonderheden** met spullen die je pas kunt kopen als je iets gehaald hebt (de
+  gouden schep na 100 missies, de verrekijker na 20 bazen, de nachtlamp na 30 keer drie
+  sterren). Wat er staat, gebeurt ook echt in het spel.
+* **Seizoenen en feestdagen.** Zes feestdagen met een zichtbaar teken in het menu en in de
+  wereld, een eenmalig cadeau in munten per jaar (`tammi.feestdagGift`) en een korte uitleg:
+  Sinterklaas (5 december), Kerst (25 december), Nieuwjaar (1 januari), Pasen (de datum wordt
+  met de formule van Gauss uitgerekend), Zomerfeest (21 juni) en Herfstfeest (21 september).
+  In het menu staat "er is iets te vieren: <naam>" als het feest is, en anders "nog N dagen
+  tot <naam>". De verjaardagsmodus (3 februari) blijft gewoon werken.
 
 ## Wat is nieuw in 3.8.0 — je eigen plek in het bos
 
