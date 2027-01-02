@@ -634,7 +634,7 @@ test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'M
   // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
   const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
   const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(standen.length, 8, `er horen acht schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  assert.strictEqual(standen.length, 11, `er horen elf schermen achter 'Meer' te zitten, niet ${standen.length}`);
   for (const st of standen) {
     assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
   }
@@ -1337,4 +1337,95 @@ test("de trofeeenkast heeft een plankje per soort", () => {
   for (const t of lijst) assert.ok(t.plank, `trofee ${t.naam} mist een plank`);
   assert.ok(SPEL.includes("TROFEE_ORDE"), "spel.js hoort de trofeeen per plank te ordenen");
   assert.ok(SPEL.includes("c69a63"), "de plank hoort een houten kleur te hebben");
+});
+
+// ---------------------------------------------------------------- ronde 6: je eigen plek
+
+test("je kunt meubels voor Tammi's huis kopen die bewaard blijven", () => {
+  const api = laadExtra();
+  assert.ok(Array.isArray(api.HUIS_MEUBELS) && api.HUIS_MEUBELS.length >= 5, "een reeks meubels");
+  for (const m of api.HUIS_MEUBELS) {
+    assert.ok(m.naam && m.titel && m.prijs > 0 && m.plek && m.uitleg, `meubel ${m.naam} mist velden`);
+  }
+  assert.ok(api.HUIS_MEUBELS.some((m) => m.naam === "kachel"), "er hoort een kachel te zijn");
+  assert.ok(api.HUIS_MEUBELS.some((m) => m.naam === "lamp"), "er hoort een lamp te zijn");
+  assert.ok(api.HUIS_MEUBELS.some((m) => m.naam === "deurmat"), "er hoort een deurmat te zijn");
+  assert.strictEqual(api.huisBezit("kachel"), false);
+  api.zetMeubelGekocht("kachel");
+  assert.strictEqual(api.huisBezit("kachel"), true);
+  assert.strictEqual(api.lampAan(), false);
+  api.zetLamp(true);
+  assert.strictEqual(api.lampAan(), true);
+  assert.ok(EXTRA_BRON.includes("tammi.huis"), "extra.js hoort tammi.huis te gebruiken");
+  assert.ok(SCHIL.includes("koopMeubel"), "de schil hoort een meubel te kunnen afrekenen");
+  assert.ok(SPEL.includes("function tekenThuis"), "spel.js hoort het huis te tekenen");
+  assert.ok(SPEL.includes("function tekenInrichten"), "spel.js hoort de inrichtlijst te tekenen");
+  assert.ok(SPEL.includes('T.stand === "inrichten"'), "het inrichten-scherm hoort een stand te zijn");
+});
+
+test("de vondstenkaart houdt per vondst de plek bij", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.vondsten().length, 0);
+  api.voegVondst(500, 400, 1000, 800, "bot");
+  api.voegVondst(510, 410, 1000, 800, "bot");
+  api.voegVondst(10, 10, 1000, 800, "fossiel ammoniet");
+  const v = api.vondsten();
+  assert.strictEqual(v.length, 3);
+  assert.ok(v[0].x >= 0 && v[0].x <= 100, "de plek hoort een percentage te zijn");
+  const plekken = api.vondstPlekken();
+  assert.strictEqual(plekken.length, 2, "de twee bot-vondsten liggen op één plek");
+  assert.strictEqual(plekken[0].aantal, 2);
+  assert.strictEqual(plekken[0].nr, 1);
+  assert.ok(EXTRA_BRON.includes("tammi.vondsten"), "extra.js hoort tammi.vondsten te gebruiken");
+  assert.ok(SPEL.includes("function tekenVondstenkaart"), "spel.js hoort de vondstenkaart te tekenen");
+  assert.ok(SPEL.includes('T.stand === "vondstenkaart"'), "de vondstenkaart hoort een stand te zijn");
+  assert.ok(SPEL.includes("voegVondst"), "het spel hoort vondsten met hun plek te bewaren");
+});
+
+test("het weerbericht gebruikt het bestaande weer en geeft een voorspelling", () => {
+  assert.ok(SPEL.includes("function tekenWeer"), "spel.js hoort het weerbericht te tekenen");
+  assert.ok(SPEL.includes('T.stand === "weer"'), "het weerbericht hoort een stand te zijn");
+  assert.ok(SPEL.includes("WEER_BETEKENIS"), "het weerbericht hoort de betekenis per weer te geven");
+  assert.ok(SPEL.includes("weerVoorDag"), "de voorspelling hoort uit de bestaande reeks te komen");
+  assert.ok(SPEL.includes("REGELS.dagWeer"), "het weerbericht hoort het bestaande dagweer te gebruiken");
+  const dagen = [0, 1, 2, 3, 4, 5, 6, 7].map((d) => REGELS.dagWeer(d));
+  assert.ok(dagen.every((w) => typeof w === "string" && w.length > 0), "elke dag heeft weer");
+  assert.strictEqual(REGELS.dagWeer(3), REGELS.dagWeer(3), "dezelfde dag geeft altijd hetzelfde weer");
+});
+
+test("de boekenplank bundelt de brieven en verhalen en houdt bij wat je las", () => {
+  const api = laadExtra();
+  const boeken = api.boekenLijst();
+  assert.strictEqual(boeken.length, api.GEHEIME_BRIEVEN.length + api.VERHALEN.length, "brieven plus verhalen");
+  for (const b of boeken) assert.ok(b.id && b.titel && Array.isArray(b.scenes), `boek ${b.id} mist velden`);
+  assert.ok(boeken.some((b) => b.soort === "brief") && boeken.some((b) => b.soort === "verhaal"),
+    "zowel brieven als verhalen horen erin");
+  assert.ok(boeken.every((b) => !b.gevonden), "in het begin is nog niets gevonden");
+  assert.strictEqual(api.boekenGelezen().length, 0);
+  api.markeerBoekGelezen("verhaal-x");
+  assert.deepStrictEqual(api.boekenGelezen(), ["verhaal-x"]);
+  assert.ok(EXTRA_BRON.includes("tammi.boeken-gelezen"), "extra.js hoort tammi.boeken-gelezen te gebruiken");
+  assert.ok(SPEL.includes("function tekenBoeken"), "spel.js hoort de boekenplank te tekenen");
+  assert.ok(SPEL.includes('T.stand === "boeken"'), "de boekenplank hoort een stand te zijn");
+  assert.ok(SPEL.includes("tekenVerhaalPopup"), "een boek hoort in het bestaande leesvenster te openen");
+});
+
+test("het huis heeft nu een aparte plank per verzameling", () => {
+  assert.ok(SPEL.includes("function tekenHuisPlanken"), "het huis hoort een plank per verzameling te hebben");
+  for (const naam of ["Kaartfragmenten", "Fossielen", "Vlinders", "Woordstempels"]) {
+    assert.ok(SPEL.includes(naam), `de plank voor ${naam} hoort in spel.js te staan`);
+  }
+  assert.ok(SPEL.includes(" van "), "een plank hoort het aantal van het totaal te tonen");
+});
+
+test("een nieuw scherm staat in de tekenlus, de aanraking en de standenlijsten", () => {
+  for (const st of ["inrichten", "vondstenkaart", "weer", "boeken"]) {
+    assert.ok(SPEL.includes(`T.stand === "${st}"`), `spel.js hoort de stand ${st} te kennen`);
+  }
+  const indeling = fs.readFileSync(path.join(WORTEL, "tools/controleer-indeling.js"), "utf8");
+  const uitgebreid = fs.readFileSync(path.join(WORTEL, "tools/proef-uitgebreid.js"), "utf8");
+  for (const st of ["inrichten", "vondstenkaart", "weer", "boeken"]) {
+    assert.ok(indeling.includes(`"${st}"`), `controleer-indeling hoort ${st} te controleren`);
+    assert.ok(uitgebreid.includes(`"${st}"`), `proef-uitgebreid hoort ${st} te controleren`);
+  }
 });

@@ -983,6 +983,138 @@
     ];
   }
 
+  // ---------------------------------------------------------------- ronde 6: je eigen plek
+  // Tammi's huis inrichten: meubels en spullen die je met munten koopt en die
+  // blijvend in huis staan (tammi.huis). Elk meubel hoort bij een plek in huis.
+  var HUIS_MEUBELS = [
+    { naam: "raam", titel: "Raam", prijs: 80, plek: "in de muur",
+      uitleg: "Met uitzicht op het bos en het weer." },
+    { naam: "kachel", titel: "Kachel", prijs: 120, plek: "in de hoek",
+      uitleg: "Brandt in de winter en maakt het huis warm." },
+    { naam: "lamp", titel: "Lamp", prijs: 60, plek: "aan het plafond",
+      uitleg: "Steek hem aan als het donker wordt." },
+    { naam: "poef", titel: "Poef", prijs: 90, plek: "op de vloer",
+      uitleg: "Tammi gaat erop liggen als je even niets doet." },
+    { naam: "deurmat", titel: "Deurmat", prijs: 40, plek: "bij de deur",
+      uitleg: "Met je eigen naam erop geweven." },
+    { naam: "prikbord", titel: "Prikbord", prijs: 70, plek: "aan de wand",
+      uitleg: "Prik je mooiste vondsten op." }
+  ];
+  var S_HUIS = "tammi.huis";
+  function huis() {
+    try {
+      var data = JSON.parse(localStorage.getItem(S_HUIS) || "{}");
+      if (!data || typeof data !== "object" || Object.prototype.toString.call(data) === "[object Array]") data = {};
+      if (!data.gekocht || typeof data.gekocht !== "object" || Object.prototype.toString.call(data.gekocht) === "[object Array]") data.gekocht = {};
+      return data;
+    } catch (e) { return { gekocht: {} }; }
+  }
+  function huisBezit(naam) { return !!huis().gekocht[naam]; }
+  function zetMeubelGekocht(naam) {
+    try {
+      var data = huis();
+      data.gekocht[naam] = true;
+      localStorage.setItem(S_HUIS, JSON.stringify(data));
+      return true;
+    } catch (e) { return false; }
+  }
+  function lampAan() { return !!huis().lampAan; }
+  function zetLamp(aan) {
+    try {
+      var data = huis();
+      data.lampAan = !!aan;
+      localStorage.setItem(S_HUIS, JSON.stringify(data));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Vondsten op de kaart: elke vondst met de plek waar je hem deed. De plek wordt
+  // als percentage van het bos bewaard, zodat alle missies op één kaart passen.
+  var S_VONDSTEN = "tammi.vondsten";
+  var MAX_VONDSTEN = 240;
+  function vondsten() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_VONDSTEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (v) {
+        return v && typeof v.x === "number" && typeof v.y === "number" && v.x >= 0 && v.x <= 100 && v.y >= 0 && v.y <= 100;
+      });
+    } catch (e) { return []; }
+  }
+  function voegVondst(x, y, wereldB, wereldH, soort) {
+    var b = wereldB > 0 ? wereldB : 1, h = wereldH > 0 ? wereldH : 1;
+    var nx = Math.max(0, Math.min(100, Math.round((x / b) * 100)));
+    var ny = Math.max(0, Math.min(100, Math.round((y / h) * 100)));
+    try {
+      var lijst = vondsten();
+      lijst.push({ x: nx, y: ny, soort: String(soort || "schat").slice(0, 24) });
+      if (lijst.length > MAX_VONDSTEN) lijst = lijst.slice(lijst.length - MAX_VONDSTEN);
+      localStorage.setItem(S_VONDSTEN, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+  // De vondsten gebundeld per plek (een raster van ongeveer twaalf procent), met
+  // een nummer per plek in volgorde van ontdekking. Zo zie je op de kaart waar je
+  // veel vond en wat je er vond.
+  function vondstPlekken() {
+    var lijst = vondsten();
+    var cellen = {}, orde = [];
+    for (var i = 0; i < lijst.length; i++) {
+      var v = lijst[i];
+      var cx = Math.round(v.x / 12), cy = Math.round(v.y / 12);
+      var sleutel = cx + "," + cy;
+      if (!cellen[sleutel]) {
+        cellen[sleutel] = { x: v.x, y: v.y, aantal: 0, soorten: {}, sleutel: sleutel };
+        orde.push(sleutel);
+      }
+      cellen[sleutel].aantal++;
+      cellen[sleutel].soorten[v.soort] = (cellen[sleutel].soorten[v.soort] | 0) + 1;
+    }
+    return orde.map(function (k, i) {
+      var c = cellen[k];
+      c.nr = i + 1;
+      return c;
+    });
+  }
+
+  // Boekenplank: alle brieven en verhalen op één plek. Wat je gelezen hebt, krijgt
+  // een vinkje (tammi.boeken-gelezen).
+  var S_BOEKEN = "tammi.boeken-gelezen";
+  function boekenGelezen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_BOEKEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return typeof n === "string"; });
+    } catch (e) { return []; }
+  }
+  function markeerBoekGelezen(id) {
+    try {
+      var lijst = boekenGelezen();
+      if (lijst.indexOf(id) < 0) { lijst.push(id); localStorage.setItem(S_BOEKEN, JSON.stringify(lijst)); }
+      return true;
+    } catch (e) { return false; }
+  }
+  // De boeken: de drie geheime brieven en alle verhalen. Elk met een titel; de
+  // tekst wordt uit de al gelezen stukken opgebouwd. Een boek verschijnt pas als
+  // je het in het spel bent tegengekomen (een gevonden brief of gezien verhaal).
+  function boekenLijst() {
+    var uit = [];
+    for (var i = 0; i < BRIEVEN.length; i++) {
+      uit.push({ id: "brief-" + BRIEVEN[i].na, soort: "brief",
+        titel: "Brief van een vriend " + (i + 1), tekst: BRIEVEN[i].tekst,
+        scenes: [BRIEVEN[i].tekst], gevonden: briefGezien(BRIEVEN[i].na) });
+    }
+    for (var v = 0; v < VERHALEN.length; v++) {
+      var ver = VERHALEN[v], gezien = false, teksten = [];
+      for (var s = 0; s < ver.scenes.length; s++) {
+        if (verhaalGezien(ver.sleutel, s)) { gezien = true; teksten.push(ver.scenes[s].tekst); }
+      }
+      uit.push({ id: "verhaal-" + ver.sleutel, soort: "verhaal", titel: ver.naam,
+        tekst: teksten.join(" "), scenes: teksten, gevonden: gezien });
+    }
+    return uit;
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -1078,6 +1210,20 @@
     tuinMetStadium: tuinMetStadium,
     uitgerustVandaag: uitgerustVandaag,
     markeerUitgerust: markeerUitgerust,
-    trofeeLijst: trofeeLijst
+    trofeeLijst: trofeeLijst,
+    // Ronde 6: je eigen plek (huis, vondstenkaart, boekenplank).
+    HUIS_MEUBELS: HUIS_MEUBELS,
+    huis: huis,
+    huisBezit: huisBezit,
+    zetMeubelGekocht: zetMeubelGekocht,
+    lampAan: lampAan,
+    zetLamp: zetLamp,
+    SCHAT_SOORTEN: SCHAT_SOORTEN,
+    vondsten: vondsten,
+    voegVondst: voegVondst,
+    vondstPlekken: vondstPlekken,
+    boekenGelezen: boekenGelezen,
+    markeerBoekGelezen: markeerBoekGelezen,
+    boekenLijst: boekenLijst
   };
 })();

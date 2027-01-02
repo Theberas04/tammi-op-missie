@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-3.7.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-3.8.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,32 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 3.8.0 — je eigen plek in het bos
+
+Vijf dingen die het spel persoonlijker en voller maken (geen nieuwe spelletjes):
+
+* **Tammi's huis inrichten.** Het scherm 'thuis' laat nu de plekken van het huis zien:
+  een bed en een kast die er altijd staan, en zes plekken die je met munten inricht
+  (een raam met uitzicht op het bos en het weer, een kachel die in de winter brandt, een
+  lamp die je zelf aansteekt, een poef waar Tammi op gaat liggen, een deurmat met je naam
+  erop en een prikbord). Via de knop **Inrichten** koop je wat je nog mist. Wat je koopt,
+  blijft in huis staan (bewaard in `tammi.huis`). Alles is met paden getekend.
+* **Een plank per verzameling.** Onder het huis staat nu geen enkele plank meer, maar een
+  eigen plank voor kaartfragmenten, fossielen, vlinders en woordstempels. Elke plank toont
+  de naam, het aantal van het totaal (bijvoorbeeld "vlinders 3 van 8") en de gevonden
+  exemplaren als kleine tekeningetjes, plus een dunne strook zodat je ziet wat je nog mist.
+* **Vondstenkaart.** Nieuw scherm (achter **Meer**): een kaart van het bos met een speld op
+  elke plek waar je iets vond. Bij veel vondsten op één plek zie je een cijfer. Onder de
+  kaart staat per plek wat je er vond en hoe vaak. De plekken worden bewaard in
+  `tammi.vondsten`.
+* **Weerbericht.** Nieuw scherm (achter **Meer**): het weer van vandaag, het seizoen, hoe het
+  voelt en een korte voorspelling voor morgen, overmorgen en over drie dagen, steeds met de
+  betekenis voor het spel. Het gebruikt het bestaande weer (`dagWeer`) en het seizoen.
+* **Boekenplank.** Nieuw scherm (achter **Meer**): alle brieven en verhalen die je in het
+  spel tegenkomt op één plek. Een tik opent het verhaal in het bestaande leesvenster. Wat je
+  gelezen hebt krijgt een vinkje (bewaard in `tammi.boeken-gelezen`), met bovenaan hoeveel
+  je er gelezen hebt van het totaal.
 
 ## Wat is nieuw in 3.7.0 — de vijf verdiepingen
 

@@ -720,6 +720,15 @@
   window.TammiVoortgang.zetMunten = function (bij) {
     if (bij > 0) { munten += bij; bewaarMunten(); }
   };
+  // Een meubel voor Tammi's huis kopen: trekt de munten af als je het kunt betalen.
+  window.TammiVoortgang.koopMeubel = function (prijs) {
+    var bedrag = prijs | 0;
+    if (bedrag < 0 || munten < bedrag) return false;
+    munten -= bedrag;
+    bewaarMunten();
+    toonVoortgang();
+    return true;
+  };
 
   // ---------------------------------------------------------------- het contract
   window.Speelhal = {

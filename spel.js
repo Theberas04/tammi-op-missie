@@ -539,7 +539,9 @@
     tent: null,            // de tent van het zomerkamp
     eindbaasActief: false, // je speelt de eindbaasmissie tegen de schaduwwolf
     eindbaasWin: false,    // de eindbaas verslagen
-    eindbaasGeklikt: 0     // tijd die de schaduwwolf al zichtbaar is
+    eindbaasGeklikt: 0,    // tijd die de schaduwwolf al zichtbaar is
+    // --- ronde 6: je eigen plek ---
+    boekOpen: null         // het boek dat op de boekenplank open ligt
   };
 
   var toetsen = {};
@@ -612,6 +614,16 @@
       if (T.stand === "certificaat" && (k === "enter" || e.key === " ")) { bewaarCertificaat(); return; }
     }
     if (T.stand === "thuis" || T.stand === "tuin" || T.stand === "kleurplaten" || T.stand === "trofeeen") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+    }
+    if (T.stand === "inrichten") {
+      if (k === "escape" || k === "backspace") { T.stand = "thuis"; return; }
+    }
+    if (T.stand === "vondstenkaart" || T.stand === "weer") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+    }
+    if (T.stand === "boeken") {
+      if (T.boekOpen && (k === "escape" || k === "backspace" || k === "enter" || e.key === " ")) { T.boekOpen = null; return; }
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
     }
     if (T.stand === "intro") {
@@ -1864,9 +1876,13 @@
     if (T.stand === "records") { tekenRecords(); return; }
     if (T.stand === "certificaat") { tekenCertificaat(); return; }
     if (T.stand === "thuis") { tekenThuis(); return; }
+    if (T.stand === "inrichten") { tekenInrichten(); return; }
     if (T.stand === "tuin") { tekenTuin(); return; }
     if (T.stand === "kleurplaten") { tekenKleurplaten(); return; }
     if (T.stand === "trofeeen") { tekenTrofeeen(); return; }
+    if (T.stand === "vondstenkaart") { tekenVondstenkaart(); return; }
+    if (T.stand === "weer") { tekenWeer(); return; }
+    if (T.stand === "boeken") { tekenBoeken(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
     var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
@@ -3416,6 +3432,9 @@
     var namen = [
       { label: "Sterrenkaart", stand: "sterrenkaart", uitleg: "je sterren per hoofdstuk" },
       { label: "Agenda", stand: "agenda", uitleg: "de dagmissie van elke weekdag" },
+      { label: "Vondstenkaart", stand: "vondstenkaart", uitleg: "waar je iets vond, met een speld" },
+      { label: "Weerbericht", stand: "weer", uitleg: "het weer van vandaag en morgen" },
+      { label: "Boekenplank", stand: "boeken", uitleg: "alle brieven en verhalen" },
       { label: "Bibliotheek", stand: "bieb", uitleg: "weetjes die je hebt gevonden" },
       { label: "Training", stand: "training", uitleg: "je weekschema met oefeningen" },
       { label: "Tammi's huis", stand: "thuis", uitleg: "haar bed, kast en vondsten" },
@@ -3478,10 +3497,15 @@
     for (var i = 0; i < rijen.length; i++) {
       var r = rijen[i];
       tegelVlak(r, "rgba(255,255,255,0.92)", T.meerCursor === i ? "#e9a93c" : "rgba(52,90,44,0.35)");
-      tekstPassend(r.label, r.x + r.b / 2, r.y + r.h * 0.38, Math.min(14, Math.max(10, r.h * 0.30)),
-        "#20401f", 700, r.b - 28);
-      tekstPassend(r.uitleg, r.x + r.b / 2, r.y + r.h * 0.74, Math.min(11, Math.max(9, r.h * 0.22)),
-        "#5a7755", 500, r.b - 28);
+      // Op een heel kort scherm passen elf rijen met twee regels niet; dan alleen
+      // de naam, netjes gecentreerd in de rij.
+      var metUitleg = r.h >= 30;
+      tekstPassend(r.label, r.x + r.b / 2, r.y + r.h * (metUitleg ? 0.36 : 0.5),
+        Math.min(14, Math.max(10, r.h * 0.30)), "#20401f", 700, r.b - 28);
+      if (metUitleg) {
+        tekstPassend(r.uitleg, r.x + r.b / 2, r.y + r.h * 0.76, Math.min(11, Math.max(9, r.h * 0.22)),
+          "#5a7755", 500, r.b - 28);
+      }
     }
     tekstPassend(AANRAAK ? "tik een scherm aan" : "pijltjes kiezen, Enter openen",
       DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
@@ -4325,7 +4349,7 @@
       var knoppY = topY + kaartH - 32;
       s.fillStyle = "rgba(52,90,44,0.15)";
       rond(DB / 2, knoppY, Math.min(100, kaartB / 2 - 30), 16, 12); s.fill();
-      tekst("Volgende", DB / 2, knoppY + 6, 13, "#2e6b2a", 700, "center");
+      tekst(pop.laatste ? "Sluiten" : "Volgende", DB / 2, knoppY + 6, 13, "#2e6b2a", 700, "center");
     }
   }
   // De reekstrofee: een gouden trofee met vonken, bij een mijlpaal in de dagreeks.
@@ -4526,59 +4550,214 @@
   // Tammi's huis, de bos-tuin, de kleurplaten en de trofeeenkast.
 
   // ---------------------------------------------------------------- Tammi's huis
-  function thuisUitrustenKnop() {
-    var b = Math.min(240, DB - 40);
-    return { x: (DB - b) / 2, y: DH - 52, b: b, h: 34 };
+  // Het huis heeft plekken: een bed en een kast die er altijd staan, en zes
+  // plekken die je met munten inricht. Elk plekje laat zien wat er staat.
+  function thuisKnoppen() {
+    var marge = 16, gat = 8, y = DH - 46, h = 32;
+    var b = (DB - 2 * marge - gat) / 2;
+    return {
+      uitrusten: { x: marge, y: y, b: b, h: h },
+      inrichten: { x: marge + b + gat, y: y, b: b, h: h }
+    };
+  }
+  function thuisUitrustenKnop() { return thuisKnoppen().uitrusten; }
+  function thuisInrichtenKnop() { return thuisKnoppen().inrichten; }
+  function vindMeubel(naam) {
+    var X = window.TammiExtra;
+    if (!X || !X.HUIS_MEUBELS) return null;
+    for (var i = 0; i < X.HUIS_MEUBELS.length; i++) if (X.HUIS_MEUBELS[i].naam === naam) return X.HUIS_MEUBELS[i];
+    return null;
+  }
+  function naamVanHetBos() {
+    try {
+      if (window.TammiInst && window.TammiInst.naamBos) { var n = window.TammiInst.naamBos(); if (n) return n; }
+    } catch (e) { /* niets */ }
+    return "Tammi";
+  }
+  function huisKamerTop() { return Math.max(rasterBoven() + 4, terugKnop().y + terugKnop().h + 6); }
+  function huisKamerOnder() { return Math.round(DH * 0.585); }
+  // De plekken in het huis als een raster van vier kolommen en twee rijen.
+  function huisKamerTegels() {
+    var top = huisKamerTop(), onder = huisKamerOnder();
+    var marge = 14, gat = 8, kol = 4, rij = 2;
+    var bw = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var bh = (onder - top - (rij - 1) * gat) / rij;
+    var volgorde = ["bed", "kast", "raam", "kachel", "lamp", "poef", "deurmat", "prikbord"];
+    var uit = [];
+    for (var i = 0; i < volgorde.length; i++) {
+      var kolom = i % kol, lijn = Math.floor(i / kol);
+      uit.push({ naam: volgorde[i], x: marge + kolom * (bw + gat), y: top + lijn * (bh + gat),
+        b: bw, h: bh, cx: marge + kolom * (bw + gat) + bw / 2, cy: top + lijn * (bh + gat) + bh / 2 });
+    }
+    return uit;
   }
   function tekenThuis() {
-    menuKop("Thuis", "Tammi's plekje in het bos", T.kiesHoofdstuk);
+    var X = window.TammiExtra || {};
+    menuKop("Tammi's huis", "richt je eigen plekje in", T.kiesHoofdstuk);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
     if (T.certBoodschap) tekstPassend(T.certBoodschap, DB / 2, rasterBoven() - 12, 12, "#2e6b2a", 700, DB - 24);
-    var mx = DB / 2;
-    // vloer
+    // De kamer als zachte achtergrond met een vloer onderin.
+    var top = huisKamerTop(), onder = huisKamerOnder();
+    s.fillStyle = "rgba(178,140,96,0.22)";
+    rond(DB / 2, (top + onder) / 2, DB / 2 - 6, (onder - top) / 2 + 4, 16); s.fill();
     s.fillStyle = "rgba(150,110,70,0.30)";
-    rond(mx, DH * 0.70, Math.min(DB / 2 - 14, 200), 22, 12); s.fill();
-    // Tammi's bed
-    var bx = mx - Math.min(DB * 0.24, 96), by = DH * 0.50;
-    tekst("Bed", bx, by - 44, 12, "#20401f", 700, "center");
-    s.fillStyle = "#8a5a34"; s.fillRect(bx - 46, by + 22, 92, 7);
-    s.fillStyle = "#b9d3ef"; rond(bx, by, 50, 26, 8); s.fill();
-    s.fillStyle = "#6aa3d8"; rond(bx - 34, by - 8, 20, 15, 6); s.fill();
-    s.fillStyle = "#eaf1fa"; rond(bx + 20, by - 6, 26, 20, 6); s.fill();
-    // kast met de gekozen vacht
-    var kx = mx + Math.min(DB * 0.24, 96), ky = DH * 0.50;
-    tekst("Kast", kx, ky - 46, 12, "#20401f", 700, "center");
-    s.fillStyle = "#a9784a"; rond(kx, ky, 40, 34, 8); s.fill();
-    s.strokeStyle = "#7a5230"; s.lineWidth = 2; rond(kx, ky, 40, 34, 8); s.stroke();
-    s.beginPath(); s.moveTo(kx, ky - 34); s.lineTo(kx, ky + 34); s.stroke();
-    var vachtObj = WINKEL ? WINKEL.vindVacht(vachtNaam()) : null;
-    var vachtTint = vachtObj ? vachtObj.kleur : "200,200,200";
-    s.fillStyle = "rgba(" + vachtTint + ",0.9)";
-    s.beginPath(); s.arc(kx - 20, ky, 9, 0, 7); s.fill();
-    s.beginPath(); s.arc(kx + 20, ky, 9, 0, 7); s.fill();
-    tekst(vachtObj ? vachtObj.titel : "Wild", kx, ky + 46, 11, "#3c5a37", 600, "center");
-    // plank met de mooiste vondsten
-    var px = mx, py = DH * 0.80;
-    tekst("Mooiste vondsten", px, py - 58, 12, "#20401f", 700, "center");
-    s.fillStyle = "#c69a63"; s.fillRect(px - Math.min(DB / 2 - 20, 160), py, Math.min(DB - 40, 320), 6);
-    var EX = window.TammiExtra || {};
-    var vondsten = [
-      { t: "Kaart", n: (EX.kaartfragmenten ? EX.kaartfragmenten().length : 0) },
-      { t: "Fossielen", n: (EX.fossielen ? Object.keys(EX.fossielen()).length : 0) },
-      { t: "Vlinders", n: (EX.vlinders ? EX.vlinders().length : 0) },
-      { t: "Woorden", n: (EX.woordstempels ? EX.woordstempels().length : 0) }
-    ];
-    var stap = Math.min(DB / 2 - 20, 160) * 2 / vondsten.length;
-    for (var vi = 0; vi < vondsten.length; vi++) {
-      var vx2 = px - Math.min(DB / 2 - 20, 160) + stap * (vi + 0.5);
-      tekenVondstIcoon(vondsten[vi].t, vx2, py - 14, 12);
-      tekst(vondsten[vi].n + "", vx2, py - 30, 11, "#20401f", 700, "center");
+    rond(DB / 2, onder - 9, DB / 2 - 8, 11, 8); s.fill();
+    var tegels = huisKamerTegels();
+    for (var i = 0; i < tegels.length; i++) tekenHuisTegel(tegels[i], X);
+    tekenHuisPlanken(X);
+    // knoppen
+    var rustKlaar = !!(X.uitgerustVandaag && X.uitgerustVandaag());
+    knopVlak(thuisUitrustenKnop(), rustKlaar ? "rgba(255,255,255,0.75)" : "#2e6b2a",
+      rustKlaar ? "#7a8a76" : "#fff", rustKlaar ? "Al uitgerust" : "Uitrusten +20");
+    knopVlak(thuisInrichtenKnop(), "#8a5a34", "#fff", "Inrichten");
+  }
+  function tekenHuisTegel(t, X) {
+    var isVast = (t.naam === "bed" || t.naam === "kast");
+    var aanwezig = isVast || !!(X.huisBezit && X.huisBezit(t.naam));
+    var meubel = vindMeubel(t.naam);
+    var titel = t.naam === "bed" ? "Bed" : t.naam === "kast" ? "Kast" : (meubel ? meubel.titel : t.naam);
+    tegelVlak(t, aanwezig ? "rgba(255,255,255,0.92)" : "rgba(238,234,226,0.72)",
+      aanwezig ? "rgba(52,90,44,0.45)" : "rgba(120,128,116,0.45)");
+    tekenMeubelIcon(t, aanwezig, X);
+    tekstPassend(titel, t.cx, t.y + t.h * 0.74, Math.min(12, Math.max(9, t.h * 0.15)),
+      aanwezig ? "#20401f" : "#5a7755", 700, t.b - 8);
+    if (!isVast) {
+      var regel = aanwezig ? (t.naam === "lamp" ? (X.lampAan && X.lampAan() ? "brandt" : "uit") : "in huis")
+        : (meubel ? meubel.prijs + " munten" : "");
+      if (regel) tekstPassend(regel, t.cx, t.y + t.h * 0.90, Math.min(10, Math.max(8, t.h * 0.12)),
+        aanwezig ? "#2e6b2a" : "#7a5a12", 600, t.b - 8);
     }
-    // uitrusten
-    var rustKlaar = !!(window.TammiExtra && window.TammiExtra.uitgerustVandaag && window.TammiExtra.uitgerustVandaag());
-    var knop = thuisUitrustenKnop();
-    knopVlak(knop, rustKlaar ? "rgba(255,255,255,0.75)" : "#2e6b2a", rustKlaar ? "#7a8a76" : "#fff",
-      rustKlaar ? "Vandaag al uitgerust" : "Uitrusten  +20 munten");
+  }
+  function tekenMeubelIcon(t, aanwezig, X) {
+    var cx = t.cx, cy = t.y + t.h * 0.40;
+    var maat = Math.min(t.b, t.h) * 0.30;
+    s.save();
+    if (!aanwezig) s.globalAlpha = 0.30;
+    // Alles met paden, geen plaatjes (de app is volledig offline).
+    if (t.naam === "bed") {
+      s.fillStyle = "#8a5a34"; s.fillRect(cx - maat, cy + maat * 0.5, maat * 2, maat * 0.16);
+      s.fillStyle = "#b9d3ef"; rond(cx, cy, maat, maat * 0.5, 6); s.fill();
+      s.fillStyle = "#eaf1fa"; rond(cx - maat * 0.55, cy - maat * 0.22, maat * 0.32, maat * 0.26, 4); s.fill();
+    } else if (t.naam === "kast") {
+      s.fillStyle = "#a9784a"; rond(cx, cy, maat * 0.8, maat * 0.9, 6); s.fill();
+      s.strokeStyle = "#7a5230"; s.lineWidth = 2; rond(cx, cy, maat * 0.8, maat * 0.9, 6); s.stroke();
+      s.beginPath(); s.moveTo(cx, cy - maat * 0.9); s.lineTo(cx, cy + maat * 0.9); s.stroke();
+      var v = WINKEL ? WINKEL.vindVacht(vachtNaam()) : null;
+      s.fillStyle = "rgba(" + (v ? v.kleur : "200,200,200") + ",0.95)";
+      s.beginPath(); s.arc(cx - maat * 0.34, cy, maat * 0.16, 0, 7); s.fill();
+      s.beginPath(); s.arc(cx + maat * 0.34, cy, maat * 0.16, 0, 7); s.fill();
+    } else if (t.naam === "raam") {
+      var w = T.dagWeer || "droog";
+      var lucht = w === "regen" ? "#8fa8c0" : w === "sneeuw" ? "#d8e6f4" : w === "mist" ? "#c8cec8" : "#bfe3f2";
+      s.fillStyle = "#a9784a"; rond(cx, cy, maat * 0.95, maat * 0.85, 5); s.fill();
+      s.fillStyle = lucht; s.fillRect(cx - maat * 0.75, cy - maat * 0.65, maat * 1.5, maat * 1.3);
+      s.fillStyle = "#3f8a34"; s.beginPath(); s.arc(cx + maat * 0.4, cy + maat * 0.2, maat * 0.34, 0, 7); s.fill();
+      s.fillStyle = "#8a5a34"; s.fillRect(cx + maat * 0.34, cy + maat * 0.2, maat * 0.12, maat * 0.5);
+      if (w === "regen" || w === "mist") { s.strokeStyle = "#dbe6f0"; s.lineWidth = 1.5;
+        s.beginPath(); s.moveTo(cx - maat * 0.5, cy - maat * 0.3); s.lineTo(cx - maat * 0.6, cy + maat * 0.1);
+        s.moveTo(cx - maat * 0.2, cy - maat * 0.3); s.lineTo(cx - maat * 0.3, cy + maat * 0.1); s.stroke(); }
+      else { s.fillStyle = "#f3d24a"; s.beginPath(); s.arc(cx - maat * 0.45, cy - maat * 0.4, maat * 0.2, 0, 7); s.fill(); }
+      s.strokeStyle = "#7a5230"; s.lineWidth = 2;
+      s.beginPath(); s.moveTo(cx, cy - maat * 0.85); s.lineTo(cx, cy + maat * 0.85);
+      s.moveTo(cx - maat * 0.95, cy); s.lineTo(cx + maat * 0.95, cy); s.stroke();
+    } else if (t.naam === "kachel") {
+      var winter = (X && X.seizoenNu) ? (X.seizoenNu() === "winter") : false;
+      s.fillStyle = "#5a5f63"; rond(cx, cy, maat * 0.7, maat * 0.8, 6); s.fill();
+      s.fillStyle = "#3a3f43"; s.fillRect(cx - maat * 0.7, cy + maat * 0.7, maat * 1.4, maat * 0.16);
+      s.fillStyle = "#22262a"; rond(cx, cy + maat * 0.15, maat * 0.34, maat * 0.3, 4); s.fill();
+      if (winter) { s.fillStyle = "#f29a2e"; s.beginPath(); s.arc(cx, cy + maat * 0.15, maat * 0.2, 0, 7); s.fill();
+        s.fillStyle = "#f6d34a"; s.beginPath(); s.arc(cx, cy + maat * 0.22, maat * 0.1, 0, 7); s.fill(); }
+      s.fillStyle = "#8a5a34"; s.fillRect(cx - maat * 0.4, cy - maat * 0.95, maat * 0.8, maat * 0.14);
+    } else if (t.naam === "lamp") {
+      s.strokeStyle = "#6a6a6a"; s.lineWidth = 2;
+      s.beginPath(); s.moveTo(cx, cy - maat * 0.95); s.lineTo(cx, cy - maat * 0.4); s.stroke();
+      var aan = !!(X && X.lampAan && X.lampAan());
+      if (aan) { var gl = s.createRadialGradient(cx, cy, 0, cx, cy, maat * 1.3);
+        gl.addColorStop(0, "rgba(255,236,150,0.75)"); gl.addColorStop(1, "rgba(255,236,150,0)");
+        s.fillStyle = gl; s.beginPath(); s.arc(cx, cy, maat * 1.3, 0, 7); s.fill(); }
+      s.fillStyle = aan ? "#f6d34a" : "#c9b58a";
+      s.beginPath(); s.moveTo(cx - maat * 0.5, cy + maat * 0.1); s.lineTo(cx + maat * 0.5, cy + maat * 0.1);
+      s.lineTo(cx + maat * 0.35, cy - maat * 0.4); s.lineTo(cx - maat * 0.35, cy - maat * 0.4);
+      s.closePath(); s.fill();
+    } else if (t.naam === "poef") {
+      s.fillStyle = "#b5704a"; rond(cx, cy + maat * 0.2, maat * 0.85, maat * 0.5, 12); s.fill();
+      s.fillStyle = "#8f5533"; rond(cx, cy + maat * 0.5, maat * 0.85, maat * 0.16, 8); s.fill();
+      // Tammi die erop ligt te sluimeren.
+      s.fillStyle = "rgba(214,170,120,0.95)"; rond(cx, cy - maat * 0.25, maat * 0.6, maat * 0.28, 10); s.fill();
+      s.fillStyle = "rgba(214,170,120,0.95)"; s.beginPath(); s.arc(cx + maat * 0.6, cy - maat * 0.35, maat * 0.2, 0, 7); s.fill();
+      s.fillStyle = "#3a2a1a"; s.beginPath(); s.arc(cx + maat * 0.6, cy - maat * 0.42, maat * 0.05, 0, 7); s.fill();
+    } else if (t.naam === "deurmat") {
+      s.fillStyle = "#a98a5a"; rond(cx, cy, maat * 0.95, maat * 0.6, 5); s.fill();
+      s.strokeStyle = "#7a5a30"; s.lineWidth = 1.4;
+      for (var l = -1; l <= 1; l++) { s.beginPath(); s.moveTo(cx - maat * 0.85, cy + l * maat * 0.18); s.lineTo(cx + maat * 0.85, cy + l * maat * 0.18); s.stroke(); }
+      tekstPassend(naamVanHetBos(), cx, cy + maat * 0.1, Math.max(7, maat * 0.32), "#4a3418", 700, maat * 1.7);
+    } else if (t.naam === "prikbord") {
+      s.fillStyle = "#c69a63"; rond(cx, cy, maat * 0.9, maat * 0.75, 4); s.fill();
+      s.strokeStyle = "#8a6a3a"; s.lineWidth = 2; rond(cx, cy, maat * 0.9, maat * 0.75, 4); s.stroke();
+      var briefKleur = ["#f4e07a", "#9fd8f0", "#f0b0c0"];
+      for (var pp = 0; pp < 3; pp++) {
+        s.fillStyle = briefKleur[pp % briefKleur.length];
+        s.fillRect(cx - maat * 0.55 + pp * maat * 0.42, cy - maat * 0.3, maat * 0.34, maat * 0.5);
+      }
+    }
+    s.restore();
+  }
+  // De vier plankjes met de verzamelingen onder het huis.
+  function tekenHuisPlanken(X) {
+    X = X || {};
+    var kaart = (X.kaartfragmenten ? X.kaartfragmenten() : []);
+    var foss = (X.fossielen ? X.fossielen() : {});
+    var vl = (X.vlinders ? X.vlinders() : []);
+    var wo = (X.woordstempels ? X.woordstempels() : []);
+    var fosNamen = Object.keys(foss);
+    var F = X.FOSSIELEN || [], V = X.VLINDERS || [];
+    var rijen = [
+      { naam: "Kaartfragmenten", heb: kaart.length, tot: 50, soort: "kaart", gevonden: kaart },
+      { naam: "Fossielen", heb: fosNamen.length, tot: F.length || 8, soort: "fossiel",
+        gevonden: fosNamen.map(function (n) { return F.indexOf(n); }) },
+      { naam: "Vlinders", heb: vl.length, tot: V.length || 8, soort: "vlinder",
+        gevonden: vl.map(function (n) { return V.indexOf(n); }) },
+      { naam: "Woordstempels", heb: wo.length, tot: (X.WOORDSTEMPELS ? X.WOORDSTEMPELS.length : 40), soort: "woord", gevonden: wo }
+    ];
+    var top = huisKamerOnder() + 4, onder = DH - 54;
+    var h = (onder - top) / rijen.length;
+    for (var i = 0; i < rijen.length; i++) tekenHuisPlank(rijen[i], top + i * h, h);
+  }
+  function tekenHuisPlank(r, y, h) {
+    var marge = 16, breedte = DB - 2 * marge;
+    tekstLinksPassend(r.naam, marge, y + h * 0.28, Math.min(13, Math.max(10, h * 0.30)), "#20401f", 700, breedte * 0.56);
+    tekstRechtsPassend(r.heb + " van " + r.tot, DB - marge, y + h * 0.28, Math.min(12, Math.max(9, h * 0.26)), "#2e6b2a", 700, breedte * 0.36);
+    // dunne voortgangsstrook: gevuld is gevonden, leeg mis je nog.
+    var stripY = y + h * 0.46, stripH = Math.max(4, h * 0.10);
+    var seg = breedte / r.tot;
+    for (var k = 0; k < r.tot; k++) {
+      var gevonden = r.gevonden.indexOf(k) >= 0;
+      s.fillStyle = gevonden ? "#2e6b2a" : "rgba(120,128,116,0.30)";
+      s.fillRect(marge + k * seg, stripY, Math.max(1, seg - 1), stripH);
+    }
+    // de gevonden exemplaren als kleine tekeningetjes.
+    var MAXDRAW = Math.max(6, Math.floor(breedte / 22));
+    var n = Math.min(r.heb, MAXDRAW);
+    var geteld = 0, xx = marge + 6;
+    var stapje = breedte / (n || 1);
+    for (var g = 0; g < r.tot && geteld < n; g++) {
+      if (r.gevonden.indexOf(g) < 0) continue;
+      tekenPlankIcoon(r.soort, xx + stapje * (geteld + 0.5), y + h * 0.78, Math.min(stapje * 0.3, h * 0.16, 9));
+      geteld++;
+    }
+    if (r.heb > n) tekstRechtsPassend("+" + (r.heb - n), DB - marge, y + h * 0.82,
+      Math.min(11, Math.max(9, h * 0.22)), "#3c5a37", 600, breedte * 0.3);
+    s.fillStyle = "#c69a63";
+    s.fillRect(marge - 4, y + h * 0.90, breedte + 8, 4);
+  }
+  function tekenPlankIcoon(soort, x, y, maat) {
+    if (soort === "kaart") tekenVondstIcoon("Kaart", x, y, maat);
+    else if (soort === "fossiel") tekenVondstIcoon("Fossielen", x, y, maat);
+    else if (soort === "vlinder") tekenVondstIcoon("Vlinders", x, y, maat);
+    else {
+      s.fillStyle = "#8a9a6a"; s.beginPath(); s.arc(x, y, maat * 0.9, 0, 7); s.fill();
+      s.fillStyle = "#eaf1da"; s.fillRect(x - maat * 0.5, y - maat * 0.18, maat, maat * 0.36);
+    }
   }
   function tekenVondstIcoon(soort, x, y, maat) {
     s.save(); s.translate(x, y);
@@ -4599,6 +4778,276 @@
       s.fillStyle = "#eaf1da"; s.fillRect(-maat * 0.5, -4, maat, 8);
     }
     s.restore();
+  }
+
+  // ---------------------------------------------------------------- inrichten (de meubelwinkel)
+  function inrichtRijen() {
+    var X = window.TammiExtra || {};
+    var lijst = X.HUIS_MEUBELS || [];
+    var top = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 6);
+    var onder = DH - 30;
+    var marge = 14, gat = 8;
+    var h = (onder - top - (lijst.length - 1) * gat) / Math.max(1, lijst.length);
+    return lijst.map(function (m, i) {
+      return { meubel: m, x: marge, y: top + i * (h + gat), b: DB - 2 * marge, h: h, i: i };
+    });
+  }
+  function tekenInrichten() {
+    var X = window.TammiExtra || {};
+    menuKop("Inrichten", muntenVan() + " munten te besteden", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    if (T.certBoodschap) tekstPassend(T.certBoodschap, DB / 2, rasterBoven() - 12, 12, "#2e6b2a", 700, DB - 24);
+    var rijen = inrichtRijen();
+    for (var i = 0; i < rijen.length; i++) {
+      var r = rijen[i], m = r.meubel;
+      var bezit = !!(X.huisBezit && X.huisBezit(m.naam));
+      tegelVlak(r, bezit ? "rgba(255,255,255,0.94)" : "rgba(246,248,242,0.9)",
+        bezit ? "#2e6b2a" : (muntenVan() >= m.prijs ? "rgba(52,90,44,0.45)" : "rgba(120,128,116,0.45)"));
+      tekstLinksPassend(m.titel, r.x + 12, r.y + r.h * 0.34, Math.min(15, Math.max(11, r.h * 0.30)), "#20401f", 700, r.b * 0.52);
+      var prijs = bezit ? "in huis" : (m.prijs + " munten");
+      tekstRechtsPassend(prijs, r.x + r.b - 12, r.y + r.h * 0.34, Math.min(14, Math.max(10, r.h * 0.28)),
+        bezit ? "#2e6b2a" : (muntenVan() >= m.prijs ? "#2e6b2a" : "#8a6a12"), 700, r.b * 0.42);
+      // De uitleg links uitgelijnd over hoogstens twee regels, zodat niets van het scherm loopt.
+      var uMaat = Math.min(11, Math.max(9, r.h * 0.20));
+      var uRegels = wikkelRegels(m.plek + " - " + m.uitleg, uMaat, 500, r.b - 24).regels.slice(0, 2);
+      var uY = r.y + r.h * 0.64;
+      for (var ur = 0; ur < uRegels.length; ur++) {
+        tekstLinksPassend(uRegels[ur], r.x + 12, uY + ur * (r.h * 0.22), uMaat, "#5a7755", 500, r.b - 24);
+      }
+    }
+    tekstPassend(AANRAAK ? "tik een meubel aan om het te kopen" : "Escape gaat terug naar huis",
+      DB / 2, DH - 12, 12, "#3c5a37", 500, DB - 16);
+  }
+  function koopOfKiesMeubel(m) {
+    var X = window.TammiExtra || {};
+    if (!m) { klinkt("tik"); return; }
+    if (X.huisBezit && X.huisBezit(m.naam)) { T.certBoodschap = m.titel + " staat al in huis."; klinkt("tik"); return; }
+    if (muntenVan() < m.prijs) { T.certBoodschap = "Te weinig munten voor " + m.titel + "."; klinkt("tik"); return; }
+    if (VOORTGANG && VOORTGANG.koopMeubel && VOORTGANG.koopMeubel(m.prijs)) {
+      if (X.zetMeubelGekocht) X.zetMeubelGekocht(m.naam);
+      T.certBoodschap = m.titel + " gekocht en neergezet!";
+      klinkt("munt");
+    } else { klinkt("tik"); }
+  }
+
+  // ---------------------------------------------------------------- vondstenkaart
+  function vondstenKaartVak() {
+    var marge = 16;
+    var top = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 6);
+    var kaartH = Math.round((DH - top - 20) * 0.58);
+    return { x: marge, y: top, b: DB - 2 * marge, h: kaartH };
+  }
+  function tekenBosKaartDecor(v) {
+    var bomenX = [0.15, 0.32, 0.55, 0.72, 0.88];
+    for (var i = 0; i < bomenX.length; i++) {
+      var bx = v.x + bomenX[i] * v.b, by = v.y + v.h * (0.16 + (i % 2) * 0.68);
+      s.fillStyle = "rgba(60,120,60,0.55)"; s.beginPath(); s.arc(bx, by, 9, 0, 7); s.fill();
+      s.fillStyle = "rgba(90,60,30,0.5)"; s.fillRect(bx - 1.5, by, 3, 8);
+    }
+    s.fillStyle = "rgba(120,180,220,0.5)";
+    s.beginPath(); s.ellipse(v.x + v.b * 0.5, v.y + v.h * 0.5, v.b * 0.16, v.h * 0.09, 0, 0, 7); s.fill();
+  }
+  function tekenSpeld(x, y, aantal) {
+    s.strokeStyle = "#6a4a12"; s.lineWidth = 2;
+    s.beginPath(); s.moveTo(x, y - 6); s.lineTo(x, y + 12); s.stroke();
+    s.fillStyle = aantal > 1 ? "#fff" : "#d23c3c";
+    s.beginPath(); s.arc(x, y - 9, 6, 0, 7); s.fill();
+    s.strokeStyle = "#b02a2a"; s.lineWidth = 1.2;
+    s.beginPath(); s.arc(x, y - 9, 6, 0, 7); s.stroke();
+    if (aantal > 1) tekst(String(aantal), x, y - 6, 8, "#b02a2a", 800, "center");
+  }
+  function vondstSamenvatting(p) {
+    var delen = [];
+    for (var k in p.soorten) if (Object.prototype.hasOwnProperty.call(p.soorten, k)) delen.push(k + " x" + p.soorten[k]);
+    var uit = delen.slice(0, 2).join(", ");
+    if (delen.length > 2) uit += ", +" + (delen.length - 2);
+    return uit;
+  }
+  function tekenVondstLijst(plekken, top, onder) {
+    if (plekken.length === 0) return;
+    var marge = 16, n = Math.min(plekken.length, 6);
+    var h = (onder - top) / Math.max(1, n);
+    for (var i = 0; i < n; i++) {
+      var p = plekken[i], ry = top + i * h;
+      s.fillStyle = "rgba(255,255,255,0.72)";
+      rond(DB / 2, ry + h / 2, DB / 2 - marge, h / 2 - 1, 7); s.fill();
+      tekstLinksPassend("Plek " + p.nr, marge + 10, ry + h * 0.5 + 4, Math.min(13, Math.max(10, h * 0.44)), "#20401f", 600, DB * 0.30);
+      tekstRechtsPassend(vondstSamenvatting(p), DB - marge - 10, ry + h * 0.5 + 4, Math.min(12, Math.max(9, h * 0.40)), "#2e6b2a", 600, DB * 0.58);
+    }
+    if (plekken.length > n) tekstPassend("en nog " + (plekken.length - n) + " plekken", DB / 2, Math.min(onder + 12, DH - 4), 10, "#3c5a37", 500, DB - 24);
+  }
+  function tekenVondstenkaart() {
+    var X = window.TammiExtra || {};
+    var plekken = (X.vondstPlekken ? X.vondstPlekken() : []);
+    var totaal = (X.vondsten ? X.vondsten().length : 0);
+    menuKop("Vondstenkaart", totaal + (totaal === 1 ? " vondst" : " vondsten") + " in het bos", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var v = vondstenKaartVak();
+    s.fillStyle = "rgba(176,212,156,0.92)";
+    rond(v.x + v.b / 2, v.y + v.h / 2, v.b / 2, v.h / 2, 16); s.fill();
+    s.strokeStyle = "rgba(52,90,44,0.5)"; s.lineWidth = 2;
+    rond(v.x + v.b / 2, v.y + v.h / 2, v.b / 2, v.h / 2, 16); s.stroke();
+    tekenBosKaartDecor(v);
+    if (plekken.length === 0) {
+      tekstGewikkeld("Hier komen je vondsten te staan. Graaf schatten op in het bos; elke plek krijgt dan een speld.",
+        v.x + v.b / 2, v.y + v.h / 2 - 8, 13, "#20401f", 600, v.b - 44, 18);
+    } else {
+      for (var i = 0; i < plekken.length; i++) {
+        var p = plekken[i];
+        var px = v.x + 16 + (p.x / 100) * (v.b - 32);
+        var py = v.y + 16 + (p.y / 100) * (v.h - 32);
+        tekenSpeld(px, py, p.aantal);
+      }
+    }
+    tekenVondstLijst(plekken, v.y + v.h + 8, DH - 18);
+    tekstPassend(AANRAAK ? "tik Terug om terug te gaan" : "Escape gaat terug", DB / 2, DH - 6, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- weerbericht
+  var WEER_BETEKENIS = {
+    droog: "je ziet goed en graaft rustig",
+    regen: "in de regen zie je minder ver",
+    mist: "in de mist zie je bijna niets",
+    sneeuw: "in de sneeuw glijd je eerder uit",
+    wind: "de wind duwt je een kant op"
+  };
+  function gevoelTekst(seiz, weer) {
+    var basis = seiz === "lente" ? "fris" : seiz === "zomer" ? "warm" : seiz === "herfst" ? "koel" : "koud";
+    if (weer === "regen") return "nat en " + basis;
+    if (weer === "sneeuw") return "koud en wit";
+    if (weer === "wind") return basis + " en waaierig";
+    if (weer === "mist") return basis + " en nevelig";
+    return basis + " en helder";
+  }
+  function weerVoorDag(offset) {
+    if (!REGELS || !REGELS.dagNummer || !REGELS.dagWeer) return "droog";
+    return REGELS.dagWeer(REGELS.dagNummer(Date.now()) + offset);
+  }
+  function tekenWeerIcoon(soort, x, y, maat) {
+    s.save(); s.translate(x, y);
+    if (soort === "droog") {
+      s.fillStyle = "#f3c53a"; s.beginPath(); s.arc(0, 0, maat * 0.6, 0, 7); s.fill();
+      s.strokeStyle = "#f3c53a"; s.lineWidth = 2;
+      for (var i = 0; i < 8; i++) { var a = i / 8 * Math.PI * 2;
+        s.beginPath(); s.moveTo(Math.cos(a) * maat * 0.72, Math.sin(a) * maat * 0.72);
+        s.lineTo(Math.cos(a) * maat, Math.sin(a) * maat); s.stroke(); }
+    } else if (soort === "wind") {
+      s.strokeStyle = "#9fc4e8"; s.lineWidth = 2.2;
+      for (var k = -1; k <= 1; k++) { s.beginPath(); s.moveTo(-maat, k * maat * 0.5);
+        s.quadraticCurveTo(maat * 0.3, k * maat * 0.5 - maat * 0.4, maat, k * maat * 0.5); s.stroke(); }
+    } else {
+      // wolk met regen, sneeuw of mist
+      s.fillStyle = "#c8d2dc"; s.beginPath(); s.arc(-maat * 0.3, 0, maat * 0.45, 0, 7); s.fill();
+      s.beginPath(); s.arc(maat * 0.25, -maat * 0.1, maat * 0.5, 0, 7); s.fill();
+      s.beginPath(); s.arc(0, maat * 0.1, maat * 0.42, 0, 7); s.fill();
+      if (soort === "regen") { s.strokeStyle = "#6ea3d8"; s.lineWidth = 1.6;
+        for (var r = -1; r <= 1; r++) { s.beginPath(); s.moveTo(r * maat * 0.34, maat * 0.4); s.lineTo(r * maat * 0.34 - 2, maat * 0.75); s.stroke(); } }
+      else if (soort === "sneeuw") { s.fillStyle = "#eef4ff";
+        for (var sn = -1; sn <= 1; sn++) { s.beginPath(); s.arc(sn * maat * 0.34, maat * 0.55, 2, 0, 7); s.fill(); } }
+      else { s.strokeStyle = "#d8ded8"; s.lineWidth = 1.6;
+        for (var m2 = -1; m2 <= 1; m2++) { s.beginPath(); s.moveTo(-maat * 0.5, maat * (0.35 + m2 * 0.2));
+          s.lineTo(maat * 0.5, maat * (0.35 + m2 * 0.2)); s.stroke(); } }
+    }
+    s.restore();
+  }
+  function tekenWeer() {
+    var seiz = (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+    var weer = T.dagWeer || "droog";
+    menuKop("Weerbericht", "het is " + seiz + " in het bos", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var top = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 6);
+    var kaartH = Math.round((DH - top) * 0.32);
+    s.fillStyle = "rgba(255,255,255,0.92)";
+    rond(DB / 2, top + kaartH / 2, DB / 2 - 16, kaartH / 2, 16); s.fill();
+    tekenWeerIcoon(weer, 48, top + kaartH * 0.42, 22);
+    tekstLinksPassend("Vandaag in het bos", 84, top + kaartH * 0.26, 14, "#3c5a37", 600, DB * 0.5);
+    tekstLinksPassend(weer, 84, top + kaartH * 0.55, 24, "#20401f", 800, DB * 0.5);
+    tekstLinksPassend("zo voelt het: " + gevoelTekst(seiz, weer), 84, top + kaartH * 0.82, 12, "#5a7755", 500, DB * 0.6);
+    var betY = top + kaartH + 20;
+    tekstPassend("Wat het betekent: " + WEER_BETEKENIS[weer], DB / 2, betY + 12, 13, "#2e6b2a", 600, DB - 30);
+    var ftop = betY + 30;
+    var labels = ["morgen", "overmorgen", "over drie dagen"];
+    var fh = Math.min(48, (DH - ftop - 16) / 3 - 6);
+    for (var i = 0; i < 3; i++) {
+      var w = weerVoorDag(i + 1), ry = ftop + i * (fh + 6);
+      s.fillStyle = "rgba(255,255,255,0.72)";
+      rond(DB / 2, ry + fh / 2, DB / 2 - 16, fh / 2 - 1, 10); s.fill();
+      tekenWeerIcoon(w, 40, ry + fh / 2, Math.min(fh * 0.32, 15));
+      tekstLinksPassend(labels[i] + ": " + w, 66, ry + fh * 0.42, Math.min(14, Math.max(11, fh * 0.30)), "#20401f", 700, DB * 0.52);
+      tekstLinksPassend(WEER_BETEKENIS[w], 66, ry + fh * 0.78, Math.min(11, Math.max(9, fh * 0.23)), "#5a7755", 500, DB - 80);
+    }
+    tekstPassend(AANRAAK ? "tik Terug om terug te gaan" : "Escape gaat terug", DB / 2, DH - 8, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- boekenplank
+  function boekenTegels(boeken) {
+    var gevonden = boeken.filter(function (b) { return b.gevonden; });
+    var marge = 16, gat = 8, kol = 4;
+    var top = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 6);
+    var onder = DH - 26;
+    var b = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var rijen = Math.max(1, Math.ceil(gevonden.length / kol));
+    var h = Math.min(b * 1.7, (onder - top - (rijen - 1) * gat) / rijen);
+    var uit = [];
+    for (var i = 0; i < gevonden.length; i++) {
+      var kx = marge + (i % kol) * (b + gat), ky = top + Math.floor(i / kol) * (h + gat);
+      uit.push({ boek: gevonden[i], x: kx, y: ky, b: b, h: h, cx: kx + b / 2, cy: ky + h / 2 });
+    }
+    return uit;
+  }
+  function openBoek(bk) {
+    var X = window.TammiExtra || {};
+    if (!bk || !bk.gevonden) { klinkt("tik"); return; }
+    var sc = (bk.scenes && bk.scenes.length) ? bk.scenes : [bk.tekst || ""];
+    T.boekOpen = { boek: true, titel: bk.titel, scenes: sc, i: 0 };
+    if (X.markeerBoekGelezen) X.markeerBoekGelezen(bk.id);
+    klinkt("tik");
+  }
+  function volgendeBoekBlad() {
+    if (!T.boekOpen) return;
+    var sc = T.boekOpen.scenes || [];
+    if (T.boekOpen.i < sc.length - 1) T.boekOpen.i++;
+    else T.boekOpen = null;
+    klinkt("tik");
+  }
+  function tekenBoeken() {
+    var X = window.TammiExtra || {};
+    var boeken = (X.boekenLijst ? X.boekenLijst() : []);
+    var gelezen = (X.boekenGelezen ? X.boekenGelezen() : []);
+    var gevonden = boeken.filter(function (b) { return b.gevonden; });
+    menuKop("Boekenplank", gelezen.length + " van " + boeken.length + " gelezen", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    if (gevonden.length === 0) {
+      tekstGewikkeld("Je boekenplank is nog leeg. Speel missies, vind een brief en lees de verhalen van het bos; ze komen hier allemaal te staan.",
+        DB / 2, DH * 0.46, 14, "#20401f", 600, DB - 60, 20);
+      tekstPassend(AANRAAK ? "tik Terug om terug te gaan" : "Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+      if (T.boekOpen) tekenVerhaalPopup(T.boekOpen);
+      return;
+    }
+    var tegels = boekenTegels(boeken);
+    var kleuren = ["#8b5a2b", "#a0522d", "#6b7a3a", "#4a6e8a", "#8a4a6a", "#7a6a2a"];
+    for (var i = 0; i < tegels.length; i++) {
+      var t = tegels[i], bk = t.boek;
+      var isGelezen = gelezen.indexOf(bk.id) >= 0;
+      s.fillStyle = kleuren[i % kleuren.length];
+      rond(t.cx, t.cy, t.b / 2, t.h / 2, 4); s.fill();
+      s.strokeStyle = "rgba(40,30,15,0.5)"; s.lineWidth = 1.5;
+      rond(t.cx, t.cy, t.b / 2, t.h / 2, 4); s.stroke();
+      s.strokeStyle = "rgba(233,169,60,0.8)"; s.lineWidth = 1.5;
+      s.beginPath(); s.moveTo(t.x + 4, t.y + t.h * 0.14); s.lineTo(t.x + t.b - 4, t.y + t.h * 0.14); s.stroke();
+      var regelH = Math.max(9, Math.min(11, t.b * 0.16));
+      tekstGewikkeld(bk.titel, t.cx, t.y + t.h * 0.42, Math.min(11, Math.max(8, t.b * 0.15)), "#fff6dc", 700, t.b - 10, regelH);
+      if (isGelezen) tekenVink(t.x + t.b - 10, t.y + t.h - 12, 8, "#fff6dc");
+      else tekst("nieuw", t.cx, t.y + t.h - 8, 8, "rgba(255,246,220,0.85)", 600, "center");
+    }
+    tekstPassend(AANRAAK ? "tik een boek aan om te lezen" : "Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    if (T.boekOpen) {
+      var sc = T.boekOpen.scenes || [], i2 = T.boekOpen.i | 0;
+      var laatste = i2 >= sc.length - 1;
+      tekenVerhaalPopup({ soort: "scene", boek: true,
+        titel: T.boekOpen.titel + (sc.length > 1 ? " (" + (i2 + 1) + "/" + sc.length + ")" : ""),
+        tekst: sc[i2] || "", laatste: laatste });
+    }
   }
 
   // ---------------------------------------------------------------- bos-tuin
@@ -5299,12 +5748,18 @@
           T.gedaan++;
           // Bijhouden in schattenboek
           if (window.TammiExtra && window.TammiExtra.schatGevonden) window.TammiExtra.schatGevonden(doel.soort | 0);
+          // De plek van de vondst bewaren voor de vondstenkaart.
+          if (window.TammiExtra && window.TammiExtra.voegVondst) {
+            var sN = (window.TammiExtra.SCHAT_SOORTEN || [])[doel.soort | 0] || "schat";
+            window.TammiExtra.voegVondst(doel.x, doel.y, T.wereld.b, T.wereld.h, sN);
+          }
           // Fossielen: bij het graven van een schat is er een kans van één op tien
           // op een fossiel. Welk type is willekeurig maar eerlijk verdeeld.
           if (window.TammiExtra && window.TammiExtra.FOSSIELEN && window.TammiExtra.voegFossielToe && Math.random() < 1 / 10) {
             var fLijst = window.TammiExtra.FOSSIELEN;
             var fNaam = fLijst[Math.floor(Math.random() * fLijst.length)];
             window.TammiExtra.voegFossielToe(fNaam);
+            if (window.TammiExtra.voegVondst) window.TammiExtra.voegVondst(doel.x, doel.y, T.wereld.b, T.wereld.h, "fossiel " + fNaam);
             meldKort("Fossiel gevonden: " + fNaam + "!");
           }
           // Combinatieketen: schatten snel achter elkaar vinden geeft een ketenbonus.
@@ -5717,6 +6172,47 @@
         }
         return;
       }
+      if (inTegel(thuisInrichtenKnop(), p)) { klinkt("tik"); T.certBoodschap = ""; T.stand = "inrichten"; return; }
+      // Tik op een plek: de lamp gaat aan of uit, de rest opent de inrichtlijst.
+      var htegels = huisKamerTegels();
+      var Xth = window.TammiExtra || {};
+      for (var hti = 0; hti < htegels.length; hti++) {
+        if (!inTegel(htegels[hti], p)) continue;
+        var hnaam = htegels[hti].naam;
+        if (hnaam === "lamp" && Xth.huisBezit && Xth.huisBezit("lamp")) {
+          if (Xth.zetLamp) Xth.zetLamp(!(Xth.lampAan && Xth.lampAan()));
+          klinkt("tik"); return;
+        }
+        if (hnaam === "bed" || hnaam === "kast") { klinkt("tik"); return; }
+        klinkt("tik"); T.certBoodschap = ""; T.stand = "inrichten"; return;
+      }
+      return;
+    }
+    if (T.stand === "inrichten") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.certBoodschap = ""; T.stand = "thuis"; return; }
+      var irij = inrichtRijen();
+      for (var iri = 0; iri < irij.length; iri++) {
+        if (inTegel(irij[iri], p)) { koopOfKiesMeubel(irij[iri].meubel); return; }
+      }
+      return;
+    }
+    if (T.stand === "vondstenkaart") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      return;
+    }
+    if (T.stand === "weer") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      return;
+    }
+    if (T.stand === "boeken") {
+      if (T.boekOpen) { volgendeBoekBlad(); return; }
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      var Xbk = window.TammiExtra || {};
+      var bks = (Xbk.boekenLijst ? Xbk.boekenLijst() : []);
+      var bt = boekenTegels(bks);
+      for (var bti = 0; bti < bt.length; bti++) {
+        if (inTegel(bt[bti], p)) { openBoek(bt[bti].boek); return; }
+      }
       return;
     }
     if (T.stand === "tuin") {
@@ -5842,6 +6338,7 @@
         if (afstand(vp2.x - cxv, vp2.y - cyv, p.x, p.y) < 30) {
           var vn2 = (window.TammiExtra && window.TammiExtra.VLINDERS) ? window.TammiExtra.VLINDERS[T.vlinders[vbi].soort] : "vlinder";
           if (window.TammiExtra && window.TammiExtra.voegVlinderToe) window.TammiExtra.voegVlinderToe(vn2);
+          if (window.TammiExtra && window.TammiExtra.voegVondst) window.TammiExtra.voegVondst(vp2.x, vp2.y, T.wereld.b, T.wereld.h, "vlinder " + vn2);
           meldKort("Vlinder gevangen: " + vn2);
           klinkt("vondst");
           T.vlinders.splice(vbi, 1);

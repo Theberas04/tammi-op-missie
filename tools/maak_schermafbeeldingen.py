@@ -61,9 +61,17 @@ SCHERMEN = [
     ("11-trofeeen", "trofeeen", None),
     ("12-thuis", "thuis", None),
     ("12b-thuis-gevuld", "thuis", "thuisvol"),
+    ("12c-thuis-ingericht", "thuis", "thuisinricht"),
+    ("12d-inrichten", "inrichten", "inrichtenrijk"),
     ("13-tuin", "tuin", None),
     ("14-kleurplaten", "kleurplaten", None),
     ("15-meer", "meer", None),
+    ("15b-vondstenkaart", "vondstenkaart", "vondsten"),
+    ("15c-vondstenkaart-leeg", "vondstenkaart", "vondstenleeg"),
+    ("15d-weer", "weer", None),
+    ("15e-boeken", "boeken", "boeken"),
+    ("15f-boeken-lezen", "boeken", "boekenlezen"),
+    ("15g-boeken-leeg", "boeken", "boekenleeg"),
     ("16-spelen", "spelen", None),
     # Als laatste: de seizoenen van de tuin (die zetten het seizoen tijdelijk vast).
     ("17-tuin-planten", "tuin", "tuinplanten"),
@@ -101,6 +109,45 @@ ZET = {
                  " ['ammoniet','belemniet','haaientand','trilobiet'].forEach(function (n) { E.voegFossielToe(n); });"
                  " ['citroenvlinder','dagpauwoog','atalanta','kleine vos','koolwitje'].forEach(function (n) { E.voegVlinderToe(n); });"
                  " for (var w = 0; w < 11; w++) E.voegWoordstempelToe(w);"),
+    "thuisinricht": ("T.stand='thuis'; var E = window.TammiExtra;"
+                 " ['raam','kachel','lamp','poef','deurmat','prikbord'].forEach(function (n) { E.zetMeubelGekocht(n); });"
+                 " E.zetLamp(true);"
+                 " for (var i = 0; i < 9; i++) E.voegKaartfragmentToe(i);"
+                 " ['ammoniet','belemniet','haaientand','trilobiet'].forEach(function (n) { E.voegFossielToe(n); });"
+                 " ['citroenvlinder','dagpauwoog','atalanta'].forEach(function (n) { E.voegVlinderToe(n); });"
+                 " for (var w = 0; w < 13; w++) E.voegWoordstempelToe(w);"),
+    "inrichtenrijk": ("try { localStorage.removeItem('tammi.huis'); } catch (e) {} T.stand='inrichten'; var E = window.TammiExtra;"
+                 " E.zetMeubelGekocht('raam'); E.zetMeubelGekocht('deurmat');"
+                 " if (window.TammiVoortgang && window.TammiVoortgang.zetMunten) window.TammiVoortgang.zetMunten(9000);"),
+    "vondsten": ("T.stand='vondstenkaart'; var E = window.TammiExtra;"
+                 " [[20,30,'bot'],[22,33,'bot'],[24,31,'fossiel ammoniet'],[62,24,'bal'],[70,72,'speelgoed'],"
+                 "  [68,74,'vlinder citroenvlinder'],[14,74,'bot'],[45,50,'bot'],[47,53,'bot'],[46,51,'bot']]"
+                 ".forEach(function (p) { E.voegVondst(p[0], p[1], 100, 100, p[2]); });"),
+    "boeken": ("T.stand='boeken'; var E = window.TammiExtra;"
+                 " E.markeerVerhaalGezien('tammi.verhaal.kikkerprins', 0);"
+                 " E.markeerVerhaalGezien('tammi.verhaal.kikkerprins', 1);"
+                 " E.markeerVerhaalGezien('tammi.verhaal.droom', 0);"
+                 " E.markeerVerhaalGezien('tammi.verhaal.pup', 0);"
+                 " E.markeerVerhaalGezien('tammi.verhaal.beuk', 0);"
+                 " E.markeerBriefGezien(249);"
+                 " E.markeerBoekGelezen('verhaal-tammi.verhaal.kikkerprins');"
+                 " E.markeerBoekGelezen('brief-249');"),
+    "boekenlezen": ("T.stand='boeken'; var E = window.TammiExtra;"
+                 " E.markeerVerhaalGezien('tammi.verhaal.kikkerprins', 0);"
+                 " E.markeerVerhaalGezien('tammi.verhaal.kikkerprins', 1);"
+                 " E.markeerVerhaalGezien('tammi.verhaal.kikkerprins', 2);"
+                 " E.markeerBoekGelezen('verhaal-tammi.verhaal.kikkerprins');"
+                 " T.boekOpen={boek:true, titel:'De kikkerprins', i:0, scenes:["
+                 "  'Bij de oude plas zat een kikker. Elke keer als Tammi voorbij kwam, sprong hij een stukje mee. Hij leek iets te willen zeggen.',"
+                 "  'De kikker zat nu elke dag op dezelfde steen. Tammi blafte vriendelijk en de kikker knikte terug. Een kikker die knikt, dat is niet gewoon.',"
+                 "  'De kikker wees met zijn poot naar een eik vol mos. Daar, leek hij te zeggen. Tammi snuffelde en vond een klein gouden kroontje.']};"),
+    "vondstenleeg": ("try { localStorage.removeItem('tammi.vondsten'); } catch (e) {} T.stand='vondstenkaart';"),
+    "boekenleeg": ("try { localStorage.removeItem('tammi.brieven-gezien');"
+                 " localStorage.removeItem('tammi.boeken-gelezen');"
+                 " for (var i = localStorage.length - 1; i >= 0; i--) {"
+                 "  var k = localStorage.key(i);"
+                 "  if (k && k.indexOf('tammi.verhaal.') === 0) localStorage.removeItem(k);"
+                 " } } catch (e) {} T.stand='boeken';"),
     # De tuin met planten in verschillende groeistadia, en per seizoen.
     "tuinplanten": TUIN_PLANTEN,
     "tuinlente": "window.TammiExtra.seizoenNu = function () { return 'lente'; }; " + TUIN_PLANTEN,
@@ -192,7 +239,7 @@ def main():
         zet = ZET.get(toestand or "", f"T.stand='{stand}';") if toestand else f"T.stand='{stand}';"
         b.js("window.__fouten = [];")
         b.js("(() => { const T = window.TammiOpname.stand(); T.briefPopup = null;"
-             " T.verhaalWacht = null; T.reeksTrofee = 0; " + zet + " return T.stand; })()")
+             " T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; " + zet + " return T.stand; })()")
         b.wacht(0.45)
         pad = os.path.join(uitmap, naam + ".png")
         b.schermafbeelding(pad)

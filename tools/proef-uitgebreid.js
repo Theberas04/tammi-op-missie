@@ -173,7 +173,7 @@ function laadSpel(winB, winH, opslagBegin) {
       teksten = [];
       const T = op.stand();
       T.stand = stand;
-      T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.oorkonde = null;
+      T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.oorkonde = null; T.boekOpen = null;
       if (zet) zet(T);
       if (rAF) rAF(Date.now());
       return teksten.slice();
@@ -214,6 +214,8 @@ function standen() {
     { naam: "dagboek" }, { naam: "medailles" }, { naam: "schattenboek" }, { naam: "kaart" },
     { naam: "sterrenkaart" }, { naam: "agenda" }, { naam: "bieb" }, { naam: "fossielen" },
     { naam: "vlinders" }, { naam: "training" }, { naam: "thuis" }, { naam: "tuin" },
+    { naam: "inrichten" }, { naam: "vondstenkaart" }, { naam: "weer" }, { naam: "boeken" },
+    { naam: "boeken-lezen", zet: (T) => { T.stand = "boeken"; T.boekOpen = { boek: true, titel: "De kikkerprins", scenes: ["Bij de oude plas zat een kikker. Elke keer als Tammi voorbij kwam, sprong hij een stukje mee. Hij leek iets te willen zeggen."], i: 0 }; } },
     { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
     { naam: "certificaat" }, { naam: "intro" }, { naam: "afgelopen" }, { naam: "spelen" },
     { naam: "gehaald", zet: (T) => { T.stand = "gehaald"; T.schatten = 12; T.totaal = 25; T.score = 4000; T.gedaan = 25; } },
@@ -321,7 +323,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
   const BEKENDE_STANDEN = new Set(["start", "missies", "spelen", "gehaald", "kast", "stats", "dagboek",
     "medailles", "schattenboek", "intro", "kaart", "sterrenkaart", "agenda", "bieb", "fossielen",
     "vlinders", "training", "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records",
-    "certificaat", "afgelopen"]);
+    "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken"]);
   const TOETSEN = ["escape", "enter", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "1", "2", "7"];
   const spel = laadSpel(412, 915);
   const EB = doekB, EH = doekH;
@@ -346,7 +348,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
         }
         // Terug naar de te testen toestand voor de volgende tik.
         T.stand = st.naam;
-        T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0;
+        T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null;
         if (st.zet) st.zet(T);
       }
     }
