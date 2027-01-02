@@ -496,6 +496,7 @@
     menuSleep: null,       // touch-sleep voor scrollen
     menuTik: null,         // rij die op pointerup geopend wordt (tik, geen veeg)
     meerCursor: 0,         // welke rij op het 'Meer'-scherm onder de hand ligt
+    medaillePagina: 0,     // welke bladzijde van de medaillemuur je bekijkt
     // --- ronde 2: spelmechanieken ---
     dagWeer: "droog",      // het weer van vandaag (laag over het thema-again)
     honger: 0,             // 0 (vol) tot 100 (rammelend)
@@ -573,6 +574,8 @@
     }
     if (T.stand === "medailles") {
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+      if (k === "arrowleft" || k === "a") { T.medaillePagina = Math.max(0, T.medaillePagina - 1); return; }
+      if (k === "arrowright" || k === "d") { T.medaillePagina = Math.min(medaillePaginas() - 1, T.medaillePagina + 1); return; }
       if (k === "enter" || e.key === " ") { zoekSterren(); return; }
     }
     if (T.stand === "kast") {
@@ -3081,10 +3084,36 @@
     return { x: DB - Math.max(10, Math.round(DB * 0.035)) - maat,
       y: boven + (hoog - maat) / 2, b: maat, h: maat };
   }
+  // De medaillemuur gaat over bladzijden: twaalf per keer (drie kolommen van vier),
+  // zodat elke medaille groot genoeg is om de naam eronder te kunnen lezen.
+  var MEDAILLES_PER_PAGINA = 12;
+  function medaillePaginas() {
+    var aantal = (VOORTGANG && VOORTGANG.medaillesTotaal) ? VOORTGANG.medaillesTotaal() : 0;
+    return Math.max(1, Math.ceil(aantal / MEDAILLES_PER_PAGINA));
+  }
   function medailleTegels() {
     var aantal = (VOORTGANG && VOORTGANG.medaillesTotaal) ? VOORTGANG.medaillesTotaal() : 0;
     if (!aantal) return [];
-    return raster(aantal, 3, Math.round(DH * 0.215), Math.round(DH * 0.93));
+    var perPagina = MEDAILLES_PER_PAGINA;
+    var pagina = Math.max(0, Math.min(medaillePaginas() - 1, T.medaillePagina | 0));
+    var eerste = pagina * perPagina;
+    var opDezePagina = Math.max(0, Math.min(perPagina, aantal - eerste));
+    if (!opDezePagina) return [];
+    // Het rooster begint onder de knoppen en houdt onderaan ruimte vrij voor de
+    // bladzijdeknoppen.
+    var boven = Math.max(rasterBoven(), terugKnop().y + terugKnop().h + 10);
+    var onder = DH - 72;
+    var tegels = raster(opDezePagina, 3, boven, onder);
+    for (var i = 0; i < tegels.length; i++) tegels[i].nr = eerste + i;
+    return tegels;
+  }
+  function medaillePaginaKnoppen() {
+    var h = 30, y = DH - 62;
+    var b = Math.min(110, Math.round(DB * 0.30));
+    return {
+      vorige: { x: 12, y: y, b: b, h: h },
+      volgende: { x: DB - 12 - b, y: y, b: b, h: h }
+    };
   }
   function medailleLijst() {
     return (VOORTGANG && VOORTGANG.medailleLijst) ? VOORTGANG.medailleLijst() : [];
@@ -3126,26 +3155,53 @@
     var lijst = medailleLijst();
     var gehaald = 0;
     for (var i = 0; i < lijst.length; i++) if (lijst[i].gehaald) gehaald++;
-    menuKop("Tammi's medailles", gehaald + " van " + lijst.length + " gehaald", T.kiesHoofdstuk);
+    var paginas = medaillePaginas();
+    var pagina = Math.max(0, Math.min(paginas - 1, T.medaillePagina | 0));
+    T.medaillePagina = pagina;
+    menuKop("Tammi's medailles", gehaald + " van " + lijst.length + " gehaald"
+      + (paginas > 1 ? "  .  bladzijde " + (pagina + 1) + " van " + paginas : ""), T.kiesHoofdstuk);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
     if (missieMetMinstesSterren() >= 0) {
       knopVlak(sterrenJachtKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "sterren zoeken");
     }
 
     var tegels = medailleTegels();
-    for (var j = 0; j < tegels.length && j < lijst.length; j++) {
-      var t = tegels[j], m = lijst[j];
+    for (var j = 0; j < tegels.length; j++) {
+      var t = tegels[j], m = lijst[t.nr];
+      if (!m) continue;
       var mx = t.x + t.b / 2;
-      var maat = Math.min(t.b * 0.30, t.h * 0.26, 22);
-      tekenMedaille(mx, t.y + maat + 6, maat, m.gehaald);
-      tekstPassend(m.titel, mx, t.y + maat * 2 + 20, Math.min(11, maat * 0.62),
-        m.gehaald ? "#20401f" : "#5c6a58", m.gehaald ? 700 : 500, t.b - 4);
-      if (t.h > 78) {
-        tekstPassend(m.uitleg, mx, t.y + maat * 2 + 34, 9, "#5a7755", 500, t.b - 4);
+      // De uitleg past vaak niet op één regel bij deze tegelbreedte; hij gaat over
+      // hoogstens twee regels. De maat van de medaille volgt uit wat er overblijft.
+      var uMaat = 10;
+      var uRegels = wikkelRegels(m.uitleg || "", uMaat, 500, t.b - 8).regels.slice(0, 2);
+      var regelsH = uRegels.length * 13;
+      var tekstH = 16 + regelsH;                    // titel + de uitlegregels
+      var maat = Math.min(t.b * 0.34, Math.max(9, (t.h - tekstH - 12) / 2), 40);
+      var my = t.y + 4 + maat;
+      tekenMedaille(mx, my, maat, m.gehaald);
+      // Van onderaf opbouwen, zodat de titel en de uitleg altijd binnen de tegel vallen.
+      var onderkant = t.y + t.h - 6;
+      for (var ur = uRegels.length - 1; ur >= 0; ur--) {
+        tekstPassend(uRegels[ur], mx, onderkant, uMaat, "#5a7755", 500, t.b - 8);
+        onderkant -= 13;
       }
+      tekstPassend(m.titel, mx, onderkant - 2, Math.min(13, Math.max(9, maat * 0.46)),
+        m.gehaald ? "#20401f" : "#5c6a58", m.gehaald ? 700 : 500, t.b - 4);
+    }
+    if (!lijst.length) {
+      tekstPassend("Nog geen medailles.", DB / 2, DH / 2, 14, "#3c5a37", 600, DB - 30);
     }
 
-    tekstPassend(AANRAAK ? "speel door om ze allemaal te halen" : "Escape gaat terug",
+    // Bladzijdeknoppen onderaan.
+    if (paginas > 1) {
+      var pk = medaillePaginaKnoppen();
+      knopVlak(pk.vorige, pagina > 0 ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.45)",
+        pagina > 0 ? "#2e6b2a" : "#9aa694", "< vorige");
+      knopVlak(pk.volgende, pagina < paginas - 1 ? "rgba(255,255,255,0.88)" : "rgba(255,255,255,0.45)",
+        pagina < paginas - 1 ? "#2e6b2a" : "#9aa694", "volgende >");
+    }
+
+    tekstPassend(AANRAAK ? "speel door om ze allemaal te halen" : "pijltjes bladeren, Escape gaat terug",
       DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
   }
 
@@ -5414,7 +5470,7 @@
         }
       }
       if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0 &&
-          inTegel(medailleKnop(), p)) { klinkt("tik"); T.stand = "medailles"; return; }
+          inTegel(medailleKnop(), p)) { klinkt("tik"); T.medaillePagina = 0; T.stand = "medailles"; return; }
       // Scroll registreren als de aanraak in het scrollvenster valt
       if (p.y >= menuRijBoven() && p.y <= menuRijOnder()) {
         T.menuSleep = { y: p.y, start: T.menuScroll, bewogen: false };
@@ -5431,6 +5487,11 @@
     if (T.stand === "medailles") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       if (missieMetMinstesSterren() >= 0 && inTegel(sterrenJachtKnop(), p)) { zoekSterren(); return; }
+      if (medaillePaginas() > 1) {
+        var pk2 = medaillePaginaKnoppen();
+        if (inTegel(pk2.vorige, p)) { klinkt("tik"); T.medaillePagina = Math.max(0, T.medaillePagina - 1); return; }
+        if (inTegel(pk2.volgende, p)) { klinkt("tik"); T.medaillePagina = Math.min(medaillePaginas() - 1, T.medaillePagina + 1); return; }
+      }
       return;
     }
     if (T.stand === "meer") {

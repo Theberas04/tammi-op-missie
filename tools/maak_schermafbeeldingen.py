@@ -56,6 +56,8 @@ SCHERMEN = [
     ("08-keuze", "gehaald", "keuze"),
     ("09-droom", "gehaald", "droom"),
     ("10-medailles", "medailles", None),
+    ("10b-medailles-blz2", "medailles", "medailles2"),
+    ("10c-medailles-laatste", "medailles", "medailleslaatste"),
     ("11-trofeeen", "trofeeen", None),
     ("12-thuis", "thuis", None),
     ("13-tuin", "tuin", None),
@@ -78,6 +80,8 @@ ZET = {
     "droom": ("T.stand='gehaald'; T.verhaalWacht=[{soort:'droom', titel:'Tammi\\'s droom', "
               "tekst:'In de droom gaf de maan licht en de sterren fluisterden namen van plekken die "
               "Tammi nog moest vinden.'}];"),
+    "medailles2": "T.stand='medailles'; T.medaillePagina=1;",
+    "medailleslaatste": "T.stand='medailles'; T.medaillePagina=99;",
 }
 
 

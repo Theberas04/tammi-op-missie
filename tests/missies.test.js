@@ -856,6 +856,33 @@ test("de indeling van elk scherm klopt op elk schermformaat", () => {
   assert.ok(uit.includes("Alles in orde"), "de indelingcontrole meldt een probleem:\n" + uit);
 });
 
+test("de medaillemuur gaat over bladzijden met grotere medailles", () => {
+  // Tom vroeg de medailles over meer bladzijden te verdelen en groter te maken.
+  assert.ok(SPEL.includes("MEDAILLES_PER_PAGINA"), "het aantal medailles per bladzijde hoort vast te liggen");
+  assert.ok(SPEL.includes("function medaillePaginas"), "er hoort een berekening van het aantal bladzijden te zijn");
+  assert.ok(SPEL.includes("function medaillePaginaKnoppen"), "er horen bladzijdeknoppen te zijn");
+  assert.ok(SPEL.includes("T.medaillePagina"), "de gekozen bladzijde hoort bewaard te worden");
+  // De bladzijdeknoppen en de pijltjestoetsen horen te werken.
+  assert.ok(SPEL.includes("T.medaillePagina - 1") && SPEL.includes("T.medaillePagina + 1"),
+    "vooruit en terug horen allebei te kunnen");
+  assert.ok(SPEL.includes('k === "arrowleft"') && SPEL.includes('k === "arrowright"'),
+    "de pijltjestoetsen horen te bladeren");
+  // En de medaille is groter dan de oude bovengrens van 22 punten.
+  assert.ok(!/Math\.min\(t\.b \* 0\.30, t\.h \* 0\.26, 22\)/.test(SPEL),
+    "de oude, te kleine maat hoort weg te zijn");
+  const maatRegel = /var maat = Math\.min\(t\.b \* 0\.34, Math\.max\(9, \(t\.h - tekstH - 12\) \/ 2\), 40\)/;
+  assert.ok(maatRegel.test(SPEL),
+    "de medaille hoort groter getekend te worden, met een bovengrens van 40");
+  // De uitleg loopt bij deze tegelbreedte niet op één regel en hoort dus gewikkeld
+  // te worden, anders loopt hij in de buurtegel.
+  assert.ok(SPEL.includes("wikkelRegels(m.uitleg"), "de uitleg van een medaille hoort gewikkeld te worden");
+  // Twaalf per bladzijde: drie kolommen van vier.
+  assert.ok(/MEDAILLES_PER_PAGINA = 12/.test(SPEL), "er horen twaalf medailles per bladzijde te zijn");
+  // En bij het openen begin je op de eerste bladzijde.
+  assert.ok(SPEL.includes('T.medaillePagina = 0; T.stand = "medailles"'),
+    "bij het openen hoort de eerste bladzijde te staan");
+});
+
 test("een fout in het tekenen mag de tekenlus niet stilzetten", () => {
   // Zonder vangnet stopt de lus voorgoed zodra er één fout optreedt: het doek
   // blijft leeg en er komt nooit meer een beeld. Dat is precies wat er gebeurde

@@ -219,6 +219,9 @@ function standen() {
     { naam: "gehaald", zet: (T) => { T.stand = "gehaald"; T.schatten = 12; T.totaal = 25; T.score = 4000; T.gedaan = 25; } },
     { naam: "gehaald+brief", zet: (T) => { T.stand = "gehaald"; T.briefPopup = { tekst: "Lieve Tammi, ik weet wie jij bent. Ik heb lang op je gewacht. Zoek me op bij de oudste boom. - Een vriend." }; } },
     { naam: "gehaald+verhaal", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "scene", titel: "De gevallen beuk", tekst: "Een oude beuk was over het pad gevallen, omgevallen in de storm van gisteren. Tammi kroop eronderdoor om te kijken wat er lag en vond een spoor in het natte mos." }]; } },
+    { naam: "medailles", zet: (T) => { T.stand = "medailles"; T.medaillePagina = 0; } },
+    { naam: "medailles-blz2", zet: (T) => { T.stand = "medailles"; T.medaillePagina = 1; } },
+    { naam: "medailles-laatste", zet: (T) => { T.stand = "medailles"; T.medaillePagina = 99; } },
     { naam: "gehaald+keuze", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "tweedeling", titel: "De tweedeling", vraag: "De vos biedt aan zijn geheime plekken te delen. Wat doet Tammi?", opties: [{ label: "vertrouw de vos" }, { label: "blijf op je hoede" }] }]; } },
     { naam: "gehaald+droom", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "droom", titel: "Tammi's droom", tekst: "In de droom gaf de maan licht en de sterren fluisterden namen van plekken die Tammi nog moest vinden." }]; } },
     { naam: "spelen+kaart", zet: (T) => { T.stand = "spelen"; T.kaartOpen = true; } }
