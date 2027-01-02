@@ -2541,3 +2541,111 @@ test("de nieuwe geluidjes bestaan in de synthesizer (geen bestanden)", () => {
   assert.ok(SPEL.includes("GELUID.puf"), "het spel hoort het hijgen af te spelen");
   assert.ok(SPEL.includes("GELUID.knetter"), "het spel hoort het vuurgeknetter af te spelen");
 });
+
+// ---------------------------------------------------------------- ronde 15: de zes nieuwe sfeerdetails (v4.8)
+
+test("een vlinder landt alleen op Tammi's neus in de lente of zomer, bij bloemen en als ze stil staat", () => {
+  assert.strictEqual(REGELS.vlinderLandt("zomer", 5, true), true,
+    "zomer, bij bloemen en een paar tellen stil: de vlinder landt");
+  assert.strictEqual(REGELS.vlinderLandt("lente", 4, true), true, "in de lente net zo goed");
+  assert.strictEqual(REGELS.vlinderLandt("zomer", 3, true), false, "nog te kort stil: hij wacht");
+  assert.strictEqual(REGELS.vlinderLandt("zomer", 5, false), false, "zonder bloemen komt er geen vlinder");
+  for (const s of ["herfst", "winter"]) {
+    assert.strictEqual(REGELS.vlinderLandt(s, 9, true), false, `in de ${s} geen vlinder op de neus`);
+  }
+  assert.strictEqual(REGELS.vlinderLandt("zomer", -1, true), false, "een onmogelijke tijd telt niet");
+  assert.ok(REGELS.VLINDER_STIL > 0, "Tammi moet echt even stil staan voor de vlinder durft");
+});
+
+test("regen druppelt alleen van de bladeren nadat de bui ophield, en houdt daarna op", () => {
+  assert.strictEqual(REGELS.bladDruppelt(0), true, "meteen na de bui begint het nadruppelen");
+  assert.strictEqual(REGELS.bladDruppelt(10), true, "een poosje later druppelt het nog");
+  assert.strictEqual(REGELS.bladDruppelt(REGELS.BLADDRUPPEL_DUUR), true, "op het randje nog wel");
+  assert.strictEqual(REGELS.bladDruppelt(REGELS.BLADDRUPPEL_DUUR + 1), false, "daarna houdt het op");
+  assert.strictEqual(REGELS.bladDruppelt(-1), false, "zonder bui druppelt er niets");
+  assert.strictEqual(REGELS.bladDruppelt(undefined), false, "zonder tijd ook niet");
+  assert.ok(REGELS.BLADDRUPPEL_DUUR > 0, "het nadruppelen moet een poosje duren");
+});
+
+test("Tammi laat moddersporen achter op natte grond of langs het water", () => {
+  assert.strictEqual(REGELS.modderSpoor(true, false), true, "natte grond: een modderspoor");
+  assert.strictEqual(REGELS.modderSpoor(false, true), true, "langs de plas of beek: ook modder");
+  assert.strictEqual(REGELS.modderSpoor(true, true), true, "allebei: zeker modder");
+  assert.strictEqual(REGELS.modderSpoor(false, false), false, "droge grond ver weg van water: geen spoor");
+});
+
+test("bijen vliegen alleen in de lente of zomer en alleen waar bloemen staan", () => {
+  assert.strictEqual(REGELS.bijenActief("lente", true), true, "in de lente bij bloemen: bijen");
+  assert.strictEqual(REGELS.bijenActief("zomer", true), true, "in de zomer bij bloemen: bijen");
+  assert.strictEqual(REGELS.bijenActief("lente", false), false, "zonder bloemen geen bijen");
+  for (const s of ["herfst", "winter"]) {
+    assert.strictEqual(REGELS.bijenActief(s, true), false, `in de ${s} geen bijen`);
+  }
+});
+
+test("sneeuw blijft liggen in de winter en smelt in de middag bij de zon", () => {
+  assert.strictEqual(REGELS.sneeuwLigt("winter"), true, "in de winter ligt er sneeuw");
+  for (const s of ["lente", "zomer", "herfst"]) {
+    assert.strictEqual(REGELS.sneeuwLigt(s), false, `in de ${s} ligt er geen sneeuw`);
+  }
+  // 's ochtends een dikke laag, in de middag dunner, 's avonds weer wat aangevroren.
+  assert.strictEqual(REGELS.sneeuwLaag("winter", 8), 1, "vroeg in de ochtend: dikke laag");
+  assert.ok(REGELS.sneeuwLaag("winter", 15) < REGELS.sneeuwLaag("winter", 12),
+    "in de middag wordt de laag dunner");
+  assert.ok(REGELS.sneeuwLaag("winter", 15) > 0, "de laag smelt niet helemaal weg");
+  assert.strictEqual(REGELS.sneeuwLaag("zomer", 14), 0, "in de zomer ligt er geen sneeuw");
+  assert.strictEqual(REGELS.sneeuwSmelt("winter", 14), true, "in de middag smelt het bij zon");
+  assert.strictEqual(REGELS.sneeuwSmelt("winter", 7), false, "'s ochtends smelt er nog niets");
+  assert.strictEqual(REGELS.sneeuwSmelt("zomer", 14), false, "in de zomer valt er niets te smelten");
+  assert.ok(REGELS.SNEEUW_SMELT_UUR < REGELS.SNEEUW_VAST_UUR, "het smeltvenster moet kloppen");
+});
+
+test("een regenboog verschijnt alleen na een flinke bui terwijl de zon doorbreekt", () => {
+  assert.strictEqual(REGELS.regenboogNaBui(true, true), true, "flinke bui voorbij en de zon schijnt: regenboog");
+  assert.strictEqual(REGELS.regenboogNaBui(true, false), false, "geen zon: geen regenboog");
+  assert.strictEqual(REGELS.regenboogNaBui(false, true), false, "een klein buitje geeft geen boog");
+  assert.strictEqual(REGELS.regenboogNaBui(false, false), false, "geen bui en geen zon: niets");
+  assert.strictEqual(REGELS.regenboogNaBui(undefined, true), false, "zonder flinke bui niets");
+});
+
+test("de zes nieuwe sfeerdetails staan in de wereld, de stap en de tekenlus", () => {
+  for (const veld of ["T.bloemen =", "T.vlinderNeus =", "T.bijen =", "T.bladDruppels =",
+    "T.modderSporen =", "T.regenboog =", "T.sneeuwLaag ="]) {
+    assert.ok(SPEL.includes(veld), `spel.js hoort ${veld} te zetten`);
+  }
+  assert.ok(SPEL.includes("function sfeerDetails2Stap"), "spel.js hoort de details bij te werken");
+  assert.ok(SPEL.includes("sfeerDetails2Stap(dt)"), "de details horen elke stap bijgewerkt te worden");
+  assert.ok(SPEL.includes("function bijenStart"), "de bijen horen een eigen start te hebben");
+  for (const fn of ["tekenVlinderOpPunt(", "tekenBijen();", "tekenBladDruppels();",
+    "tekenModderSporen();", "tekenSneeuwGrond();", "tekenSneeuwTakken();",
+    "tekenSneeuwSmelt();", "tekenRegenboog();"]) {
+    assert.ok(SPEL.includes(fn), `spel.js hoort ${fn} in de tekenlus te zetten`);
+  }
+});
+
+test("de voorwaarden van de nieuwe details zijn echt aangesloten op het spel", () => {
+  assert.ok(/regelsVlinderLandt\(seizoen, T\.stil, bijBloemen\(\)\)/.test(SPEL),
+    "de vlinder hoort aan seizoen, stilstand en de bloemen te hangen");
+  assert.ok(/regelsBladDruppelt\(T\.naBuiTijd\)/.test(SPEL),
+    "het nadruppelen hoort aan de tijd na de bui te hangen");
+  assert.ok(/regelsModderSpoor\(nat, bijWater\(\)\)/.test(SPEL),
+    "de moddersporen horen aan natte grond en het water te hangen");
+  assert.ok(/regelsBijenActief\(seizoen, bl\.length > 0\)/.test(SPEL),
+    "de bijen horen aan het seizoen en de bloemen te hangen");
+  assert.ok(/regelsSneeuwLaag\(seizoen, uur\)/.test(SPEL),
+    "de sneeuwlaag hoort aan seizoen en uur te hangen");
+  assert.ok(/regelsRegenboogNaBui\(T\.flinkeBui, zonSchijnt\(\)\)/.test(SPEL),
+    "de regenboog hoort aan de flinke bui en de zon te hangen");
+});
+
+test("de nieuwe geluidjes van v4.8 bestaan in de synthesizer (geen bestanden)", () => {
+  const GELUID_BRON = fs.readFileSync(path.join(WORTEL, "geluid.js"), "utf8");
+  for (const fn of ["function bladDruppel", "function bijZoom"]) {
+    assert.ok(GELUID_BRON.includes(fn), `geluid.js hoort ${fn} te hebben`);
+  }
+  for (const koppel of ["bladDruppel: bladDruppel", "bijZoom: bijZoom"]) {
+    assert.ok(GELUID_BRON.includes(koppel), `geluid.js hoort ${koppel} aan te bieden`);
+  }
+  assert.ok(SPEL.includes("GELUID.bladDruppel"), "het spel hoort het tikken van de druppels af te spelen");
+  assert.ok(SPEL.includes("GELUID.bijZoom"), "het spel hoort het zoemen van de bijen af te spelen");
+});

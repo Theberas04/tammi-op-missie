@@ -651,7 +651,26 @@
     adem: [],              // de ademwolkjes die bij elke stap uit het bekje komen
     hutvuur: null,         // het kleine vuurtje bij de hut
     vuurKnetterTijd: 0,    // wachttijd tot het volgende geknetter van een vuur
-    uurOverride: null      // voor de proef/screenshots: doe alsof het dit uur is
+    uurOverride: null,     // voor de proef/screenshots: doe alsof het dit uur is
+    // --- de zes nieuwe sfeerdetails (v4.8) ---
+    bloemen: [],           // de plekken van de bloemen in deze missie (voor de bijen)
+    vlinderNeus: null,     // de vlinder die op Tammi's neus of oor zit (of null)
+    vlinderTikker: 0,      // wachttijd tot een nieuwe vlinder durft te landen
+    bijen: [],             // de bijen die van bloem naar bloem vliegen
+    bijZoomTijd: 0,        // wachttijd tot het volgende gezoem
+    bladDruppels: [],      // de druppels die na de bui van de bladeren vallen
+    bladDruppelTijd: 0,    // wachttijd tot het volgende tikken van een druppel
+    naBuiTijd: -1,         // seconden sinds de bui ophield (-1 = nog geen bui voorbij)
+    flinkeBui: false,      // was de bui flink genoeg voor een regenboog?
+    modderSporen: [],      // de moddersporen die Tammi achterlaat
+    modderTeller: 0,       // afstand sinds het vorige modderspoor
+    natteGrond: false,     // is de grond onder Tammi nat (na regen of bij het water)?
+    sneeuwLaag: 0,         // de dikte van de sneeuwlaag op de grond en de takken (0..1)
+    sneeuwSmeltTijd: 0,    // wachttijd tot het volgende smeltdruppeltje
+    sneeuwSmeltDruppels: [], // de druppels die bij het smelten vallen
+    regenboog: null,       // de regenboog na een flinke bui { leven, ... }
+    regenboogTijd: 0,      // hoe lang de regenboog nog te zien is
+    regenboogGedaan: false // is de regenboog van deze bui al geweest?
   };
 
   var toetsen = {};
@@ -1015,6 +1034,13 @@
         g: maat("bosje", 0.25), spr: BEELDEN["bosje"] });
     }
     T.decor.sort(function (a, b2) { return a.y - b2.y; });
+
+    // De plekken van de bloemen: de bijen (v4.8) vliegen van bloem naar bloem, dus
+    // we onthouden waar ze staan. Alleen de bloemen van deze missie.
+    T.bloemen = [];
+    for (var bf = 0; bf < T.decor.length; bf++) {
+      if (T.decor[bf].t === "bloem") T.bloemen.push({ x: T.decor[bf].x, y: T.decor[bf].y });
+    }
 
     // stofjes in het licht (in het scherm zelf, dus onafhankelijk van de camera).
     // Per thema: sneeuw dwarrelt langzaam, regen valt snel, mist drijft in grote
@@ -1529,6 +1555,25 @@
     T.wasRegen = regentNu();
     T.vuurKnetterTijd = 0;
 
+    // --- v4.8: de zes nieuwe sfeerdetails beginnen schoon ---
+    // De vlinder, het nadruppelen van de bladeren, de moddersporen, de bijen, de
+    // sneeuwlaag en de regenboog. Wat niet van toepassing is blijft leeg.
+    T.vlinderNeus = null;
+    T.vlinderTikker = tussen(Math.random, 3, 9);
+    T.bladDruppels = [];
+    T.bladDruppelTijd = 0;
+    T.naBuiTijd = -1;
+    T.flinkeBui = false;
+    T.modderSporen = [];
+    T.modderTeller = 0;
+    T.natteGrond = false;
+    T.sneeuwSmeltDruppels = [];
+    T.sneeuwSmeltTijd = 0;
+    T.regenboog = null;
+    T.regenboogTijd = 0;
+    T.regenboogGedaan = false;
+    bijenStart();
+
     // Hijgen: had de vorige missie veel van de tijd gekost (of ging hij juist heel
     // snel), dan staat Tammi aan het begin even buiten adem te hijgen.
     T.hijg = regelsHijgNaMissie(laatsteMissieGebruikt, laatsteMissieTotaal) ? HIJG_DUUR : 0;
@@ -1911,6 +1956,14 @@
         s.globalAlpha = 1;
       }
     }
+    // De vlinder die op Tammi's neus of oor is geland (v4.8). Hij zit op haar kop en
+    // wappert zachtjes mee.
+    if (T.vlinderNeus) {
+      var opOor = T.vlinderNeus.kant === "oor";
+      var vnx = t.x + kijk * (opOor ? -22 : 30);
+      var vny = t.y - (opOor ? 62 : 54);
+      tekenVlinderOpPunt(vnx, vny, T.vlinderNeus.fase);
+    }
   }
 
   // ---------------------------------------------------------------- schatten
@@ -2272,6 +2325,154 @@
     }
   }
 
+  // ---------------------------------------------------------------- de zes nieuwe sfeerdetails (v4.8)
+  // Een klein vlindertje op een punt getekend (voor de vlinder op Tammi's neus of oor).
+  function tekenVlinderOpPunt(x, y, fase) {
+    var slag = Math.abs(Math.sin(fase));
+    var vw = 4 + slag * 3;
+    s.save(); s.translate(x, y);
+    s.rotate(Math.sin(fase * 0.6) * 0.3);
+    s.fillStyle = "#f4d03f";
+    s.beginPath(); s.ellipse(-vw, -1.5, vw * 0.6, 4.4, -0.5, 0, Math.PI * 2); s.fill();
+    s.beginPath(); s.ellipse(vw, -1.5, vw * 0.6, 4.4, 0.5, 0, Math.PI * 2); s.fill();
+    s.fillStyle = "rgba(200,90,40,0.85)";
+    s.beginPath(); s.arc(-vw * 0.5, -2, 1.3, 0, 7); s.fill();
+    s.beginPath(); s.arc(vw * 0.5, -2, 1.3, 0, 7); s.fill();
+    s.fillStyle = "rgba(40,30,20,0.9)";
+    s.beginPath(); s.ellipse(0, 0, 1.2, 3.6, 0, 0, Math.PI * 2); s.fill();
+    s.restore();
+  }
+
+  // De bijen die van bloem naar bloem vliegen: een klein gestreept lijfje met
+  // doorschijnende vleugeltjes.
+  function tekenBijen() {
+    for (var i = 0; i < T.bijen.length; i++) {
+      var bj = T.bijen[i];
+      s.save(); s.translate(bj.x, bj.y);
+      // doorschijnende vleugeltjes
+      var slag = Math.abs(Math.sin(bj.fase * 2));
+      s.fillStyle = "rgba(255,255,255,0.55)";
+      s.beginPath(); s.ellipse(-3, -4, 4, 2 + slag * 1.5, -0.6, 0, 7); s.fill();
+      s.beginPath(); s.ellipse(3, -4, 4, 2 + slag * 1.5, 0.6, 0, 7); s.fill();
+      // lijfje: geel met donkere strepen
+      s.fillStyle = "#e8b93c";
+      s.beginPath(); s.ellipse(0, 0, 4.2, 3, 0, 0, 7); s.fill();
+      s.strokeStyle = "rgba(40,30,10,0.85)"; s.lineWidth = 1.2;
+      s.beginPath(); s.moveTo(-1, -2.6); s.lineTo(-1, 2.6); s.stroke();
+      s.beginPath(); s.moveTo(-3, -1.8); s.lineTo(-3, 1.8); s.stroke();
+      // kopje
+      s.fillStyle = "#3a2a10";
+      s.beginPath(); s.arc(4, 0, 1.4, 0, 7); s.fill();
+      s.restore();
+    }
+  }
+
+  // Moddersporen die Tammi op de natte grond achterliet. Ze vervagen langzaam.
+  function tekenModderSporen() {
+    for (var i = 0; i < T.modderSporen.length; i++) {
+      var m = T.modderSporen[i];
+      s.globalAlpha = Math.max(0, Math.min(0.72, m.leven * 0.72));
+      s.fillStyle = "#3f2c1a";
+      s.save(); s.translate(m.x, m.y); s.rotate(m.hoek);
+      s.beginPath(); s.ellipse(0, 0, m.maat, m.maat * 0.62, 0, 0, 7); s.fill();
+      // een lichte rand zodat de afdruk ook op een donker pad te zien is
+      s.strokeStyle = "rgba(120,95,60,0.6)"; s.lineWidth = 1;
+      s.beginPath(); s.ellipse(0, 0, m.maat, m.maat * 0.62, 0, 0, 7); s.stroke();
+      // een paar kloddertjes eromheen
+      s.beginPath(); s.arc(m.maat * 0.7, -m.maat * 0.5, 1.3, 0, 7); s.fill();
+      s.beginPath(); s.arc(-m.maat * 0.6, m.maat * 0.4, 1.1, 0, 7); s.fill();
+      s.restore();
+      s.globalAlpha = 1;
+    }
+  }
+
+  // De druppels die na de bui van de bladeren tikken (een kort vallend streepje).
+  function tekenBladDruppels() {
+    s.lineCap = "round";
+    for (var i = 0; i < T.bladDruppels.length; i++) {
+      var d = T.bladDruppels[i];
+      s.globalAlpha = Math.max(0, Math.min(0.9, d.leven));
+      s.strokeStyle = "#cdeaff";
+      s.lineWidth = d.r * 0.8;
+      s.beginPath(); s.moveTo(d.x, d.y - d.r * 2.4); s.lineTo(d.x, d.y); s.stroke();
+      s.globalAlpha = 1;
+    }
+  }
+
+  // De druppels die bij het smelten van de sneeuw vallen.
+  function tekenSneeuwSmelt() {
+    s.lineCap = "round";
+    for (var i = 0; i < T.sneeuwSmeltDruppels.length; i++) {
+      var d = T.sneeuwSmeltDruppels[i];
+      s.globalAlpha = Math.max(0, Math.min(0.85, d.leven * 0.85));
+      s.strokeStyle = "#e8f4ff";
+      s.lineWidth = 1.5;
+      s.beginPath(); s.moveTo(d.x, d.y - 6); s.lineTo(d.x, d.y); s.stroke();
+      s.globalAlpha = 1;
+    }
+  }
+
+  // De sneeuw die op de grond blijft liggen. Een zachte, koele waas over de bodem plus
+  // hier en daar een ophoping, zodat je ziet dat de laag dikker en dunner wordt.
+  function tekenSneeuwGrond() {
+    if (!(T.sneeuwLaag > 0)) return;
+    var m = T.wereld;
+    s.save();
+    s.fillStyle = "rgba(238,245,255," + (0.10 + 0.28 * T.sneeuwLaag).toFixed(3) + ")";
+    s.fillRect(0, 0, m.b, m.h);
+    // een paar sneeuwophopingen die met de laag meegroeien
+    var r = rnd(4242);
+    var aantal = Math.round(m.b * m.h / 42000 * (0.4 + T.sneeuwLaag * 0.6));
+    for (var i = 0; i < aantal; i++) {
+      var x = tussen(r, 0, m.b), y = tussen(r, 0, m.h);
+      var w = tussen(r, 16, 40) * (0.6 + T.sneeuwLaag * 0.6);
+      s.fillStyle = "rgba(248,252,255,0.5)";
+      s.beginPath(); s.ellipse(x, y, w, w * 0.28, 0, 0, 7); s.fill();
+    }
+    s.restore();
+  }
+
+  // De sneeuw die op de takken van de bomen blijft liggen (een laag op de kruin).
+  function tekenSneeuwTakken() {
+    if (!(T.sneeuwLaag > 0)) return;
+    var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
+    var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
+    for (var i = 0; i < T.decor.length; i++) {
+      var d = T.decor[i];
+      if (d.t !== "boom" || !d.spr) continue;
+      if (d.x < cx - 60 || d.x > cx + DB + 60 || d.y < cy - 60 || d.y > cy + DH + 60) continue;
+      var h = HOOGTE[d.spr === BEELDEN["boom-den"] ? "boom-den" : "boom-loof"] * d.g;
+      var topy = d.y - h + 8;
+      var w = h * 0.30 * (0.7 + T.sneeuwLaag * 0.5);
+      s.fillStyle = "rgba(250,253,255," + (0.35 + 0.4 * T.sneeuwLaag).toFixed(3) + ")";
+      s.beginPath(); s.ellipse(d.x, topy, w, w * 0.42, 0, 0, 7); s.fill();
+      s.beginPath(); s.ellipse(d.x - w * 0.5, topy + h * 0.12, w * 0.7, w * 0.3, 0, 0, 7); s.fill();
+      s.beginPath(); s.ellipse(d.x + w * 0.5, topy + h * 0.12, w * 0.7, w * 0.3, 0, 0, 7); s.fill();
+    }
+  }
+
+  // De regenboog na een flinke bui. Hij staat in het scherm (niet in de wereld), boven
+  // het bos, en verdwijnt na een poosje weer.
+  function tekenRegenboog() {
+    if (!T.regenboog) return;
+    var kleuren = ["#e2564a", "#e9a93c", "#f0d94a", "#4a9040", "#3a76c4", "#7a4aa8"];
+    var midx = DB * 0.5;
+    var midy = DH * 0.72;          // het middelpunt onder het scherm, zodat de boog klopt
+    var straal = DH * 0.62;
+    var a = Math.max(0, Math.min(1, T.regenboogTijd / 2)) * 0.5;
+    s.save();
+    s.globalAlpha = a;
+    s.lineWidth = 7;
+    for (var i = 0; i < kleuren.length; i++) {
+      s.strokeStyle = kleuren[i];
+      s.beginPath();
+      s.arc(midx, midy, straal - i * 7, Math.PI * 1.08, Math.PI * 1.92);
+      s.stroke();
+    }
+    s.restore();
+  }
+
+
   // De heksenkring: een kring paddenstoelen met daaronder het mycelium als een fijne
   // kring van draden in het mos.
   function tekenHeksenkring(hk) {
@@ -2623,6 +2824,50 @@
   function regelsKampvuurGloed(heeftVuur) {
     return (REGELS && REGELS.kampvuurGloed) ? REGELS.kampvuurGloed(heeftVuur) : !!heeftVuur;
   }
+  // --- v4.8: de zes nieuwe sfeerdetails ---
+  function regelsVlinderLandt(seizoen, stil, bijBloemen) {
+    return (REGELS && REGELS.vlinderLandt) ? REGELS.vlinderLandt(seizoen, stil, bijBloemen) : false;
+  }
+  function regelsBladDruppelt(naBuiSeconden) {
+    return (REGELS && REGELS.bladDruppelt) ? REGELS.bladDruppelt(naBuiSeconden) : false;
+  }
+  function regelsModderSpoor(nat, bijWater) {
+    return (REGELS && REGELS.modderSpoor) ? REGELS.modderSpoor(nat, bijWater) : (!!nat || !!bijWater);
+  }
+  function regelsBijenActief(seizoen, bijBloemen) {
+    return (REGELS && REGELS.bijenActief) ? REGELS.bijenActief(seizoen, bijBloemen) : false;
+  }
+  function regelsSneeuwLaag(seizoen, uur) {
+    return (REGELS && REGELS.sneeuwLaag) ? REGELS.sneeuwLaag(seizoen, uur) : 0;
+  }
+  function regelsSneeuwSmelt(seizoen, uur) {
+    return (REGELS && REGELS.sneeuwSmelt) ? REGELS.sneeuwSmelt(seizoen, uur) : false;
+  }
+  function regelsRegenboogNaBui(flinkeBui, zonSchijnt) {
+    return (REGELS && REGELS.regenboogNaBui) ? REGELS.regenboogNaBui(flinkeBui, zonSchijnt) : (!!flinkeBui && !!zonSchijnt);
+  }
+  // Hulpjes voor de nieuwe sfeerdetails (v4.8): staat er een bloem in de buurt van Tammi,
+  // is ze bij het water, en schijnt de zon door?
+  function bijBloemen() {
+    var t = T.tammi;
+    var bl = T.bloemen || [];
+    for (var i = 0; i < bl.length; i++) {
+      if (afstand(t.x, t.y, bl[i].x, bl[i].y) < 150) return true;
+    }
+    return false;
+  }
+  function bijWater() {
+    var t = T.tammi;
+    if (T.plas && afstand(t.x, t.y, T.plas.x, T.plas.y) < T.plas.r + 70) return true;
+    if (T.beek) {
+      var nat = T.beek.nieuw ? T.beek.nieuwPad : T.beek.oud;
+      for (var p = 1; p < nat.length; p++) {
+        if (afstand(t.x, t.y, nat[p].x, nat[p].y) < 90) return true;
+      }
+    }
+    return false;
+  }
+  function zonSchijnt() { return !regentNu() && !isDonker(); }
   // Het seizoen van nu (via extra.js), en het uur van de dag (of een nagebootst uur
   // voor de proef en de schermafbeeldingen).
   function seizoenHuidig() {
@@ -2831,6 +3076,149 @@
     if (vuurDichtbij && T.vuurKnetterTijd <= 0 && bosgeluidAan() && regelsKampvuurGloed(true)) {
       T.vuurKnetterTijd = tussen(Math.random, 0.9, 2.0);
       if (GELUID && GELUID.knetter) GELUID.knetter();
+    }
+  }
+
+  // De bijen van deze missie: een paar bijen die van bloem naar bloem vliegen. Alleen
+  // in de lente en de zomer, en alleen als er echt bloemen staan (v4.8).
+  function bijenStart() {
+    T.bijen = [];
+    var seizoen = seizoenHuidig();
+    var bl = T.bloemen || [];
+    if (!regelsBijenActief(seizoen, bl.length > 0)) return;
+    var aantal = Math.max(1, Math.min(4, Math.floor(bl.length / 2)));
+    var rb = rnd(1000 + (T.mi | 0) * 919);
+    for (var i = 0; i < aantal; i++) {
+      var van = Math.floor(rb() * bl.length) % bl.length;
+      var naar = Math.floor(rb() * bl.length) % bl.length;
+      T.bijen.push({
+        van: van, naar: naar, t: rb(), snel: tussen(rb, 0.09, 0.16),
+        x: bl[van].x, y: bl[van].y - 14, fase: tussen(rb, 0, 6.28),
+        zoom: tussen(rb, 1.0, 3.0)
+      });
+    }
+  }
+
+  // De zes nieuwe sfeerdetails bijwerken (v4.8): de vlinder die op de neus landt, het
+  // nadruppelen van de bladeren, de moddersporen, de bijen, de sneeuw die smelt en de
+  // regenboog na een flinke bui. Dit raakt de missie zelf niet aan.
+  function sfeerDetails2Stap(dt) {
+    var t = T.tammi;
+    var seizoen = seizoenHuidig();
+    var uur = uurNu();
+
+    // --- 1. vlinder op de neus (lente/zomer, bij bloemen, alleen als Tammi stil staat) ---
+    if (T.vlinderNeus) {
+      var magBlijven = (seizoen === "lente" || seizoen === "zomer") && t.vaart <= 0.1;
+      if (!magBlijven) {
+        T.vlinderNeus = null;   // hij vliegt op
+        klinkt("tik");
+      } else {
+        T.vlinderNeus.fase += dt * 6;
+      }
+    } else {
+      T.vlinderTikker = Math.max(0, (T.vlinderTikker || 0) - dt);
+      if (T.vlinderTikker <= 0 && regelsVlinderLandt(seizoen, T.stil, bijBloemen())) {
+        T.vlinderNeus = { kant: (t.kijk >= 0 ? "neus" : "oor"), fase: 0 };
+        T.vlinderTikker = tussen(Math.random, 10, 20);
+      }
+    }
+
+    // --- 2. regen die van de bladeren druppelt (nog even nadat de bui ophield) ---
+    if (T.buiVoorbij && T.naBuiTijd < 0) {
+      T.naBuiTijd = 0;
+      T.flinkeBui = (T.buiDuur >= 45);
+    }
+    if (T.naBuiTijd >= 0) T.naBuiTijd += dt;
+    if (regelsBladDruppelt(T.naBuiTijd)) {
+      T.bladDruppelTijd = Math.max(0, (T.bladDruppelTijd || 0) - dt);
+      if (T.bladDruppelTijd <= 0) {
+        T.bladDruppelTijd = tussen(Math.random, 0.35, 1.1);
+        var dx2 = t.x + tussen(Math.random, -DB / 2, DB / 2);
+        var dy2 = t.y + tussen(Math.random, -DH / 2, DH / 2);
+        T.bladDruppels.push({ x: dx2, y: Math.max(24, dy2 - 70),
+          vy: tussen(Math.random, 120, 210), r: tussen(Math.random, 2, 3.2), leven: 1 });
+        if (T.bladDruppels.length > 50) T.bladDruppels.shift();
+        if (bosgeluidAan() && GELUID && GELUID.bladDruppel) GELUID.bladDruppel();
+      }
+    }
+    for (var bd = T.bladDruppels.length - 1; bd >= 0; bd--) {
+      var drp = T.bladDruppels[bd];
+      drp.y += drp.vy * dt;
+      drp.leven -= dt * 0.7;
+      if (drp.leven <= 0 || drp.y > T.wereld.h - 6) T.bladDruppels.splice(bd, 1);
+    }
+
+    // --- 3. moddersporen waar Tammi liep (op natte grond of langs het water) ---
+    var nat = regentNu() || (T.naBuiTijd >= 0 && T.naBuiTijd <= 60);
+    T.natteGrond = regelsModderSpoor(nat, bijWater());
+    if (t.vaart > 0.1 && T.natteGrond) {
+      T.modderTeller = (T.modderTeller || 0) + t.vaart * dt;
+      if (T.modderTeller >= 46) {
+        T.modderTeller = 0;
+        T.modderSporen.push({ x: t.x, y: t.y + 7, hoek: t.hoek,
+          maat: tussen(Math.random, 4, 6), leven: 1 });
+        if (T.modderSporen.length > 60) T.modderSporen.shift();
+      }
+    }
+    for (var msp = T.modderSporen.length - 1; msp >= 0; msp--) {
+      T.modderSporen[msp].leven -= dt * 0.05;
+      if (T.modderSporen[msp].leven <= 0) T.modderSporen.splice(msp, 1);
+    }
+
+    // --- 4. bijen van bloem naar bloem (lente/zomer, alleen waar bloemen staan) ---
+    if (T.bijen.length) {
+      var bl3 = T.bloemen || [];
+      for (var bi = 0; bi < T.bijen.length; bi++) {
+        var bj = T.bijen[bi];
+        var van = bl3[bj.van], naar = bl3[bj.naar];
+        if (!van || !naar) continue;
+        bj.t += bj.snel * dt;
+        if (bj.t >= 1) {
+          bj.t -= 1;
+          bj.van = bj.naar;
+          bj.naar = Math.floor(Math.random() * bl3.length) % bl3.length;
+          van = bl3[bj.van]; naar = bl3[bj.naar];
+        }
+        bj.fase += dt * 8;
+        bj.x = van.x + (naar.x - van.x) * bj.t + Math.sin(bj.fase + bj.t * 6) * 12;
+        bj.y = van.y - 16 + (naar.y - van.y) * bj.t + Math.cos(bj.fase + bj.t * 5) * 8;
+        bj.zoom -= dt;
+        if (bj.zoom <= 0) {
+          bj.zoom = tussen(Math.random, 2.5, 5.5);
+          if (afstand(t.x, t.y, bj.x, bj.y) < 260 && bosgeluidAan() && GELUID && GELUID.bijZoom) GELUID.bijZoom();
+        }
+      }
+    } else if (regelsBijenActief(seizoen, (T.bloemen || []).length > 0)) {
+      bijenStart();
+    }
+
+    // --- 5. sneeuw die blijft liggen en in de middag smelt ---
+    T.sneeuwLaag = regelsSneeuwLaag(seizoen, uur);
+    if (regelsSneeuwSmelt(seizoen, uur) && T.sneeuwLaag > 0) {
+      T.sneeuwSmeltTijd = Math.max(0, (T.sneeuwSmeltTijd || 0) - dt);
+      if (T.sneeuwSmeltTijd <= 0) {
+        T.sneeuwSmeltTijd = tussen(Math.random, 0.4, 1.2);
+        T.sneeuwSmeltDruppels.push({ x: t.x + tussen(Math.random, -DB / 2, DB / 2),
+          y: t.y - tussen(Math.random, 40, 120), vy: tussen(Math.random, 90, 160), leven: 1 });
+        if (T.sneeuwSmeltDruppels.length > 40) T.sneeuwSmeltDruppels.shift();
+      }
+    }
+    for (var sd = T.sneeuwSmeltDruppels.length - 1; sd >= 0; sd--) {
+      var sdd = T.sneeuwSmeltDruppels[sd];
+      sdd.y += sdd.vy * dt; sdd.leven -= dt * 0.9;
+      if (sdd.leven <= 0) T.sneeuwSmeltDruppels.splice(sd, 1);
+    }
+
+    // --- 6. regenboog na een flinke bui terwijl de zon doorbreekt (één keer per bui) ---
+    if (T.regenboogTijd > 0) {
+      T.regenboogTijd = Math.max(0, T.regenboogTijd - dt);
+      if (T.regenboogTijd <= 0) T.regenboog = null;
+    } else if (!T.regenboogGedaan && T.buiVoorbij && T.naBuiTijd >= 0
+      && regelsRegenboogNaBui(T.flinkeBui, zonSchijnt())) {
+      T.regenboog = { leven: 1 };
+      T.regenboogTijd = 14;
+      T.regenboogGedaan = true;
     }
   }
 
@@ -3717,10 +4105,14 @@
     // De plas met de bladeren die erop meedrijven (v4.7).
     tekenPlas();
     tekenDrijfBladeren();
+    // De sneeuwlaag op de grond (v4.8) ligt op de bodem, onder al het andere.
+    tekenSneeuwGrond();
     // Tammi's pootafdrukken liggen op de bodem, onder al het andere.
     if (T.voetsporen && T.voetsporen.length) tekenVoetsporen();
     // Je oude voetstappen van een vorige keer liggen er ook, maar bleek.
     if (T.oudeRoute && T.oudeRoute.length) tekenOudeVoetsporen();
+    // De moddersporen die Tammi op de natte grond achterliet (v4.8).
+    if (T.modderSporen && T.modderSporen.length) tekenModderSporen();
 
     // Diep-bos-zone en labyrint-hagen liggen op de bodem.
     if (T.diep) tekenDiepZone();
@@ -3889,6 +4281,9 @@
     }
     if (!tammiGehad) { tekenTammi(); if (T.meisje) tekenMeisje(T.meisje); }
 
+    // De sneeuw op de takken van de bomen (v4.8) ligt bovenop het decor.
+    tekenSneeuwTakken();
+
     // Gastpersonage naast of boven Tammi
     if (T.bezoeker && T.bezoeker.tijd > 0) tekenBezoeker();
     // De boswachter loopt mee en vertelt onderweg.
@@ -3916,6 +4311,12 @@
     tekenMuggen();
     tekenAdem();
     tekenWaterDruppels();
+
+    // de zes nieuwe sfeerdetails (v4.8): de bijen bij de bloemen, de druppels die na de
+    // bui van de bladeren tikken en de druppels die bij het smelten vallen.
+    tekenBijen();
+    tekenBladDruppels();
+    tekenSneeuwSmelt();
 
     // vonken bij een vondst
     for (var vk = 0; vk < T.vonken.length; vk++) {
@@ -3977,6 +4378,9 @@
         s.globalAlpha = 1;
       }
     }
+
+    // De regenboog na een flinke bui (v4.8): boven het bos, over het geheel heen.
+    tekenRegenboog();
 
     // De schaduwwolf van de eindbaas: hoe meer schatten je vindt, hoe meer van de
     // schaduw oplost. In drie fases zie je hem verdwijnen.
@@ -9257,6 +9661,9 @@
     // De zes sfeerdetails (v4.7): afschudden, hijgen, drijfbladeren, muggen,
     // ademwolkjes en het vuurgeknetter.
     sfeerDetailsStap(dt);
+    // De zes nieuwe sfeerdetails (v4.8): vlinder op de neus, nadruppelen, moddersporen,
+    // bijen, sneeuw die smelt en de regenboog na een flinke bui.
+    sfeerDetails2Stap(dt);
 
     // Natuur: bladeren dwarrelen, pluisjes zweven, kevers schieten weg, vogel vliegt.
     for (var bli = 0; bli < T.bladeren.length; bli++) {
@@ -10506,6 +10913,19 @@
     plas: function () { return T.plas; },
     drijfBladeren: function () { return T.drijfBladeren; },
     adem: function () { return T.adem; },
+    // De zes nieuwe sfeerdetails (v4.8): de proef kan de stap aandrijven en de
+    // omstandigheden natrekken (vlinder op de neus, druppels, modder, bijen, sneeuw
+    // en de regenboog).
+    detail2Stap: function (dt) { sfeerDetails2Stap(typeof dt === "number" ? dt : 0.1); return true; },
+    vlinderNeus: function () { return T.vlinderNeus; },
+    bijen: function () { return T.bijen; },
+    bijenStart: function () { bijenStart(); return T.bijen.length; },
+    bloemen: function () { return T.bloemen; },
+    bladDruppels: function () { return T.bladDruppels; },
+    modderSporen: function () { return T.modderSporen; },
+    sneeuwLaag: function () { return T.sneeuwLaag; },
+    sneeuwSmeltDruppels: function () { return T.sneeuwSmeltDruppels; },
+    regenboog: function () { return T.regenboog; },
     start: function (n) {
       if (typeof n === "number") T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0));
       begin();

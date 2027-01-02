@@ -517,6 +517,59 @@
     return true;
   }
 
+  // Een waterdruppel die van een blad tikt (v4.8): een zachte, korte "plip" met een
+  // klein tikje erbij, alsof het water op een blad of de grond valt.
+  function bladDruppel() {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    try {
+      var t0 = c.currentTime + 0.01;
+      var f = 700 + Math.random() * 900;
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(f * 1.5, t0);
+      osc.frequency.exponentialRampToValueAtTime(f, t0 + 0.09);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.03, t0 + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.16);
+      osc.connect(g); g.connect(c.destination);
+      osc.start(t0); osc.stop(t0 + 0.18);
+      // Een klein tikje van het water op het blad.
+      ruisStoot(c, t0, 0.02, 3400 + Math.random() * 2200, "highpass", 0.02);
+    } catch (e) { return false; }
+    return true;
+  }
+
+  // Het zachte zoemen van een bij (v4.8): een lage bromtoon met een heel lichte
+  // trilling erin, kort en niet hard — een bij die dichtbij langs komt.
+  function bijZoom() {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    try {
+      var t0 = c.currentTime + 0.01;
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      var lfo = c.createOscillator();
+      var lfoGain = c.createGain();
+      osc.type = "sawtooth";
+      var f = 150 + Math.random() * 60;
+      osc.frequency.setValueAtTime(f, t0);
+      lfo.type = "sine"; lfo.frequency.setValueAtTime(24, t0);
+      lfoGain.gain.setValueAtTime(14, t0);
+      lfo.connect(lfoGain); lfoGain.connect(osc.frequency);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(0.02, t0 + 0.12);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+      osc.connect(g); g.connect(c.destination);
+      osc.start(t0); osc.stop(t0 + 0.55);
+      lfo.start(t0); lfo.stop(t0 + 0.55);
+    } catch (e) { return false; }
+    return true;
+  }
+
   // Een krekel tjirpt met een korte roffel van hoge tikjes.
   function krekelTjirp(c) {
     if (!c) return;
@@ -661,6 +714,9 @@
       waterSchud: waterSchud,
       puf: puf,
       knetter: knetter,
+      // De sfeerdetails (v4.8): water dat van de bladeren druppelt en het zoemen van bijen.
+      bladDruppel: bladDruppel,
+      bijZoom: bijZoom,
       // Baasmuziek met een eigen deuntje per baas.
       startBaasMuziek: startBaasMuziek,
       stopBaasMuziek: stopBaasMuziek,

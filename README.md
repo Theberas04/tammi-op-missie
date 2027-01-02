@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.7.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.8.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,34 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.8.0 — zes sfeerdetails die het bos nog levendiger maken
+
+Zes kleine dingen die je in de wereld zelf ziet gebeuren. Alles is met paden getekend
+(geen plaatjes), het verschijnt **alleen als de omstandigheden kloppen**, verdwijnt daarna
+weer, en het heeft geen enkele invloed op de missies.
+
+* **Een vlinder landt op Tammi's neus.** Blijf je in de lente of de zomer een paar tellen
+  muisstil staan bij bloemen, dan landt er een vlinder zachtjes op Tammi's neus (of op haar
+  oor). Beweeg je, dan vliegt hij meteen weer op.
+* **Regen druppelt van de bladeren.** Houdt een bui op, dan druppelt het nog een poosje na:
+  je ziet druppels van de bladeren vallen en je hoort ze tikken. Na een tijdje houdt het op.
+* **Moddersporen waar je liep.** Loop je over natte grond, of langs de plas of de beek, dan
+  laat Tammi moddersporen achter op de plek waar ze liep. Zo zie je zelf welke weg je nam; de
+  sporen vervagen daarna langzaam.
+* **Bijen van bloem naar bloem.** In de lente en de zomer vliegen er bijen van bloem naar
+  bloem. Ze verplaatsen zich zichtbaar en zoemen zacht als ze dichtbij komen; je ziet ze
+  alleen daar waar echt bloemen staan.
+* **Sneeuw die blijft liggen en weer smelt.** In de winter blijft er sneeuw op de takken en
+  op de grond liggen. In de middag smelt de laag zichtbaar dunner en vallen er druppels; de
+  volgende ochtend ligt er weer sneeuw.
+* **Een regenboog na een flinke bui.** Houdt een flinke bui op terwijl de zon weer doorbreekt,
+  dan verschijnt er even een regenboog boven het bos. Hij blijft kort en verdwijnt daarna weer.
+
+De regels van deze details staan in `voortgang.js`, zodat de proeven ze zonder browser
+kunnen natrekken. De nieuwe geluidjes (het tikken van de druppels en het zoemen van de bijen)
+komen uit de bestaande synthesizer in `geluid.js`: nog steeds geen geluidsbestanden, en de
+app blijft helemaal offline.
 
 ## Wat is nieuw in 4.7.0 — zes sfeerdetails die het bos laten leven
 

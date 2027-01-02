@@ -145,6 +145,14 @@ SCHERMEN = [
     ("73-muggen", "spelen", "muggenwereld"),
     ("74-ademwolkjes", "spelen", "ademwereld"),
     ("75-vuurgloed", "spelen", "vuurgloedwereld"),
+    # Ronde 15: de zes nieuwe sfeerdetails (v4.8). Helemaal als laatste, want ze zetten
+    # het seizoen of het uur tijdelijk vast.
+    ("80-vlinder-neus", "spelen", "vlinderneuswereld"),
+    ("81-bladregen", "spelen", "bladregenwereld"),
+    ("82-moddersporen", "spelen", "modderwereld"),
+    ("83-bijen", "spelen", "bijenwereld"),
+    ("84-sneeuw-smelt", "spelen", "sneeuwwereld"),
+    ("85-regenboog", "spelen", "regenboogwereld"),
 ]
 
 # De tuin met planten in verschillende groeistadia (voor de foto's per seizoen).
@@ -430,6 +438,53 @@ ZET = {
                " T.hutvuur.x=fx; T.hutvuur.y=fy;"
                " T.tammi.x=fx; T.tammi.y=fy+84;"
                " T.lagen.sort(function(a,b){return a.y-b.y;});"),
+    # Ronde 15: de zes nieuwe sfeerdetails (v4.8). De omstandigheden worden echt gezet.
+    # Tammi wordt in het midden gezet (de camera volgt haar) en de details komen om
+    # haar heen te staan, zodat niets buiten het scherm of onder de HUD valt.
+    "vlinderneuswereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " window.TammiExtra.seizoenNu=function(){return 'zomer';};"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5; T.tammi.kijk=1; T.tammi.vaart=0; T.stil=9;"
+               " T.bloemen=[{x:T.tammi.x+90,y:T.tammi.y+30},{x:T.tammi.x-70,y:T.tammi.y+50}];"
+               " T.vlinderNeus={kant:'neus', fase:1.2};"
+               " T.lagen.sort(function(a,b){return a.y-b.y;});"),
+    "bladregenwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.dagWeer='droog'; T.buiVoorbij=true; T.naBuiTijd=3; T.flinkeBui=false; T.regenboogGedaan=true; T.schudWater=0;"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5;"
+               " for (var d=0; d<26; d++){"
+               "  T.bladDruppels.push({x:T.tammi.x+(-170+Math.random()*340),"
+               "   y:T.tammi.y+(-150+Math.random()*190),"
+               "   vy:(120+Math.random()*90), r:(2.4+Math.random()*1.2), leven:(0.5+Math.random()*0.5)}); }"),
+    "modderwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.dagWeer='droog'; T.natteGrond=true; T.naBuiTijd=5;"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5;"
+               " T.lagen=T.lagen.filter(function(o){ return !(o.d && (o.d.t==='boom' || o.d.t==='strunk')); });"
+               " for (var d=0; d<16; d++){ var t=d/15;"
+               "  T.modderSporen.push({x:T.tammi.x-150+t*150, y:T.tammi.y+64+Math.sin(t*6)*14,"
+               "  hoek:0.35, maat:(4.6+Math.random()*2), leven:1-0.02*d}); }"),
+    "bijenwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " window.TammiExtra.seizoenNu=function(){return 'zomer';};"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5;"
+               " T.bloemen=[]; for (var i=0;i<7;i++){ var a=i/7*6.2832;"
+               "  T.bloemen.push({x:T.tammi.x+Math.cos(a)*120, y:T.tammi.y+Math.sin(a)*80}); }"
+               " window.TammiOpname.bijenStart();"),
+    "sneeuwwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " window.TammiExtra.seizoenNu=function(){return 'winter';}; T.uurOverride=14;"
+               " T.dagWeer='droog'; T.sneeuwLaag=0.55;"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5;"
+               " for (var d=0; d<20; d++){ T.sneeuwSmeltDruppels.push({"
+               "  x:T.tammi.x+(-180+Math.random()*360),"
+               "  y:T.tammi.y+(-160+Math.random()*190), vy:(90+Math.random()*70), leven:(0.5+Math.random()*0.5)}); }"
+               " T.lagen.sort(function(a,b){return a.y-b.y;});"),
+    "regenboogwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.dagWeer='droog'; T.buiVoorbij=true; T.naBuiTijd=4; T.flinkeBui=true; T.regenboogGedaan=true;"
+               " T.regenboog={leven:1}; T.regenboogTijd=14;"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.62;"),
 }
 
 

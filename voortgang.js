@@ -440,6 +440,65 @@
     return !!heeftVuur;
   }
 
+  // ---------------------------------------------------------------- de zes nieuwe sfeerdetails (v4.8)
+  // Kleine dingen die alleen verschijnen als de omstandigheden kloppen: een vlinder die
+  // op Tammi's neus landt als ze stil blijft staan, water dat nog een poos van de
+  // bladeren druppelt, moddersporen waar ze liep, bijen van bloem naar bloem, sneeuw
+  // die blijft liggen en smelt, en een regenboog na een flinke bui. Hier staan alleen
+  // de REGELS (geen opslag en geen tekenwerk), zodat een gewone proef kan natrekken
+  // dat elk detail ALLEEN onder de juiste omstandigheden verschijnt.
+
+  // 1. Vlinder op de neus: alleen in de lente of de zomer, alleen bij bloemen, en
+  //    alleen als Tammi een paar tellen muisstil blijft staan. Beweegt ze, dan vliegt
+  //    de vlinder weer op.
+  var VLINDER_STIL = 4;   // seconden stil staan voor de vlinder durft te landen
+  function vlinderLandt(seizoen, stilSeconden, bijBloemen) {
+    if (seizoen !== "lente" && seizoen !== "zomer") return false;
+    if (!bijBloemen) return false;
+    var n = (typeof stilSeconden === "number" && stilSeconden >= 0) ? stilSeconden : 0;
+    return n >= VLINDER_STIL;
+  }
+
+  // 2. Regen die van de bladeren druppelt: nog even NADAT de bui ophield. Alleen als
+  //    het net geregend heeft; na een poosje houdt het nadruppelen op.
+  var BLADDRUPPEL_DUUR = 22;   // seconden nadruppelen na de bui
+  function bladDruppelt(naBuiSeconden) {
+    var n = (typeof naBuiSeconden === "number") ? naBuiSeconden : -1;
+    return n >= 0 && n <= BLADDRUPPEL_DUUR;
+  }
+
+  // 3. Moddersporen: Tammi laat een spoor achter waar ze liep, als de grond nat is of
+  //    als ze langs de plas of de beek liep. De sporen vervagen daarna vanzelf.
+  function modderSpoor(nat, bijWater) { return !!nat || !!bijWater; }
+
+  // 4. Bijen: die vliegen van bloem naar bloem in de lente en de zomer, en alleen waar
+  //    echt bloemen staan.
+  function bijenActief(seizoen, bijBloemen) {
+    if (!bijBloemen) return false;
+    return seizoen === "lente" || seizoen === "zomer";
+  }
+
+  // 5. Sneeuw die blijft liggen en weer smelt: in de winter ligt er sneeuw op de takken
+  //    en de grond. Vanaf het middaguur smelt de laag dunner (met druppels die vallen);
+  //    de volgende ochtend ligt er weer sneeuw. sneeuwLaag is de dikte (0..1).
+  var SNEEUW_SMELT_UUR = 12;      // vanaf het middaguur smelt de laag
+  var SNEEUW_VAST_UUR = 18;       // vanaf de avond vriest het weer aan
+  function sneeuwLigt(seizoen) { return seizoen === "winter"; }
+  function sneeuwLaag(seizoen, uur) {
+    if (seizoen !== "winter") return 0;
+    var u = (typeof uur === "number") ? uur : 8;
+    if (u < SNEEUW_SMELT_UUR) return 1;                 // ochtend: dikke laag
+    if (u >= SNEEUW_VAST_UUR) return 0.7;               // avond: al wat gesmolten
+    var laag = 1 - (u - SNEEUW_SMELT_UUR) * 0.13;       // middag: de laag wordt dunner
+    return Math.max(0.12, Math.round(laag * 1000) / 1000);
+  }
+  function sneeuwSmelt(seizoen, uur) {
+    return seizoen === "winter" && uur >= SNEEUW_SMELT_UUR && uur < SNEEUW_VAST_UUR;
+  }
+
+  // 6. Regenboog: alleen als een flinke bui ophoudt TERWIJL de zon weer doorbreekt.
+  function regenboogNaBui(flinkeBui, zonSchijnt) { return !!flinkeBui && !!zonSchijnt; }
+
   var regels = {
     SPECHT_GEHOOR: SPECHT_GEHOOR,
     spechtVolume: spechtVolume,
@@ -484,6 +543,19 @@
     muggenActief: muggenActief,
     ademWolken: ademWolken,
     kampvuurGloed: kampvuurGloed,
+    // de zes nieuwe sfeerdetails (v4.8)
+    VLINDER_STIL: VLINDER_STIL,
+    vlinderLandt: vlinderLandt,
+    BLADDRUPPEL_DUUR: BLADDRUPPEL_DUUR,
+    bladDruppelt: bladDruppelt,
+    modderSpoor: modderSpoor,
+    bijenActief: bijenActief,
+    SNEEUW_SMELT_UUR: SNEEUW_SMELT_UUR,
+    SNEEUW_VAST_UUR: SNEEUW_VAST_UUR,
+    sneeuwLigt: sneeuwLigt,
+    sneeuwLaag: sneeuwLaag,
+    sneeuwSmelt: sneeuwSmelt,
+    regenboogNaBui: regenboogNaBui,
     open: open,
     haalOmhoog: haalOmhoog,
     gehaaldInHoofdstuk: gehaaldInHoofdstuk,
