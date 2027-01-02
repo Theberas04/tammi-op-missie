@@ -173,7 +173,7 @@ function laadSpel(winB, winH, opslagBegin) {
       teksten = [];
       const T = op.stand();
       T.stand = stand;
-      T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.oorkonde = null; T.boekOpen = null;
+      T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.oorkonde = null; T.boekOpen = null; T.infoKaart = null;
       if (zet) zet(T);
       if (rAF) rAF(Date.now());
       return teksten.slice();
@@ -219,6 +219,12 @@ function standen() {
     { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
     { naam: "certificaat" }, { naam: "intro" }, { naam: "afgelopen" }, { naam: "spelen" },
     { naam: "stenen" }, { naam: "sterrenhemel" }, { naam: "boswinkel" },
+    { naam: "oudekaart" }, { naam: "eikels" }, { naam: "veren" }, { naam: "munten" },
+    { naam: "fossiel-kaart", zet: (T) => { T.stand = "fossielen"; T.infoKaart = { titel: "Ammoniet", tekst: "een inktvis met een huisje, ongeveer 200 miljoen jaar oud", soort: "fossiel", naam: "ammoniet", kleur: "#8a6a30" }; } },
+    { naam: "vlinder-kaart", zet: (T) => { T.stand = "vlinders"; T.infoKaart = { titel: "Citroenvlinder", tekst: "Vliegt van maart tot juni.", soort: "vlinder", naam: "citroenvlinder", kleur: "#c06ab0" }; } },
+    { naam: "veer-kaart", zet: (T) => { T.stand = "veren"; T.infoKaart = { titel: "Veer van de uil", tekst: "De uil is de oude uil van het bos die in de schemering jaagt.", soort: "veer", naam: "uil", kleur: "#4a6e8a" }; } },
+    { naam: "munt-kaart", zet: (T) => { T.stand = "munten"; T.infoKaart = { titel: "Duit (1739)", tekst: "Munt uit 1739: een klein koperen muntje, het dagloon van een molenaar.", soort: "munt", naam: "duit", kleur: "#a8761a" }; } },
+    { naam: "eikel-kaart", zet: (T) => { T.stand = "eikels"; T.infoKaart = { titel: "Eikel van de zomereik", tekst: "De zomereik kan wel vijfhonderd jaar oud worden.", soort: "eikel", naam: "zomereik", kleur: "#8a6a30" }; } },
     { naam: "stenen-kras", zet: (T) => { T.stand = "stenen"; T.steenKras = "kwarts"; T.krasStreken = [1, 1, 1]; } },
     { naam: "bewoners" },
     { naam: "boswacht" },
@@ -329,7 +335,8 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
     "medailles", "schattenboek", "intro", "kaart", "sterrenkaart", "agenda", "bieb", "fossielen",
     "vlinders", "training", "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records",
     "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken",
-    "stenen", "sterrenhemel", "boswinkel", "bewoners", "boswacht"]);
+    "stenen", "sterrenhemel", "boswinkel", "bewoners", "boswacht",
+    "oudekaart", "eikels", "veren", "munten"]);
   const TOETSEN = ["escape", "enter", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "1", "2", "7"];
   const spel = laadSpel(412, 915);
   const EB = doekB, EH = doekH;

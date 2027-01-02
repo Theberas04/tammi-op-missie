@@ -202,6 +202,161 @@
     "koolwitje", "gehakkelde aurelia", "bont zandoogje", "oranjetipje"
   ];
 
+  // ---------------------------------------------------------------- kaartjes bij de vondsten (v4.2)
+  // Elk fossiel krijgt een naamkaartje: hoe het heet, wat het vroeger was en hoe
+  // oud het ongeveer is. De namenlijst hierboven blijft de sleutel; hier staat de
+  // uitleg erbij, zodat een tik op het fossiel het kaartje kan tonen.
+  var FOSSIEL_KAART = {
+    ammoniet: "een inktvis met een huisje, ongeveer 200 miljoen jaar oud",
+    belemniet: "de inwendige schelp van een inktvis, ongeveer 100 miljoen jaar oud",
+    haaientand: "de tand van een oerhaai, ongeveer 50 miljoen jaar oud",
+    zeelilie: "een zeedier dat op een steel stond, ongeveer 300 miljoen jaar oud",
+    trilobiet: "een uitgestorven zeekreeftje, ongeveer 400 miljoen jaar oud",
+    voetspoor: "de afdruk van een oerwezen in de modder, ongeveer 250 miljoen jaar oud",
+    dennenappel: "de kegel van een oerdem, ongeveer 90 miljoen jaar oud",
+    barnsteen: "versteend hars met een insect erin, ongeveer 40 miljoen jaar oud"
+  };
+  function fossielKaart(naam) { return FOSSIEL_KAART[naam] || ""; }
+
+  // Elke vlinder vliegt alleen in zijn eigen maanden. De periode staat als lijst
+  // met maandnummers (0 = januari) zodat het spel kan uitrekenen of hij nú vliegt;
+  // de leesbare tekst staat eronder voor de verzameling.
+  var VLINDER_PERIODE = {
+    citroenvlinder: [2, 3, 4, 5],
+    oranjetipje: [3, 4],
+    dagpauwoog: [0, 1, 5, 6, 7, 8, 11],
+    koolwitje: [4, 5, 6, 7, 8],
+    "kleine vos": [5, 6, 7],
+    atalanta: [6, 7, 8, 9],
+    "gehakkelde aurelia": [7, 8, 9],
+    "bont zandoogje": [5, 6]
+  };
+  var VLINDER_MAANDEN = {
+    citroenvlinder: "maart tot juni",
+    oranjetipje: "april tot mei",
+    dagpauwoog: "juni tot september, en op warme winterdagen",
+    koolwitje: "mei tot september",
+    "kleine vos": "juni tot augustus",
+    atalanta: "juli tot oktober",
+    "gehakkelde aurelia": "augustus tot oktober",
+    "bont zandoogje": "juni tot juli"
+  };
+  // Korte versie voor in de kleine tegels van de verzameling.
+  var VLINDER_KORT = {
+    citroenvlinder: "mrt-jun",
+    oranjetipje: "apr-mei",
+    dagpauwoog: "jun-sep + winter",
+    koolwitje: "mei-sep",
+    "kleine vos": "jun-aug",
+    atalanta: "jul-okt",
+    "gehakkelde aurelia": "aug-okt",
+    "bont zandoogje": "jun-jul"
+  };
+  function vlinderMaanden(naam) { return VLINDER_MAANDEN[naam] || ""; }
+  function vlinderKort(naam) { return VLINDER_KORT[naam] || ""; }
+  function vlinderVliegt(naam, maand) {
+    var p = VLINDER_PERIODE[naam];
+    if (!p) return true;
+    var m = (((maand | 0) % 12) + 12) % 12;
+    return p.indexOf(m) >= 0;
+  }
+  // De vlinders die in een bepaalde maand te vinden zijn.
+  function vlindersInMaand(maand) {
+    var uit = [];
+    for (var i = 0; i < VLINDERS.length; i++) if (vlinderVliegt(VLINDERS[i], maand)) uit.push(VLINDERS[i]);
+    return uit;
+  }
+
+  // Bij elk van de veertig woordstempels een korte uitleg in één zin.
+  var WOORD_BETEKENIS = {
+    eik: "een grote loofboom met eikels als vruchten.",
+    mos: "een zacht, groen plantje dat op stenen en schors groeit.",
+    beek: "een klein, stromend watertje in het bos.",
+    dauw: "kleine druppeltjes water die 's nachts op de bladeren komen.",
+    varen: "een plant met grote veervormige bladeren, zonder bloemen.",
+    den: "een naaldboom met kegels, zoals de grove den.",
+    blad: "het platte groene deel van een plant of boom.",
+    das: "een groot, schuw dier dat in een burcht onder de grond woont.",
+    spoor: "een afdruk of geur die een dier achterlaat.",
+    nevel: "een dunne mist die laag boven de grond hangt.",
+    wolf: "een wild roofdier dat in een roedel jaagt.",
+    eikel: "de noot van de eik, met een dopje erop.",
+    holte: "een lege ruimte in een boom of in de grond.",
+    struik: "een kleine, lage plant met veel takken.",
+    kluit: "een brok aarde die aan elkaar kleeft.",
+    rijs: "een bosje dunne, buigzame takken.",
+    veen: "natte grond van halfvergane planten.",
+    heide: "een open vlakte met lage paarse struikjes.",
+    kim: "de lijn waar het land de lucht raakt.",
+    lot: "wat er met je gaat gebeuren; je toekomst.",
+    vacht: "de harige huid van een dier.",
+    tak: "een houtig deel van een boom of struik.",
+    noot: "een harde vrucht met een eetbare kern.",
+    burcht: "het hol of nest waar een dier woont.",
+    adder: "een giftige slang met een zigzagpatroon op de rug.",
+    vlinder: "een insect met grote, kleurige vleugels.",
+    humus: "de donkere, vruchtbare laag van vergane bladeren.",
+    loo: "een oud woord voor een licht bos of een open plek.",
+    geruis: "een zacht, aanhoudend geluid, zoals de wind in de bladeren.",
+    wortel: "het deel van een plant dat onder de grond water opzuigt.",
+    knoest: "een harde, verdikte plek in het hout van een boom.",
+    zode: "een stuk gras met de aarde er nog aan.",
+    dop: "het harde omhulsel van een noot of een zaadje.",
+    twijg: "een dun, jong takje.",
+    vlier: "een struik met witte bloemen en kleine zwarte bessen.",
+    braam: "een doornstruik met eetbare zwarte vruchten.",
+    sluier: "een dun doek of een dunne nevel die iets bedekt.",
+    ruis: "een zwak suizend geluid, zoals van de wind.",
+    zoom: "de rand ergens van, of de rand van het bos.",
+    groen: "de kleur van bladeren en gras."
+  };
+  function woordBetekenis(woord) { return WOORD_BETEKENIS[woord] || ""; }
+
+  // De eikels die Tammi vindt, horen elk bij een boomsoort. Bij het oprapen zie je
+  // van welke boom hij komt, met een korte beschrijving van die boom.
+  var EIKELS = [
+    { naam: "zomereik", uitleg: "kan wel vijfhonderd jaar oud worden" },
+    { naam: "beuk", uitleg: "heeft gladde grijze schors en eetbare beukennootjes" },
+    { naam: "berk", uitleg: "heeft witte schors met zwarte strepen" },
+    { naam: "grove den", uitleg: "een naaldboom die wel driehonderd jaar kan worden" },
+    { naam: "esdoorn", uitleg: "herken je aan zaden met wieken die rondtollen" },
+    { naam: "linde", uitleg: "ruikt in de zomer naar honing door zijn bloemen" },
+    { naam: "wilg", uitleg: "groeit graag met de voeten in het water" },
+    { naam: "tamme kastanje", uitleg: "geeft glimmende kastanjes in een stekelige bolster" }
+  ];
+  function vindEikel(naam) {
+    for (var i = 0; i < EIKELS.length; i++) if (EIKELS[i].naam === naam) return EIKELS[i];
+    return null;
+  }
+
+  // Zes veren, elk van een vogel die je in het spel ziet.
+  var VEREN = [
+    { naam: "houtduif", uitleg: "een grijze duif met een witte halsvlek die in de bomen koert", kleur: "#aab4bd" },
+    { naam: "ekster", uitleg: "een zwart-witte vogel met een lange staart", kleur: "#2b2f36" },
+    { naam: "roodborst", uitleg: "een kleine bruine vogel met een oranjerode borst", kleur: "#d1622f" },
+    { naam: "gaai", uitleg: "een roze-bruine vogel met een blauw vleugeltje", kleur: "#7fa8d8" },
+    { naam: "specht", uitleg: "een zwart-witte vogel met een rode pet die op hout tikt", kleur: "#c0392b" },
+    { naam: "uil", uitleg: "de oude uil van het bos die in de schemering jaagt", kleur: "#8a6a3a" }
+  ];
+  function vindVeer(naam) {
+    for (var i = 0; i < VEREN.length; i++) if (VEREN[i].naam === naam) return VEREN[i];
+    return null;
+  }
+
+  // De oude munten uit de tijd van de molen: elk met een jaartal en een regel over
+  // die tijd.
+  var MUNTEN = [
+    { naam: "duit", jaar: "1739", regel: "een klein koperen muntje, het dagloon van een molenaar" },
+    { naam: "stuiver", jaar: "1785", regel: "hiermee kocht men een brood in het dorp" },
+    { naam: "gulden", jaar: "1840", regel: "een zilveren munt uit de tijd van paard en wagen" },
+    { naam: "driegulden", jaar: "1872", regel: "geslagen toen een koning het land bestuurde" },
+    { naam: "rijksdaalder", jaar: "1917", regel: "deze munt betaalde de molenaar het graan" }
+  ];
+  function vindMunt(naam) {
+    for (var i = 0; i < MUNTEN.length; i++) if (MUNTEN[i].naam === naam) return MUNTEN[i];
+    return null;
+  }
+
   // ---------------------------------------------------------------- Tammi's notities (vijfentwintig)
   // Korte briefjes die vrijkomen na elke tachtig gehaalde missies (80, 160, ...).
   var NOTITIES = [
@@ -339,6 +494,67 @@
       if (lijst.indexOf(naam) >= 0) return false;
       lijst.push(naam);
       localStorage.setItem(S_VLINDERS, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // ---------------------------------------------------------------- eikelbomen, veren en oude munten (v4.2)
+  // Van welke boomsoort de gevonden eikels komen (lijst met namen).
+  var S_EIKELBOMEN = "tammi.eikelbomen";
+  function eikelbomen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_EIKELBOMEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return !!vindEikel(n); });
+    } catch (e) { return []; }
+  }
+  function voegEikelBoomToe(naam) {
+    if (!vindEikel(naam)) return false;
+    try {
+      var lijst = eikelbomen();
+      if (lijst.indexOf(naam) >= 0) return false;
+      lijst.push(naam);
+      localStorage.setItem(S_EIKELBOMEN, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Veren: een lijst met vogelnamen.
+  var S_VEREN = "tammi.veren";
+  function veren() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_VEREN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return !!vindVeer(n); });
+    } catch (e) { return []; }
+  }
+  function voegVeerToe(naam) {
+    if (!vindVeer(naam)) return false;
+    try {
+      var lijst = veren();
+      if (lijst.indexOf(naam) >= 0) return false;
+      lijst.push(naam);
+      localStorage.setItem(S_VEREN, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Oude munten: een lijst met muntnamen.
+  var S_OUDE_MUNTEN = "tammi.oudeMunten";
+  function oudeMunten() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_OUDE_MUNTEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return !!vindMunt(n); });
+    } catch (e) { return []; }
+  }
+  function voegOudeMuntToe(naam) {
+    if (!vindMunt(naam)) return false;
+    try {
+      var lijst = oudeMunten();
+      if (lijst.indexOf(naam) >= 0) return false;
+      lijst.push(naam);
+      localStorage.setItem(S_OUDE_MUNTEN, JSON.stringify(lijst));
       return true;
     } catch (e) { return false; }
   }
@@ -1655,6 +1871,30 @@
     WOORDSTEMPELS: WOORDSTEMPELS,
     FOSSIELEN: FOSSIELEN,
     VLINDERS: VLINDERS,
+    // Kaartjes bij de vondsten (v4.2)
+    FOSSIEL_KAART: FOSSIEL_KAART,
+    fossielKaart: fossielKaart,
+    VLINDER_MAANDEN: VLINDER_MAANDEN,
+    VLINDER_PERIODE: VLINDER_PERIODE,
+    VLINDER_KORT: VLINDER_KORT,
+    vlinderMaanden: vlinderMaanden,
+    vlinderKort: vlinderKort,
+    vlinderVliegt: vlinderVliegt,
+    vlindersInMaand: vlindersInMaand,
+    WOORD_BETEKENIS: WOORD_BETEKENIS,
+    woordBetekenis: woordBetekenis,
+    EIKELS: EIKELS,
+    vindEikel: vindEikel,
+    eikelbomen: eikelbomen,
+    voegEikelBoomToe: voegEikelBoomToe,
+    VEREN: VEREN,
+    vindVeer: vindVeer,
+    veren: veren,
+    voegVeerToe: voegVeerToe,
+    MUNTEN: MUNTEN,
+    vindMunt: vindMunt,
+    oudeMunten: oudeMunten,
+    voegOudeMuntToe: voegOudeMuntToe,
     NOTITIES: NOTITIES,
     kaartfragmenten: kaartfragmenten,
     voegKaartfragmentToe: voegKaartfragmentToe,

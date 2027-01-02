@@ -635,10 +635,80 @@ test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'M
   // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
   const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
   const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(standen.length, 14, `er horen veertien schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  assert.strictEqual(standen.length, 15, `er horen vijftien schermen achter 'Meer' te zitten, niet ${standen.length}`);
   for (const st of standen) {
     assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
   }
+});
+
+// ---------------------------------------------------------------- ronde 10: de verzamelingen krijgen diepte (v4.2)
+
+test("elk fossiel en elk woord heeft een uitleg, elke vlinder zijn maanden", () => {
+  const api = laadExtra();
+  assert.strictEqual(Object.keys(api.WOORD_BETEKENIS).length, 40, "veertig woorden met een betekenis");
+  for (const w of api.WOORDSTEMPELS) {
+    assert.ok(api.woordBetekenis(w).length > 5, `woord ${w} mist een betekenis`);
+  }
+  assert.strictEqual(Object.keys(api.FOSSIEL_KAART).length, 8, "acht fossielen met een kaartje");
+  for (const f of api.FOSSIELEN) {
+    assert.ok(api.fossielKaart(f).length > 5, `fossiel ${f} mist een kaartje`);
+  }
+  for (const v of api.VLINDERS) {
+    assert.ok(api.vlinderMaanden(v).length > 3, `vlinder ${v} mist zijn vliegmaanden`);
+    assert.ok(api.VLINDER_PERIODE[v] && api.VLINDER_PERIODE[v].length > 0, `vlinder ${v} mist een periode`);
+  }
+});
+
+test("elke vlinder vliegt in zijn eigen maanden en elk seizoen heeft een vlinder", () => {
+  const api = laadExtra();
+  // Elk seizoen heeft minstens één vlinder (de maanden per seizoen zoals in het spel).
+  const seizoenen = { lente: [2, 3, 4], zomer: [5, 6, 7], herfst: [8, 9, 10], winter: [11, 0, 1] };
+  for (const naam in seizoenen) {
+    let aantal = 0;
+    for (const mnd of seizoenen[naam]) aantal += api.vlindersInMaand(mnd).length;
+    assert.ok(aantal >= 1, `in de ${naam} is er geen enkele vlinder te vinden`);
+  }
+  // Buiten zijn maanden zie je hem niet in de wereld.
+  assert.strictEqual(api.vlinderVliegt("citroenvlinder", 4), true, "de citroenvlinder vliegt in mei");
+  assert.strictEqual(api.vlinderVliegt("citroenvlinder", 7), false, "de citroenvlinder vliegt niet in juli");
+  assert.ok(api.vlinderKort("citroenvlinder").length > 0, "de korte maandaanduiding hoort er te zijn");
+});
+
+test("de veren, de eikelbomen en de oude munten worden bewaard", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.VEREN.length, 6, "zes veren");
+  assert.strictEqual(api.EIKELS.length, 8, "acht boomsoorten");
+  assert.strictEqual(api.MUNTEN.length, 5, "vijf munten");
+  for (const m of api.MUNTEN) assert.ok(m.jaar && m.regel, `munt ${m.naam} mist een jaartal of regel`);
+  assert.strictEqual(api.voegVeerToe("uil"), true);
+  assert.strictEqual(api.voegVeerToe("uil"), false, "dezelfde veer maar één keer");
+  assert.deepStrictEqual(api.veren(), ["uil"]);
+  assert.strictEqual(api.voegEikelBoomToe("zomereik"), true);
+  assert.deepStrictEqual(api.eikelbomen(), ["zomereik"]);
+  assert.strictEqual(api.voegEikelBoomToe("bestaat-niet"), false);
+  assert.strictEqual(api.voegOudeMuntToe("duit"), true);
+  assert.deepStrictEqual(api.oudeMunten(), ["duit"]);
+  assert.strictEqual(api.voegOudeMuntToe("bestaat-niet"), false);
+  for (const sleutel of ["tammi.veren", "tammi.eikelbomen", "tammi.oudeMunten"]) {
+    assert.ok(EXTRA_BRON.includes(sleutel), `extra.js hoort ${sleutel} te gebruiken`);
+  }
+});
+
+test("de nieuwe schermen en de uitlegkaartjes staan in spel.js", () => {
+  for (const fn of ["tekenOudeKaart", "tekenEikels", "tekenVederkast", "tekenMunten",
+    "tekenInfoKaart", "collectieTegels", "toonFossielKaart", "toonVlinderKaart",
+    "toonWoordKaart", "toonEikelKaart", "toonVeerKaart", "toonMuntKaart"]) {
+    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+  }
+  for (const stand of ["oudekaart", "eikels", "veren", "munten"]) {
+    assert.ok(SPEL.includes('T.stand === "' + stand + '"'), `de stand ${stand} ontbreekt in spel.js`);
+  }
+  assert.ok(SPEL.includes("T.infoKaart"), "het uitlegkaartje hoort in het spel te zitten");
+  // De vondsten in de wereld tonen hun kaartje meteen.
+  assert.ok(SPEL.includes("toonFossielKaart(fNaam)"), "een gevonden fossiel hoort zijn kaartje te tonen");
+  assert.ok(SPEL.includes("toonEikelKaart(eikBoomNaam)"), "een gevonden eikel hoort zijn boom te tonen");
+  assert.ok(SPEL.includes("toonVeerKaart(VEE.naam)"), "een gevonden veer hoort de vogel te tonen");
+  assert.ok(SPEL.includes("toonMuntKaart(OM.naam)"), "een gevonden munt hoort het jaartal te tonen");
 });
 
 // ---------------------------------------------------------------- ronde 1: verzamelen, kaarten, uitrusting

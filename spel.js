@@ -603,7 +603,11 @@
     meeloper: null,        // wie er naast Tammi meeloopt (de boswachter)
     meeloperTijd: 0,       // hoe lang de meeloper nog meegaat (seconden)
     knikker: null,         // Boris' glimmende knikker (zeldzaam, bij de beek)
-    bewonerCursor: 0       // welke bewoner in het bewoners-overzicht onder de hand ligt
+    bewonerCursor: 0,      // welke bewoner in het bewoners-overzicht onder de hand ligt
+    // --- ronde 10: de verzamelingen krijgen diepte (v4.2) ---
+    infoKaart: null,       // het uitlegkaartje dat open staat { titel, tekst, kleur, soort, naam }
+    verenWereld: [],       // veren die nu in de wereld liggen
+    muntenWereld: []       // oude munten die nu in de wereld liggen
   };
 
   var toetsen = {};
@@ -625,6 +629,10 @@
   document.addEventListener("keydown", function (e) {
     var k = e.key.toLowerCase();
     toetsen[k] = true;
+    // Een uitlegkaartje staat open: Escape of Enter sluit het.
+    if (T.infoKaart) {
+      if (k === "escape" || k === "backspace" || k === "enter" || e.key === " ") { T.infoKaart = null; return; }
+    }
     if (T.stand === "start") {
       if (k === "arrowleft" || k === "a") { menuStap(-1); return; }
       if (k === "arrowright" || k === "d") { menuStap(1); return; }
@@ -670,6 +678,9 @@
     }
     if (T.stand === "fossielen" || T.stand === "vlinders") {
       if (k === "escape" || k === "backspace") { T.stand = "stats"; return; }
+    }
+    if (T.stand === "oudekaart" || T.stand === "eikels" || T.stand === "veren" || T.stand === "munten") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
     }
     if (T.stand === "records" || T.stand === "certificaat") {
       if (k === "escape" || k === "backspace") { T.stand = "stats"; return; }
@@ -1060,14 +1071,22 @@
       if (T.knikker) T.lagen.push({ y: T.knikker.y, knikker: T.knikker });
     }
 
-    // Vlinders: zeldzaam (~1 op 8 missies) fladderen er een of twee rond.
+    // Vlinders: zeldzaam (~1 op 8 missies) fladderen er een of twee rond. Elke
+    // vlinder vliegt alleen in zijn eigen maanden; buiten dat seizoen zie je hem
+    // niet in de wereld. In elk seizoen is er minstens één soort te vinden.
     T.vlinders = [];
     var rv6 = rnd(1000 + i * 313);
     var vlLijst = (window.TammiExtra && window.TammiExtra.VLINDERS) ? window.TammiExtra.VLINDERS : [];
-    if (i > 0 && rv6() < 1 / 8 && vlLijst.length > 0) {
+    var maand6 = new Date().getMonth();
+    var vlNu = [];
+    for (var vq6 = 0; vq6 < vlLijst.length; vq6++) {
+      if (!(window.TammiExtra && window.TammiExtra.vlinderVliegt) ||
+          window.TammiExtra.vlinderVliegt(vlLijst[vq6], maand6)) vlNu.push(vq6);
+    }
+    if (i > 0 && rv6() < 1 / 8 && vlNu.length > 0) {
       var aantalVl = 1 + (rv6() < 0.35 ? 1 : 0);
       for (var vv6 = 0; vv6 < aantalVl; vv6++) {
-        var soort6 = Math.floor(rv6() * vlLijst.length) % vlLijst.length;
+        var soort6 = vlNu[Math.floor(rv6() * vlNu.length) % vlNu.length];
         T.vlinders.push({ x0: tussen(rv6, 160, m.b - 160), y0: tussen(rv6, 160, m.h - 160),
           soort: soort6, fase: tussen(rv6, 0, 6.28), gevangen: false });
       }
@@ -1252,6 +1271,33 @@
         var naamSten = stenLijst[(i * 3 + stn) % stenLijst.length].naam;
         T.stenenWereld.push({ x: pSten.x, y: pSten.y, naam: naamSten, op: false });
         T.lagen.push({ y: pSten.y, steen: T.stenenWereld[T.stenenWereld.length - 1] });
+      }
+    }
+
+    // Veren (v4.2): in elke missie dwarrelt een veer van een van de zes vogels naar
+    // beneden. Loop eroverheen om hem op te rapen; je ziet meteen van welke vogel.
+    T.verenWereld = [];
+    var veerLijst = (window.TammiExtra && window.TammiExtra.VEREN) ? window.TammiExtra.VEREN : [];
+    if (veerLijst.length > 0 && i > 0) {
+      var rveer = rnd(1000 + i * 641);
+      var pVeer = vrijePlek(rveer);
+      if (pVeer) {
+        var naamVeer = veerLijst[Math.floor(rveer() * veerLijst.length) % veerLijst.length].naam;
+        T.verenWereld.push({ x: pVeer.x, y: pVeer.y, naam: naamVeer, op: false });
+        T.lagen.push({ y: pVeer.y, veer: T.verenWereld[T.verenWereld.length - 1] });
+      }
+    }
+
+    // Oude munten (v4.2): een munt uit de tijd van de molen, zeldzaam (1 op 9).
+    T.muntenWereld = [];
+    var muntLijst = (window.TammiExtra && window.TammiExtra.MUNTEN) ? window.TammiExtra.MUNTEN : [];
+    var rmunt = rnd(1000 + i * 419);
+    if (muntLijst.length > 0 && i > 0 && rmunt() < 1 / 9) {
+      var pMunt = vrijePlek(rmunt);
+      if (pMunt) {
+        var naamMunt = muntLijst[Math.floor(rmunt() * muntLijst.length) % muntLijst.length].naam;
+        T.muntenWereld.push({ x: pMunt.x, y: pMunt.y, naam: naamMunt, op: false });
+        T.lagen.push({ y: pMunt.y, oudeMunt: T.muntenWereld[T.muntenWereld.length - 1] });
       }
     }
 
@@ -1689,6 +1735,45 @@
     // puntje onderaan
     s.fillStyle = "#8a5a20";
     s.beginPath(); s.moveTo(-2, 10); s.lineTo(0, 13); s.lineTo(2, 10); s.closePath(); s.fill();
+    s.restore();
+  }
+  // Een veer van een vogel: een zacht wiebelende veer in de kleur van de vogel.
+  function tekenVederInWereld(v) {
+    if (v.op) return;
+    schaduw(v.x, v.y + 1, 8, 3, 0.2);
+    var X = window.TammiExtra || {};
+    var veer = X.vindVeer ? X.vindVeer(v.naam) : null;
+    var kleur = (veer && veer.kleur) || "#aab4bd";
+    var wiebel = Math.sin((performance.now ? performance.now() : 0) / 500 + v.x) * 0.25;
+    s.save(); s.translate(v.x, v.y - 6); s.rotate(wiebel);
+    s.fillStyle = kleur;
+    s.beginPath();
+    s.moveTo(0, -12); s.quadraticCurveTo(7, 0, 0, 12); s.quadraticCurveTo(-5, 0, 0, -12);
+    s.fill();
+    s.strokeStyle = "rgba(255,255,255,0.75)"; s.lineWidth = 1.2;
+    s.beginPath(); s.moveTo(0, -9); s.lineTo(0, 9); s.stroke();
+    s.strokeStyle = "rgba(255,255,255,0.4)"; s.lineWidth = 0.8;
+    for (var bg = -6; bg <= 6; bg += 4) { s.beginPath(); s.moveTo(0, bg); s.lineTo(5, bg + 1); s.moveTo(0, bg); s.lineTo(-3.6, bg + 1); s.stroke(); }
+    s.restore();
+  }
+  // Een oude munt uit de tijd van de molen: dof koper met een randje.
+  function tekenOudeMuntInWereld(m) {
+    if (m.op) return;
+    schaduw(m.x, m.y + 1, 9, 4, 0.2);
+    var puls = 0.7 + 0.3 * Math.sin(T.tammi.loop * 2.2);
+    var gl = s.createRadialGradient(m.x, m.y - 6, 0, m.x, m.y - 6, 22);
+    gl.addColorStop(0, "rgba(240,206,120," + (0.45 * puls).toFixed(3) + ")");
+    gl.addColorStop(1, "rgba(210,170,80,0)");
+    s.fillStyle = gl;
+    s.beginPath(); s.arc(m.x, m.y - 6, 22, 0, 7); s.fill();
+    s.save(); s.translate(m.x, m.y - 8);
+    s.fillStyle = "#c9a24c";
+    s.beginPath(); s.ellipse(0, 0, 9, 9, 0, 0, 7); s.fill();
+    s.strokeStyle = "#8a6a1a"; s.lineWidth = 1.4;
+    s.beginPath(); s.ellipse(0, 0, 9, 9, 0, 0, 7); s.stroke();
+    s.beginPath(); s.ellipse(0, 0, 6, 6, 0, 0, 7); s.stroke();
+    s.fillStyle = "#6a4a12";
+    s.beginPath(); s.arc(0, 0, 2, 0, 7); s.fill();
     s.restore();
   }
   // Boris' glimmende knikker: een klein glazen knikker die het licht vangt.
@@ -2261,6 +2346,10 @@
     if (T.stand === "bieb") { tekenBieb(); return; }
     if (T.stand === "fossielen") { tekenFossielen(); return; }
     if (T.stand === "vlinders") { tekenVlinders(); return; }
+    if (T.stand === "oudekaart") { tekenOudeKaart(); return; }
+    if (T.stand === "eikels") { tekenEikels(); return; }
+    if (T.stand === "veren") { tekenVederkast(); return; }
+    if (T.stand === "munten") { tekenMunten(); return; }
     if (T.stand === "intro") { tekenIntro(); return; }
     if (T.stand === "training") { tekenTraining(); return; }
     if (T.stand === "records") { tekenRecords(); return; }
@@ -2404,6 +2493,14 @@
       }
       if (it.steen) {
         if (!it.steen.op) tekenSteen(it.steen.naam, it.steen.x, it.steen.y, 13);
+        continue;
+      }
+      if (it.veer) {
+        tekenVederInWereld(it.veer);
+        continue;
+      }
+      if (it.oudeMunt) {
+        tekenOudeMuntInWereld(it.oudeMunt);
         continue;
       }
       if (it.feest) {
@@ -2836,6 +2933,8 @@
       tekstPassend(T.melding, DB / 2, DH * 0.62 + 5, 14, "#ffe9a8", 700, DB - 50);
       s.globalAlpha = 1;
     }
+    // Een uitlegkaartje bij een vondst in de wereld komt bovenop alles.
+    tekenInfoKaart();
   }
 
   // Op een telefoon zijn deze twee knoppen de hele bediening, dus daar maken we
@@ -4007,6 +4106,7 @@
       { label: "Trofeeen", stand: "trofeeen", uitleg: "alles wat je hebt bereikt" },
       { label: "Sterrenhemel", stand: "sterrenhemel", uitleg: "vind acht sterrenbeelden" },
       { label: "Stenenkast", stand: "stenen", uitleg: "tien stenen en hun krasproef" },
+      { label: "Oude kaart", stand: "oudekaart", uitleg: "de vijftig fragmenten bij elkaar" },
       { label: "Boswinkel", stand: "boswinkel", uitleg: "seizoensaanbod en dagaanbieding" }
     ];
     var marge = 12, tussen = 6;
@@ -4417,33 +4517,47 @@
     } else {
       tekenNotities(inhoudBoven);
     }
-    tekstPassend(AANRAAK ? "tik Terug om verder te spelen" : "Escape gaat terug",
+    tekstPassend(T.dagboekTab === 2
+      ? (AANRAAK ? "tik een woord aan voor de betekenis" : "pijltjes kiezen, Enter voor de betekenis")
+      : (AANRAAK ? "tik Terug om verder te spelen" : "Escape gaat terug"),
       DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
+    tekenInfoKaart();
   }
 
   // Tammi's woordstempels: een raster van boswoorden; gevonden of nog '?????'.
-  function tekenWoordstempels(boven) {
+  function woordTegels(boven) {
     var X = window.TammiExtra;
     var woorden = (X && X.WOORDSTEMPELS) ? X.WOORDSTEMPELS : [];
-    var heb = (X && X.woordstempels) ? X.woordstempels() : [];
-    if (woorden.length === 0) return;
-    tekstPassend(heb.length + " van " + woorden.length + " woorden gestempeld", DB / 2, boven - 4, 11, "#5a7755", 500, DB - 24);
     var kol = 5;
     var marge = 16, gat = 6;
     var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
     var top = boven + 8;
     var rijen = Math.ceil(woorden.length / kol);
     var ch = Math.min(cel * 0.72, (DH * 0.80 - top - (rijen - 1) * gat) / Math.max(1, rijen));
+    var uit = [];
     for (var i = 0; i < woorden.length; i++) {
-      var cx = marge + (i % kol) * (cel + gat);
-      var cy = top + Math.floor(i / kol) * (ch + gat);
-      var heeft = heb.indexOf(i) >= 0;
+      uit.push({ i: i, naam: woorden[i],
+        x: marge + (i % kol) * (cel + gat),
+        y: top + Math.floor(i / kol) * (ch + gat), b: cel, h: ch });
+    }
+    return uit;
+  }
+  function tekenWoordstempels(boven) {
+    var X = window.TammiExtra;
+    var woorden = (X && X.WOORDSTEMPELS) ? X.WOORDSTEMPELS : [];
+    var heb = (X && X.woordstempels) ? X.woordstempels() : [];
+    if (woorden.length === 0) return;
+    tekstPassend(heb.length + " van " + woorden.length + " woorden gestempeld", DB / 2, boven - 4, 11, "#5a7755", 500, DB - 24);
+    var tegels = woordTegels(boven);
+    for (var ti = 0; ti < tegels.length; ti++) {
+      var t = tegels[ti];
+      var heeft = heb.indexOf(t.i) >= 0;
       s.fillStyle = heeft ? "rgba(255,255,255,0.95)" : "rgba(210,214,206,0.6)";
-      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.fill();
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 6); s.fill();
       s.strokeStyle = heeft ? "rgba(52,90,44,0.5)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.3;
-      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.stroke();
-      tekstPassend(heeft ? woorden[i] : "?????", cx + cel / 2, cy + ch / 2 + 4,
-        Math.min(13, cel * 0.34), heeft ? "#20401f" : "#8a908a", heeft ? 700 : 500, cel - 6);
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 6); s.stroke();
+      tekstPassend(heeft ? t.naam : "?????", t.x + t.b / 2, t.y + t.h / 2 + 4,
+        Math.min(13, t.b * 0.34), heeft ? "#20401f" : "#8a908a", heeft ? 700 : 500, t.b - 6);
     }
   }
 
@@ -4773,87 +4887,462 @@
     tekstPassend(AANRAAK ? "Lees een missie uit om boeken te winnen" : "Escape gaat terug", DB / 2, DH - 10, 11, "#5a7755", 500, DB - 16);
   }
 
+  // ================================================================
+  // Ronde 10 (v4.2): uitlegkaartjes bij de vondsten.
+  // Een klein kaartje met de naam, een tekeningetje en een korte uitleg. Het
+  // verschijnt als je iets in een verzameling aantikt én als je het in de wereld
+  // vindt. De kaart wordt om de tekst heen gerekend, zodat lange uitleg past.
+  // ================================================================
+  function infoKaart() {
+    var pop = T.infoKaart || {};
+    var kaartB = Math.min(DB - 32, 340);
+    var metBeeld = !!pop.soort;
+    var inhoud = pop.tekst || "";
+    var w = wikkelRegels(inhoud, 12, 500, kaartB - 44);
+    var regelH = Math.max(15, Math.round(w.maat * 1.42));
+    var kopH = metBeeld ? 74 : 52;
+    var voetH = 58;
+    var kaartH = Math.min(kopH + w.regels.length * regelH + voetH, DH - 40);
+    return { kaartB: kaartB, kaartH: kaartH, topY: (DH - kaartH) / 2, w: w,
+      regelH: regelH, kopH: kopH, metBeeld: metBeeld };
+  }
+  function infoSluitKnop() {
+    var k = infoKaart();
+    return { x: DB / 2, y: k.topY + k.kaartH - 28, b: Math.min(120, k.kaartB - 60), h: 30 };
+  }
+  // Tekeningetje bij een kaartje. Alles met paden (de app werkt offline).
+  function tekenInfoBeeld(soort, naam, x, y, maat) {
+    var m = maat || 15;
+    s.save(); s.translate(x, y);
+    if (soort === "fossiel") {
+      s.strokeStyle = "#8a6a30"; s.lineWidth = 2.2; s.beginPath();
+      for (var a = 0; a < 14; a++) { var rr = m * 0.10 + a * m * 0.055; s.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); }
+      s.stroke();
+    } else if (soort === "vlinder") {
+      var X = window.TammiExtra || {};
+      var idx = (X.VLINDERS ? X.VLINDERS.indexOf(naam) : 0); if (idx < 0) idx = 0;
+      var kleur = KLEUR_VLINDER[idx % KLEUR_VLINDER.length];
+      s.fillStyle = kleur;
+      s.strokeStyle = "rgba(60,45,25,0.45)"; s.lineWidth = 1.2;
+      s.beginPath(); s.ellipse(-m * 0.6, -m * 0.25, m * 0.55, m * 0.75, -0.6, 0, Math.PI * 2); s.fill(); s.stroke();
+      s.beginPath(); s.ellipse(m * 0.6, -m * 0.25, m * 0.55, m * 0.75, 0.6, 0, Math.PI * 2); s.fill(); s.stroke();
+      s.fillStyle = "rgba(40,30,20,0.9)";
+      s.beginPath(); s.ellipse(0, 0, m * 0.12, m * 0.72, 0, 0, Math.PI * 2); s.fill();
+    } else if (soort === "veer" || soort === "vogel") {
+      var Xv = window.TammiExtra || {};
+      var vogel = Xv.vindVeer ? Xv.vindVeer(naam) : null;
+      var vk = (vogel && vogel.kleur) || "#8a9aa6";
+      // veer
+      s.fillStyle = vk;
+      s.beginPath(); s.moveTo(0, -m); s.quadraticCurveTo(m * 0.6, -m * 0.1, 0, m); s.quadraticCurveTo(-m * 0.35, -m * 0.1, 0, -m); s.fill();
+      s.strokeStyle = "rgba(255,255,255,0.7)"; s.lineWidth = 1.2;
+      s.beginPath(); s.moveTo(0, -m * 0.8); s.lineTo(0, m * 0.8); s.stroke();
+      // vogeltje ernaast
+      s.fillStyle = vk;
+      s.beginPath(); s.arc(m * 1.2, -m * 0.5, m * 0.5, 0, Math.PI * 2); s.fill();
+      s.beginPath(); s.moveTo(m * 1.6, -m * 0.5); s.lineTo(m * 2.2, -m * 0.3); s.lineTo(m * 1.6, -m * 0.1); s.closePath(); s.fill();
+      s.fillStyle = "#e9a93c"; s.beginPath(); s.arc(m * 1.4, -m * 0.62, m * 0.10, 0, Math.PI * 2); s.fill();
+    } else if (soort === "eikel") {
+      s.fillStyle = "#7a5230"; s.beginPath(); s.ellipse(0, -m * 0.5, m * 0.7, m * 0.4, 0, 0, Math.PI * 2); s.fill();
+      s.fillStyle = "#c8923f"; s.beginPath(); s.ellipse(0, m * 0.2, m * 0.65, m * 0.8, 0, 0, Math.PI * 2); s.fill();
+    } else if (soort === "munt") {
+      s.fillStyle = "#e9c04c"; s.beginPath(); s.ellipse(0, 0, m, m, 0, 0, Math.PI * 2); s.fill();
+      s.strokeStyle = "#a8761a"; s.lineWidth = 1.6; s.beginPath(); s.ellipse(0, 0, m, m, 0, 0, Math.PI * 2); s.stroke();
+      // Een molentje op de munt (uit de tijd van de molen), met paden getekend.
+      s.strokeStyle = "#8a6a1a"; s.lineWidth = Math.max(1, m * 0.12);
+      for (var wm = 0; wm < 4; wm++) {
+        var wa = wm * Math.PI / 2 + Math.PI / 4;
+        s.beginPath(); s.moveTo(0, 0); s.lineTo(Math.cos(wa) * m * 0.62, Math.sin(wa) * m * 0.62); s.stroke();
+      }
+      s.fillStyle = "#8a6a1a"; s.beginPath(); s.arc(0, 0, Math.max(1, m * 0.14), 0, Math.PI * 2); s.fill();
+    }
+    s.restore();
+  }
+  function tekenInfoKaart() {
+    if (!T.infoKaart) return;
+    var pop = T.infoKaart;
+    s.fillStyle = "rgba(10,18,10,0.66)"; s.fillRect(0, 0, DB, DH);
+    var k = infoKaart();
+    s.fillStyle = "#f2efe0";
+    rond(DB / 2, DH / 2, k.kaartB / 2, k.kaartH / 2, 18); s.fill();
+    s.strokeStyle = pop.kleur || "#2e6b2a"; s.lineWidth = 3;
+    rond(DB / 2, DH / 2, k.kaartB / 2, k.kaartH / 2, 18); s.stroke();
+    if (k.metBeeld) {
+      tekenInfoBeeld(pop.soort, pop.naam, DB / 2, k.topY + 30, 15);
+      tekstPassend(pop.titel || "", DB / 2, k.topY + 62, 15, "#6a4a12", 800, k.kaartB - 24);
+    } else {
+      tekstPassend(pop.titel || "", DB / 2, k.topY + 32, 16, "#6a4a12", 800, k.kaartB - 24);
+    }
+    s.textAlign = "center"; s.textBaseline = "alphabetic";
+    s.font = "500 " + k.w.maat + "px system-ui, Segoe UI, Roboto, sans-serif";
+    for (var r = 0; r < k.w.regels.length; r++) {
+      s.fillStyle = "#20401f";
+      s.fillText(k.w.regels[r], DB / 2, k.topY + k.kopH + 14 + r * k.regelH);
+    }
+    var sb = infoSluitKnop();
+    s.fillStyle = "rgba(52,90,44,0.15)";
+    rond(sb.x, sb.y, sb.b / 2, sb.h / 2, 12); s.fill();
+    tekst("Sluiten", sb.x, sb.y + 5, 13, "#2e6b2a", 700, "center");
+  }
+  // Het kaartje openen bij een vondst (soort bepaalt het tekeningetje).
+  function toonInfo(titel, tekst, opties) {
+    opties = opties || {};
+    T.infoKaart = { titel: titel, tekst: tekst, kleur: opties.kleur || "#2e6b2a",
+      soort: opties.soort || null, naam: opties.naam || null };
+  }
+  function toonFossielKaart(naam) {
+    var X = window.TammiExtra || {};
+    var uitleg = X.fossielKaart ? X.fossielKaart(naam) : "";
+    toonInfo(naam.charAt(0).toUpperCase() + naam.slice(1), uitleg, { soort: "fossiel", naam: naam, kleur: "#8a6a30" });
+  }
+  function toonVlinderKaart(naam) {
+    var X = window.TammiExtra || {};
+    var mnd = X.vlinderMaanden ? X.vlinderMaanden(naam) : "";
+    toonInfo(naam.charAt(0).toUpperCase() + naam.slice(1), "Vliegt van " + mnd + ".", { soort: "vlinder", naam: naam, kleur: "#c06ab0" });
+  }
+  function toonWoordKaart(woord) {
+    var X = window.TammiExtra || {};
+    var uitleg = X.woordBetekenis ? X.woordBetekenis(woord) : "";
+    toonInfo(woord.charAt(0).toUpperCase() + woord.slice(1), uitleg, { kleur: "#2e6b2a" });
+  }
+  function toonEikelKaart(naam) {
+    var X = window.TammiExtra || {};
+    var e = X.vindEikel ? X.vindEikel(naam) : null;
+    toonInfo("Eikel van de " + naam, e ? ("De " + naam + " " + e.uitleg + ".") : "", { soort: "eikel", naam: naam, kleur: "#8a6a30" });
+  }
+  function toonVeerKaart(naam) {
+    var X = window.TammiExtra || {};
+    var v = X.vindVeer ? X.vindVeer(naam) : null;
+    toonInfo("Veer van de " + naam, v ? ("De " + naam + " is " + v.uitleg + ".") : "", { soort: "veer", naam: naam, kleur: "#4a6e8a" });
+  }
+  function toonMuntKaart(naam) {
+    var X = window.TammiExtra || {};
+    var m = X.vindMunt ? X.vindMunt(naam) : null;
+    toonInfo(m ? (m.naam + " (" + m.jaar + ")") : naam, m ? ("Munt uit " + m.jaar + ": " + m.regel + ".") : "", { soort: "munt", naam: naam, kleur: "#a8761a" });
+  }
+
   // ---------------------------------------------------------------- tekenFossielen (fossielenalbum)
-  function tekenFossielen() {
+  function fossielTegels() {
     var X = window.TammiExtra;
     var soorten = (X && X.FOSSIELEN) ? X.FOSSIELEN : [];
-    var data = (X && X.fossielen) ? X.fossielen() : {};
-    var totaal = 0;
-    for (var k in data) if (Object.prototype.hasOwnProperty.call(data, k)) totaal += data[k] | 0;
-    menuKop("Fossielenalbum", totaal + " fossielen gevonden", T.kiesHoofdstuk);
-    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
-
     var kol = 4, rijen = 2;
     var marge = Math.max(14, Math.round(DB * 0.05));
     var gat = Math.max(8, Math.round(DB * 0.03));
     var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
     var top = Math.round(DH * 0.27);
     var ch = Math.min(cel * 1.25, (DH * 0.60 - (rijen - 1) * gat) / rijen);
+    var uit = [];
     for (var i = 0; i < soorten.length; i++) {
-      var naam = soorten[i];
-      var aantal = data[naam] | 0;
-      var cx = marge + (i % kol) * (cel + gat);
-      var cy = top + Math.floor(i / kol) * (ch + gat);
-      s.fillStyle = aantal > 0 ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
-      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.fill();
-      s.strokeStyle = aantal > 0 ? "rgba(150,120,60,0.7)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
-      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.stroke();
-      // Fossieltekening: een spiraal (ammoniet-achtig) of een schelpvorm.
-      s.strokeStyle = aantal > 0 ? "#8a6a30" : "rgba(120,128,116,0.5)"; s.lineWidth = 1.6;
-      s.beginPath();
-      for (var a = 0; a < 12; a++) {
-        var rr = cel * 0.03 + a * cel * 0.015;
-        var px = cx + cel / 2 + Math.cos(a) * rr;
-        var py = cy + ch * 0.34 + Math.sin(a) * rr;
-        if (a === 0) s.moveTo(px, py); else s.lineTo(px, py);
-      }
-      s.stroke();
-      tekstPassend(naam, cx + cel / 2, cy + ch * 0.66, Math.min(11, cel * 0.24), aantal > 0 ? "#20401f" : "#7a827a", 600, cel - 6);
-      tekst(String(aantal), cx + cel / 2, cy + ch - 6, Math.min(16, cel * 0.34), aantal > 0 ? "#2e6b2a" : "#8a908a", 800, "center");
+      uit.push({ i: i, naam: soorten[i],
+        x: marge + (i % kol) * (cel + gat),
+        y: top + Math.floor(i / kol) * (ch + gat), b: cel, h: ch });
     }
-    tekstPassend("Bij het graven vind je soms een fossiel.", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    return uit;
+  }
+  function tekenFossielen() {
+    var X = window.TammiExtra;
+    var data = (X && X.fossielen) ? X.fossielen() : {};
+    var totaal = 0;
+    for (var k in data) if (Object.prototype.hasOwnProperty.call(data, k)) totaal += data[k] | 0;
+    menuKop("Fossielenalbum", totaal + " fossielen gevonden", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var tegels = fossielTegels();
+    for (var ti = 0; ti < tegels.length; ti++) {
+      var t = tegels[ti];
+      var naam = t.naam;
+      var aantal = data[naam] | 0;
+      s.fillStyle = aantal > 0 ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.fill();
+      s.strokeStyle = aantal > 0 ? "rgba(150,120,60,0.7)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.stroke();
+      if (aantal > 0) tekenInfoBeeld("fossiel", naam, t.x + t.b / 2, t.y + t.h * 0.34, Math.min(t.b * 0.28, t.h * 0.22));
+      else tekst("?", t.x + t.b / 2, t.y + t.h * 0.40, Math.min(15, t.b * 0.5), "#7a827a", 700, "center");
+      tekstPassend(aantal > 0 ? naam : "?????", t.x + t.b / 2, t.y + t.h * 0.70, Math.min(11, t.b * 0.24), aantal > 0 ? "#20401f" : "#7a827a", 600, t.b - 6);
+      tekst(String(aantal), t.x + t.b / 2, t.y + t.h - 6, Math.min(16, t.b * 0.34), aantal > 0 ? "#2e6b2a" : "#8a908a", 800, "center");
+    }
+    tekstPassend(AANRAAK ? "tik een fossiel aan voor het naamkaartje" : "pijltjes kiezen, Enter voor het kaartje",
+      DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    tekenInfoKaart();
   }
 
   // ---------------------------------------------------------------- tekenVlinders (vlindercollectie)
+  function vlinderTegels() {
+    var X = window.TammiExtra;
+    var soorten = (X && X.VLINDERS) ? X.VLINDERS : [];
+    var kol = 4, rijen = 2;
+    var marge = Math.max(14, Math.round(DB * 0.05));
+    var gat = Math.max(8, Math.round(DB * 0.03));
+    var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var top = Math.round(DH * 0.27);
+    var ch = Math.min(cel * 1.25, (DH * 0.60 - (rijen - 1) * gat) / rijen);
+    var uit = [];
+    for (var i = 0; i < soorten.length; i++) {
+      uit.push({ i: i, naam: soorten[i],
+        x: marge + (i % kol) * (cel + gat),
+        y: top + Math.floor(i / kol) * (ch + gat), b: cel, h: ch });
+    }
+    return uit;
+  }
   function tekenVlinders() {
     var X = window.TammiExtra;
     var soorten = (X && X.VLINDERS) ? X.VLINDERS : [];
     var heb = (X && X.vlinders) ? X.vlinders() : [];
     menuKop("Vlindercollectie", heb.length + " van " + soorten.length + " vlinders", T.kiesHoofdstuk);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var tegels = vlinderTegels();
+    for (var ti = 0; ti < tegels.length; ti++) {
+      var t = tegels[ti];
+      var naam = t.naam;
+      var heeft = heb.indexOf(naam) >= 0;
+      s.fillStyle = heeft ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.fill();
+      s.strokeStyle = heeft ? "rgba(150,120,60,0.7)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.stroke();
+      if (heeft) {
+        var kleur = KLEUR_VLINDER[ti.i % KLEUR_VLINDER.length];
+        var bxc = t.x + t.b / 2, byc = t.y + t.h * 0.30;
+        s.fillStyle = kleur;
+        s.strokeStyle = "rgba(60,45,25,0.45)"; s.lineWidth = 1.2;
+        s.beginPath(); s.ellipse(bxc - t.b * 0.15, byc, t.b * 0.15, t.b * 0.22, -0.5, 0, Math.PI * 2); s.fill(); s.stroke();
+        s.beginPath(); s.ellipse(bxc + t.b * 0.15, byc, t.b * 0.15, t.b * 0.22, 0.5, 0, Math.PI * 2); s.fill(); s.stroke();
+        s.fillStyle = "rgba(40,30,20,0.9)";
+        s.beginPath(); s.ellipse(bxc, byc, 1.8, t.b * 0.18, 0, 0, Math.PI * 2); s.fill();
+      } else {
+        tekst("?", t.x + t.b / 2, t.y + t.h * 0.40, Math.min(15, t.b * 0.5), "#7a827a", 700, "center");
+      }
+      tekstPassend(heeft ? naam : "?????", t.x + t.b / 2, t.y + t.h * 0.68, Math.min(10, t.b * 0.22),
+        heeft ? "#20401f" : "#8a908a", 600, t.b - 4);
+      if (heeft) {
+        var kort = (X && X.vlinderKort) ? X.vlinderKort(naam) : "";
+        tekstPassend(kort, t.x + t.b / 2, t.y + t.h * 0.88, Math.min(9, t.b * 0.19), "#a8761c", 600, t.b - 4);
+      }
+    }
+    tekstPassend(AANRAAK ? "tik een vlinder aan voor zijn vliegmaanden" : "pijltjes kiezen, Enter voor de maanden",
+      DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    tekenInfoKaart();
+  }
 
-    var kol = 4, rijen = 2;
+  // ================================================================
+  // Ronde 10 (v4.2): de oude kaart, de eikels, de veren en de munten.
+  // ================================================================
+
+  // Een raster voor een kleine verzameling (eikels, veren). Geeft de tegelvakken
+  // terug zodat tekenen én tikken dezelfde plekken gebruiken.
+  function collectieTegels(soorten, kol, rijen) {
+    kol = kol || 4; rijen = rijen || 2;
     var marge = Math.max(14, Math.round(DB * 0.05));
     var gat = Math.max(8, Math.round(DB * 0.03));
     var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
     var top = Math.round(DH * 0.27);
-    var ch = Math.min(cel * 1.25, (DH * 0.60 - (rijen - 1) * gat) / rijen);
+    var ch = Math.min(cel * 1.15, (DH * 0.60 - (rijen - 1) * gat) / rijen);
+    var uit = [];
     for (var i = 0; i < soorten.length; i++) {
-      var naam = soorten[i];
-      var heeft = heb.indexOf(naam) >= 0;
-      var cx = marge + (i % kol) * (cel + gat);
-      var cy = top + Math.floor(i / kol) * (ch + gat);
-      s.fillStyle = heeft ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
-      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.fill();
-      s.strokeStyle = heeft ? "rgba(150,120,60,0.7)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
-      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.stroke();
-      if (heeft) {
-        var kleur = KLEUR_VLINDER[i % KLEUR_VLINDER.length];
-        var bxc = cx + cel / 2, byc = cy + ch * 0.34;
-        s.fillStyle = kleur;
-        s.beginPath(); s.ellipse(bxc - cel * 0.14, byc, cel * 0.13, cel * 0.20, -0.5, 0, Math.PI * 2); s.fill();
-        s.beginPath(); s.ellipse(bxc + cel * 0.14, byc, cel * 0.13, cel * 0.20, 0.5, 0, Math.PI * 2); s.fill();
-        s.fillStyle = "rgba(40,30,20,0.85)";
-        s.beginPath(); s.ellipse(bxc, byc, 1.6, cel * 0.16, 0, 0, Math.PI * 2); s.fill();
-      } else {
-        tekst("?", cx + cel / 2, cy + ch * 0.40, Math.min(15, cel * 0.5), "#7a827a", 700, "center");
-      }
-      tekstPassend(heeft ? naam : "?????", cx + cel / 2, cy + ch - 8, Math.min(10, cel * 0.22),
-        heeft ? "#20401f" : "#8a908a", 600, cel - 4);
+      var nm = (typeof soorten[i] === "string") ? soorten[i] : soorten[i].naam;
+      uit.push({ i: i, naam: nm,
+        x: marge + (i % kol) * (cel + gat),
+        y: top + Math.floor(i / kol) * (ch + gat), b: cel, h: ch });
     }
-    tekstPassend("Vlinders fladderen zeldzaam rond in een missie.", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    return uit;
   }
 
+  // --- de oude kaart: de vijftig fragmenten vormen samen een kaart van het bos ---
+  function oudeKaartVlak() {
+    var kol = 10, rij = 5, gat = 2;
+    var marge = 14;
+    var top = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 8);
+    var onder = DH - 82;
+    var celb = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var celh = Math.min(celb, (onder - top - (rij - 1) * gat) / rij);
+    var gw = kol * celb + (kol - 1) * gat;
+    var gh = rij * celh + (rij - 1) * gat;
+    var gx = Math.round((DB - gw) / 2), gy = Math.round(top + Math.max(0, (onder - top - gh) / 2));
+    return { kol: kol, rij: rij, gat: gat, celb: celb, celh: celh, gx: gx, gy: gy, gw: gw, gh: gh };
+  }
+  // De kaart zelf, getekend over het hele vlak; per gevonden vakje wordt een stuk
+  // ervan zichtbaar (met een uitsnede).
+  function tekenOudeKaartInhoud(gx, gy, gw, gh) {
+    s.fillStyle = "#e9dcb4"; s.fillRect(gx, gy, gw, gh);
+    // rivier van boven naar beneden
+    s.strokeStyle = "#8fb7c8"; s.lineWidth = Math.max(3, gw * 0.018);
+    s.beginPath();
+    s.moveTo(gx + gw * 0.18, gy);
+    s.bezierCurveTo(gx + gw * 0.40, gy + gh * 0.35, gx + gw * 0.08, gy + gh * 0.62, gx + gw * 0.42, gy + gh);
+    s.stroke();
+    // paden (stippellijn)
+    s.strokeStyle = "rgba(150,110,60,0.9)"; s.lineWidth = Math.max(1.4, gw * 0.006);
+    if (s.setLineDash) s.setLineDash([5, 4]);
+    s.beginPath();
+    s.moveTo(gx + gw * 0.06, gy + gh * 0.72);
+    s.lineTo(gx + gw * 0.5, gy + gh * 0.5);
+    s.lineTo(gx + gw * 0.88, gy + gh * 0.78);
+    s.stroke();
+    if (s.setLineDash) s.setLineDash([]);
+    // bomen
+    var bomen = [[0.30, 0.24], [0.36, 0.30], [0.55, 0.20], [0.62, 0.28],
+      [0.60, 0.64], [0.72, 0.56], [0.20, 0.80], [0.82, 0.30], [0.46, 0.86], [0.68, 0.86]];
+    for (var b = 0; b < bomen.length; b++) {
+      var bx = gx + gw * bomen[b][0], by = gy + gh * bomen[b][1];
+      s.fillStyle = "#3f7a34";
+      s.beginPath(); s.arc(bx, by, gh * 0.045, 0, Math.PI * 2); s.fill();
+      s.fillStyle = "rgba(40,80,30,0.6)";
+      s.beginPath(); s.arc(bx, by, gh * 0.02, 0, Math.PI * 2); s.fill();
+    }
+    // heuvels (bogen onderaan links)
+    s.strokeStyle = "rgba(150,120,70,0.7)"; s.lineWidth = Math.max(1.2, gw * 0.004);
+    for (var hb = 0; hb < 3; hb++) {
+      s.beginPath();
+      s.arc(gx + gw * (0.12 + hb * 0.10), gy + gh * 0.92, gh * 0.06, Math.PI, 0);
+      s.stroke();
+    }
+    // een vijver
+    s.fillStyle = "rgba(120,170,190,0.7)";
+    s.beginPath(); s.ellipse(gx + gw * 0.70, gy + gh * 0.74, gw * 0.07, gh * 0.10, 0, 0, Math.PI * 2); s.fill();
+    // het kruisje waar de schat begraven ligt
+    var xx = gx + gw * 0.50, yy = gy + gh * 0.44, xe = gh * 0.05;
+    s.strokeStyle = "#8a2b1a"; s.lineWidth = Math.max(2, gw * 0.007);
+    s.beginPath();
+    s.moveTo(xx - xe, yy - xe); s.lineTo(xx + xe, yy + xe);
+    s.moveTo(xx + xe, yy - xe); s.lineTo(xx - xe, yy + xe);
+    s.stroke();
+    // de titel van de kaart
+    s.fillStyle = "rgba(90,60,20,0.75)";
+    s.font = "700 " + Math.max(9, gh * 0.045) + "px system-ui, sans-serif";
+    s.textAlign = "left"; s.textBaseline = "alphabetic";
+    s.fillText("Het woud", gx + gw * 0.04, gy + gh * 0.10);
+  }
+  function tekenOudeKaart() {
+    var X = window.TammiExtra || {};
+    var gevonden = (X.kaartfragmenten ? X.kaartfragmenten() : []);
+    var heel = gevonden.length >= 50;
+    menuKop("De oude kaart", gevonden.length + " van 50 stukjes teruggevonden", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var v = oudeKaartVlak();
+    // het perkament onder de vakjes
+    s.fillStyle = "#d8cba0";
+    rond(v.gx + v.gw / 2, v.gy + v.gh / 2, v.gw / 2 + 4, v.gh / 2 + 4, 8); s.fill();
+    for (var i = 0; i < 50; i++) {
+      var cx = v.gx + (i % v.kol) * (v.celb + v.gat);
+      var cy = v.gy + Math.floor(i / v.kol) * (v.celh + v.gat);
+      var heeft = gevonden.indexOf(i) >= 0;
+      if (heeft) {
+        s.save();
+        s.beginPath(); s.rect(cx, cy, v.celb, v.celh); s.clip();
+        tekenOudeKaartInhoud(v.gx, v.gy, v.gw, v.gh);
+        s.restore();
+      } else {
+        s.fillStyle = "rgba(120,124,116,0.55)";
+        s.fillRect(cx, cy, v.celb, v.celh);
+        tekst("?", cx + v.celb / 2, cy + v.celh / 2 + 4, Math.min(14, v.celb * 0.5), "rgba(255,255,255,0.7)", 700, "center");
+      }
+    }
+    // de rand van de kaart met de vakjes eroverheen
+    s.strokeStyle = "rgba(150,120,60,0.85)"; s.lineWidth = 2;
+    s.strokeRect(v.gx, v.gy, v.gw, v.gh);
+    s.strokeStyle = "rgba(120,96,44,0.35)"; s.lineWidth = 1;
+    for (var g2 = 1; g2 < v.kol; g2++) { s.beginPath(); s.moveTo(v.gx + g2 * (v.celb + v.gat) - v.gat / 2, v.gy); s.lineTo(v.gx + g2 * (v.celb + v.gat) - v.gat / 2, v.gy + v.gh); s.stroke(); }
+    for (var g3 = 1; g3 < v.rij; g3++) { s.beginPath(); s.moveTo(v.gx, v.gy + g3 * (v.celh + v.gat) - v.gat / 2); s.lineTo(v.gx + v.gw, v.gy + g3 * (v.celh + v.gat) - v.gat / 2); s.stroke(); }
+    var uitleg = heel
+      ? "Alle vijftig stukjes zijn terug. De kaart is compleet: het pad, de beek, het bos en het rode kruisje waar de schat begraven ligt."
+      : "Elke twintigste missie vind je een stukje perkament. Bij elkaar vormen ze de oude kaart van het bos.";
+    tekstGewikkeld(uitleg, DB / 2, v.gy + v.gh + 18, 11, "#3c5a37", 600, DB - 24, 14);
+    tekenInfoKaart();
+  }
+
+  // --- eikels: elke eikel hoort bij een boomsoort ---
+  function tekenEikels() {
+    var X = window.TammiExtra || {};
+    var soorten = X.EIKELS || [];
+    var heb = (X.eikelbomen ? X.eikelbomen() : []);
+    menuKop("Eikels", heb.length + " van " + soorten.length + " bomen", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var tegels = collectieTegels(soorten, 4, 2);
+    for (var ti = 0; ti < tegels.length; ti++) {
+      var t = tegels[ti];
+      var heeft = heb.indexOf(t.naam) >= 0;
+      s.fillStyle = heeft ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.fill();
+      s.strokeStyle = heeft ? "rgba(150,120,60,0.7)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.stroke();
+      if (heeft) {
+        tekenInfoBeeld("eikel", t.naam, t.x + t.b / 2, t.y + t.h * 0.36, Math.min(t.b * 0.24, t.h * 0.20));
+        tekstPassend(t.naam, t.x + t.b / 2, t.y + t.h * 0.74, Math.min(11, t.b * 0.24), "#20401f", 700, t.b - 6);
+      } else {
+        tekst("?", t.x + t.b / 2, t.y + t.h * 0.55, Math.min(18, t.b * 0.5), "#7a827a", 700, "center");
+      }
+    }
+    tekstPassend(AANRAAK ? "tik een eikel aan om zijn boom te leren kennen" : "pijltjes kiezen, Enter voor de boom",
+      DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    tekenInfoKaart();
+  }
+
+  // --- veren: een veer van elke vogel ---
+  function tekenVederkast() {
+    var X = window.TammiExtra || {};
+    var soorten = X.VEREN || [];
+    var heb = (X.veren ? X.veren() : []);
+    menuKop("Veren", heb.length + " van " + soorten.length + " vogels", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var tegels = collectieTegels(soorten, 3, 2);
+    for (var ti = 0; ti < tegels.length; ti++) {
+      var t = tegels[ti];
+      var heeft = heb.indexOf(t.naam) >= 0;
+      s.fillStyle = heeft ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.fill();
+      s.strokeStyle = heeft ? "rgba(70,110,138,0.6)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 10); s.stroke();
+      if (heeft) {
+        tekenInfoBeeld("veer", t.naam, t.x + t.b / 2 - t.b * 0.12, t.y + t.h * 0.36, Math.min(t.b * 0.16, t.h * 0.20));
+        tekstPassend(t.naam, t.x + t.b / 2, t.y + t.h * 0.76, Math.min(12, t.b * 0.24), "#20401f", 700, t.b - 6);
+      } else {
+        tekst("?", t.x + t.b / 2, t.y + t.h * 0.55, Math.min(18, t.b * 0.4), "#7a827a", 700, "center");
+      }
+    }
+    tekstPassend(AANRAAK ? "tik een veer aan om de vogel te zien" : "pijltjes kiezen, Enter voor de vogel",
+      DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    tekenInfoKaart();
+  }
+
+  // --- munten: de oude munten uit de tijd van de molen ---
+  function muntRijen() {
+    var X = window.TammiExtra || {};
+    var soorten = X.MUNTEN || [];
+    var top = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 10);
+    var onder = DH - 30;
+    var marge = 14, gat = 6;
+    var h = (onder - top - (soorten.length - 1) * gat) / Math.max(1, soorten.length);
+    var uit = [];
+    for (var i = 0; i < soorten.length; i++) {
+      uit.push({ i: i, naam: soorten[i].naam, munt: soorten[i],
+        x: marge, y: top + i * (h + gat), b: DB - 2 * marge, h: h });
+    }
+    return uit;
+  }
+  function tekenMunten() {
+    var X = window.TammiExtra || {};
+    var heb = (X.oudeMunten ? X.oudeMunten() : []);
+    var totaal = (X.MUNTEN ? X.MUNTEN.length : 5);
+    menuKop("Oude munten", heb.length + " van " + totaal + " munten", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var rijen = muntRijen();
+    for (var i = 0; i < rijen.length; i++) {
+      var r = rijen[i], m = r.munt;
+      var heeft = heb.indexOf(m.naam) >= 0;
+      tegelVlak(r, heeft ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)",
+        heeft ? "rgba(168,118,26,0.6)" : "rgba(120,128,116,0.4)");
+      if (heeft) {
+        tekenInfoBeeld("munt", m.naam, r.x + 30, r.y + r.h / 2, Math.min(r.h * 0.34, 14));
+        tekstLinksPassend(m.naam, r.x + 56, r.y + r.h * 0.40, Math.min(15, Math.max(11, r.h * 0.28)), "#20401f", 700, r.b * 0.5);
+        tekstRechtsPassend("uit " + m.jaar, r.x + r.b - 12, r.y + r.h * 0.40, Math.min(14, Math.max(10, r.h * 0.26)), "#a8761c", 700, r.b * 0.4);
+        tekstPassend(m.regel, r.x + r.b / 2, r.y + r.h * 0.78, Math.min(11, Math.max(9, r.h * 0.20)), "#5a7755", 500, r.b - 24);
+      } else {
+        tekst("?", r.x + 30, r.y + r.h / 2 + 5, Math.min(20, r.h * 0.4), "#7a827a", 700, "center");
+        tekstPassend("nog niet gevonden", r.x + r.b / 2 + 20, r.y + r.h / 2 + 4, 12, "#8a908a", 500, r.b - 70);
+      }
+    }
+    tekstPassend(AANRAAK ? "tik een munt aan voor het jaartal" : "pijltjes kiezen, Enter voor het jaartal",
+      DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    tekenInfoKaart();
+  }
   // ================================================================
   // Ronde 7: de stenenkast, de sterrenhemel en de boswinkel.
   // ================================================================
@@ -5790,30 +6279,48 @@
     s.restore();
   }
   // De vier plankjes met de verzamelingen onder het huis.
-  function tekenHuisPlanken(X) {
-    X = X || {};
+  // De plankjes met de verzamelingen onder het huis. Elke plank heeft een naam,
+  // een teller, een voortgangsstrook en kleine tekeningetjes. Je kunt erop tikken
+  // om de verzameling te openen.
+  function huisPlankenLijst() {
+    var X = window.TammiExtra || {};
     var kaart = (X.kaartfragmenten ? X.kaartfragmenten() : []);
     var foss = (X.fossielen ? X.fossielen() : {});
     var vl = (X.vlinders ? X.vlinders() : []);
     var wo = (X.woordstempels ? X.woordstempels() : []);
-    var fosNamen = Object.keys(foss);
-    var F = X.FOSSIELEN || [], V = X.VLINDERS || [];
+    var fosNamen = Object.keys(foss).filter(function (n) { return (foss[n] | 0) > 0; });
+    var F = X.FOSSIELEN || [], V = X.VLINDERS || [], E = X.EIKELS || [], VE = X.VEREN || [], M = X.MUNTEN || [];
+    function idx(lijst, naam) { for (var i = 0; i < lijst.length; i++) if (lijst[i].naam === naam) return i; return -1; }
+    var eik = (X.eikelbomen ? X.eikelbomen() : []).map(function (n) { return idx(E, n); });
+    var vrn = (X.veren ? X.veren() : []).map(function (n) { return idx(VE, n); });
+    var mun = (X.oudeMunten ? X.oudeMunten() : []).map(function (n) { return idx(M, n); });
     var rijen = [
-      { naam: "Kaartfragmenten", heb: kaart.length, tot: 50, soort: "kaart", gevonden: kaart },
-      { naam: "Fossielen", heb: fosNamen.length, tot: F.length || 8, soort: "fossiel",
+      { naam: "Kaartfragmenten", heb: kaart.length, tot: 50, soort: "kaart", stand: "oudekaart", gevonden: kaart },
+      { naam: "Fossielen", heb: fosNamen.length, tot: F.length || 8, soort: "fossiel", stand: "fossielen",
         gevonden: fosNamen.map(function (n) { return F.indexOf(n); }) },
-      { naam: "Vlinders", heb: vl.length, tot: V.length || 8, soort: "vlinder",
+      { naam: "Vlinders", heb: vl.length, tot: V.length || 8, soort: "vlinder", stand: "vlinders",
         gevonden: vl.map(function (n) { return V.indexOf(n); }) },
-      { naam: "Woordstempels", heb: wo.length, tot: (X.WOORDSTEMPELS ? X.WOORDSTEMPELS.length : 40), soort: "woord", gevonden: wo },
+      { naam: "Woordstempels", heb: wo.length, tot: (X.WOORDSTEMPELS ? X.WOORDSTEMPELS.length : 40), soort: "woord", stand: "dagboek", gevonden: wo },
       { naam: "Stenen", heb: (X.stenen ? X.stenen().length : 0),
-        tot: (X.STENEN ? X.STENEN.length : 10), soort: "steen",
+        tot: (X.STENEN ? X.STENEN.length : 10), soort: "steen", stand: "stenen",
         gevonden: (X.stenen ? X.stenen().map(function (n) {
           var L = X.STENEN || []; for (var si = 0; si < L.length; si++) if (L[si].naam === n) return si; return -1;
-        }).filter(function (i) { return i >= 0; }) : []) }
+        }).filter(function (i) { return i >= 0; }) : []) },
+      { naam: "Eikels", heb: eik.filter(function (i) { return i >= 0; }).length, tot: E.length || 8, soort: "eikel", stand: "eikels",
+        gevonden: eik.filter(function (i) { return i >= 0; }) },
+      { naam: "Veren", heb: vrn.filter(function (i) { return i >= 0; }).length, tot: VE.length || 6, soort: "veer", stand: "veren",
+        gevonden: vrn.filter(function (i) { return i >= 0; }) },
+      { naam: "Munten", heb: mun.filter(function (i) { return i >= 0; }).length, tot: M.length || 5, soort: "munt", stand: "munten",
+        gevonden: mun.filter(function (i) { return i >= 0; }) }
     ];
     var top = huisKamerOnder() + 4, onder = DH - 54;
     var h = (onder - top) / rijen.length;
-    for (var i = 0; i < rijen.length; i++) tekenHuisPlank(rijen[i], top + i * h, h);
+    for (var i = 0; i < rijen.length; i++) { rijen[i].y = top + i * h; rijen[i].h = h; }
+    return rijen;
+  }
+  function tekenHuisPlanken(X) {
+    var rijen = huisPlankenLijst();
+    for (var i = 0; i < rijen.length; i++) tekenHuisPlank(rijen[i], rijen[i].y, rijen[i].h);
   }
   function tekenHuisPlank(r, y, h) {
     var marge = 16, breedte = DB - 2 * marge;
@@ -5846,7 +6353,19 @@
     if (soort === "kaart") tekenVondstIcoon("Kaart", x, y, maat);
     else if (soort === "fossiel") tekenVondstIcoon("Fossielen", x, y, maat);
     else if (soort === "vlinder") tekenVondstIcoon("Vlinders", x, y, maat);
-    else if (soort === "steen") {
+    else if (soort === "eikel") {
+      s.fillStyle = "#7a5230"; s.beginPath(); s.ellipse(x, y - maat * 0.4, maat * 0.7, maat * 0.4, 0, 0, 7); s.fill();
+      s.fillStyle = "#c8923f"; s.beginPath(); s.ellipse(x, y + maat * 0.2, maat * 0.6, maat * 0.75, 0, 0, 7); s.fill();
+    } else if (soort === "veer") {
+      s.fillStyle = "#7fa8d8";
+      s.beginPath(); s.moveTo(x, y - maat); s.quadraticCurveTo(x + maat * 0.7, y - maat * 0.1, x, y + maat);
+      s.quadraticCurveTo(x - maat * 0.4, y - maat * 0.1, x, y - maat); s.fill();
+      s.strokeStyle = "rgba(255,255,255,0.7)"; s.lineWidth = 1;
+      s.beginPath(); s.moveTo(x, y - maat * 0.7); s.lineTo(x, y + maat * 0.7); s.stroke();
+    } else if (soort === "munt") {
+      s.fillStyle = "#e9c04c"; s.beginPath(); s.arc(x, y, maat, 0, 7); s.fill();
+      s.strokeStyle = "#a8761a"; s.lineWidth = 1.2; s.beginPath(); s.arc(x, y, maat, 0, 7); s.stroke();
+    } else if (soort === "steen") {
       s.fillStyle = "#8f8b82";
       s.beginPath(); s.ellipse(x, y, maat, maat * 0.72, 0.1, 0, 7); s.fill();
       s.fillStyle = "rgba(255,255,255,0.4)";
@@ -6639,10 +7158,18 @@
     if (T.eikel && !T.eikel.op && afstand(t.x, t.y, T.eikel.x, T.eikel.y) < 36) {
       T.eikel.op = true;
       if (window.TammiExtra && window.TammiExtra.voegEikelToe) window.TammiExtra.voegEikelToe();
+      // Van welke boomsoort komt deze eikel? Bewaar de boom en toon het kaartje.
+      var eikBoomNaam = null;
+      if (window.TammiExtra && window.TammiExtra.EIKELS && window.TammiExtra.EIKELS.length > 0) {
+        var eikL = window.TammiExtra.EIKELS;
+        eikBoomNaam = eikL[Math.floor(Math.random() * eikL.length) % eikL.length].naam;
+        if (window.TammiExtra.voegEikelBoomToe) window.TammiExtra.voegEikelBoomToe(eikBoomNaam);
+      }
       T.eikelSterBonus = 1;
       T.dialoogSterBonus = (T.dialoogSterBonus | 0) + 1;
       var ekWeetje = (window.TammiExtra && window.TammiExtra.weetje) ? window.TammiExtra.weetje(T.mi) : "Een geheim van het bos.";
       meldKort("Mysterieuze eikel! " + ekWeetje);
+      if (eikBoomNaam) toonEikelKaart(eikBoomNaam);
       klinkt("vondst");
       for (var evo = 0; evo < 12; evo++) {
         var eva = evo / 12 * Math.PI * 2;
@@ -6707,6 +7234,56 @@
               vx: Math.cos(sva) * tussen(Math.random, 40, 110),
               vy: Math.sin(sva) * tussen(Math.random, 40, 110) - 30,
               r: tussen(Math.random, 1.4, 2.6), kleur: "#d8d8d0", leven: 1 });
+          }
+        }
+      }
+    }
+
+    // Veren oprapen (v4.2): loop over de veer heen; je ziet meteen van welke vogel.
+    if (T.verenWereld.length > 0) {
+      for (var vei = 0; vei < T.verenWereld.length; vei++) {
+        var VEE = T.verenWereld[vei];
+        if (VEE.op) continue;
+        if (afstand(t.x, t.y, VEE.x, VEE.y) < 36) {
+          VEE.op = true;
+          var nieuwVeer = (window.TammiExtra && window.TammiExtra.voegVeerToe) ? window.TammiExtra.voegVeerToe(VEE.naam) : false;
+          var vv = (window.TammiExtra && window.TammiExtra.vindVeer) ? window.TammiExtra.vindVeer(VEE.naam) : null;
+          meldKort(nieuwVeer ? ("Nieuwe veer: van de " + VEE.naam + "!")
+            : ("Weer een veer van de " + VEE.naam + "."));
+          if (nieuwVeer) toonVeerKaart(VEE.naam);
+          klinkt("vondst");
+          T.score += 45;
+          for (var vvo = 0; vvo < 10; vvo++) {
+            var vva = vvo / 10 * Math.PI * 2;
+            T.vonken.push({ x: VEE.x, y: VEE.y - 4,
+              vx: Math.cos(vva) * tussen(Math.random, 40, 110),
+              vy: Math.sin(vva) * tussen(Math.random, 40, 110) - 30,
+              r: tussen(Math.random, 1.4, 2.6), kleur: "#cfe0ff", leven: 1 });
+          }
+        }
+      }
+    }
+
+    // Oude munten oprapen (v4.2): uit de tijd van de molen, met een jaartal.
+    if (T.muntenWereld.length > 0) {
+      for (var omi = 0; omi < T.muntenWereld.length; omi++) {
+        var OM = T.muntenWereld[omi];
+        if (OM.op) continue;
+        if (afstand(t.x, t.y, OM.x, OM.y) < 36) {
+          OM.op = true;
+          var nieuwMunt = (window.TammiExtra && window.TammiExtra.voegOudeMuntToe) ? window.TammiExtra.voegOudeMuntToe(OM.naam) : false;
+          var mw = (window.TammiExtra && window.TammiExtra.vindMunt) ? window.TammiExtra.vindMunt(OM.naam) : null;
+          meldKort(nieuwMunt ? ("Een oude munt: " + OM.naam + " uit " + (mw ? mw.jaar : "") + "!")
+            : ("Nog een " + OM.naam + "."));
+          if (nieuwMunt) toonMuntKaart(OM.naam);
+          klinkt("munt");
+          T.score += 50;
+          for (var omo = 0; omo < 10; omo++) {
+            var oma = omo / 10 * Math.PI * 2;
+            T.vonken.push({ x: OM.x, y: OM.y - 4,
+              vx: Math.cos(oma) * tussen(Math.random, 40, 110),
+              vy: Math.sin(oma) * tussen(Math.random, 40, 110) - 30,
+              r: tussen(Math.random, 1.4, 2.6), kleur: "#f0ce78", leven: 1 });
           }
         }
       }
@@ -6924,6 +7501,7 @@
             window.TammiExtra.voegFossielToe(fNaam);
             if (window.TammiExtra.voegVondst) window.TammiExtra.voegVondst(doel.x, doel.y, T.wereld.b, T.wereld.h, "fossiel " + fNaam);
             meldKort("Fossiel gevonden: " + fNaam + "!");
+            toonFossielKaart(fNaam);
           }
           // Combinatieketen: schatten snel achter elkaar vinden geeft een ketenbonus.
           // De keten loopt mee zolang je binnen vier seconden graaft; anders begint hij opnieuw.
@@ -7249,6 +7827,8 @@
       if (performance.now() - beeldLaadStart > 5000) { zetKlaar(); }
       return;
     }
+    // Een uitlegkaartje staat open: een tik sluit het (waar je ook tikt).
+    if (T.infoKaart) { klinkt("tik"); T.infoKaart = null; return; }
     if (T.stand === "start") {
       var knoppen = startKnoppen();
       if (inTegel(knoppen.verder, p)) { startVolgende(); return; }
@@ -7306,6 +7886,19 @@
       for (var dtb = 0; dtb < 4; dtb++) {
         if (inTegel(dagboekTabKnop(dtb), p)) { klinkt("tik"); T.dagboekTab = dtb; return; }
       }
+      // Woorden-tab: tik op een gevonden woord voor de betekenis.
+      if (T.dagboekTab === 2) {
+        var wts = woordTegels(rasterBoven() + 42);
+        var Xd = window.TammiExtra || {};
+        var hebw = Xd.woordstempels ? Xd.woordstempels() : [];
+        for (var wti = 0; wti < wts.length; wti++) {
+          if (!inTegel(wts[wti], p)) continue;
+          klinkt("tik");
+          if (hebw.indexOf(wts[wti].i) >= 0) toonWoordKaart(wts[wti].naam);
+          else meldKort("Dit woord heb je nog niet gevonden.");
+          return;
+        }
+      }
       return;
     }
     if (T.stand === "schattenboek") {
@@ -7319,6 +7912,56 @@
     }
     if (T.stand === "fossielen" || T.stand === "vlinders") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "stats"; return; }
+      // Tik op een gevonden vondst: laat het naamkaartje zien.
+      var vt = (T.stand === "fossielen") ? fossielTegels() : vlinderTegels();
+      var vind = (T.stand === "fossielen")
+        ? ((window.TammiExtra && window.TammiExtra.fossielen) ? window.TammiExtra.fossielen() : {})
+        : ((window.TammiExtra && window.TammiExtra.vlinders) ? window.TammiExtra.vlinders() : []);
+      for (var vti = 0; vti < vt.length; vti++) {
+        if (!inTegel(vt[vti], p)) continue;
+        var hebJij = (T.stand === "fossielen") ? ((vind[vt[vti].naam] | 0) > 0) : (vind.indexOf(vt[vti].naam) >= 0);
+        klinkt("tik");
+        if (hebJij) { if (T.stand === "fossielen") toonFossielKaart(vt[vti].naam); else toonVlinderKaart(vt[vti].naam); }
+        return;
+      }
+      return;
+    }
+    if (T.stand === "oudekaart" || T.stand === "eikels" || T.stand === "veren" || T.stand === "munten") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      if (T.stand === "eikels") {
+        var et = collectieTegels((window.TammiExtra && window.TammiExtra.EIKELS) || [], 4, 2);
+        var hei = (window.TammiExtra && window.TammiExtra.eikelbomen) ? window.TammiExtra.eikelbomen() : [];
+        for (var ei2 = 0; ei2 < et.length; ei2++) {
+          if (inTegel(et[ei2], p)) {
+            klinkt("tik");
+            if (hei.indexOf(et[ei2].naam) >= 0) toonEikelKaart(et[ei2].naam);
+            else meldKort("Deze eikel heb je nog niet gevonden.");
+            return;
+          }
+        }
+      } else if (T.stand === "veren") {
+        var vet = collectieTegels((window.TammiExtra && window.TammiExtra.VEREN) || [], 3, 2);
+        var hev = (window.TammiExtra && window.TammiExtra.veren) ? window.TammiExtra.veren() : [];
+        for (var vi2 = 0; vi2 < vet.length; vi2++) {
+          if (inTegel(vet[vi2], p)) {
+            klinkt("tik");
+            if (hev.indexOf(vet[vi2].naam) >= 0) toonVeerKaart(vet[vi2].naam);
+            else meldKort("Deze veer heb je nog niet gevonden.");
+            return;
+          }
+        }
+      } else if (T.stand === "munten") {
+        var mt2 = muntRijen();
+        var hem = (window.TammiExtra && window.TammiExtra.oudeMunten) ? window.TammiExtra.oudeMunten() : [];
+        for (var mi2 = 0; mi2 < mt2.length; mi2++) {
+          if (inTegel(mt2[mi2], p)) {
+            klinkt("tik");
+            if (hem.indexOf(mt2[mi2].naam) >= 0) toonMuntKaart(mt2[mi2].naam);
+            else meldKort("Deze munt heb je nog niet gevonden.");
+            return;
+          }
+        }
+      }
       return;
     }
     if (T.stand === "records") {
@@ -7357,6 +8000,17 @@
         }
         if (hnaam === "bed" || hnaam === "kast") { klinkt("tik"); return; }
         klinkt("tik"); T.certBoodschap = ""; T.stand = "inrichten"; return;
+      }
+      // Tik op een plank: open de verzameling die erop staat.
+      var planken = huisPlankenLijst();
+      for (var pli = 0; pli < planken.length; pli++) {
+        var pl = planken[pli];
+        if (p.y >= pl.y && p.y <= pl.y + pl.h && pl.stand) {
+          klinkt("tik"); T.certBoodschap = "";
+          if (pl.stand === "dagboek") { T.dagboekTab = 2; }
+          T.stand = pl.stand;
+          return;
+        }
       }
       return;
     }

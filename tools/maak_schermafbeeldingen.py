@@ -84,6 +84,15 @@ SCHERMEN = [
     ("16f-tekstballon", "spelen", "tekstballon"),
     ("16g-bewoners", "bewoners", "bewoners"),
     ("16h-dagboek-boswachter", "boswacht", "boswacht"),
+    # Ronde 10: de verzamelingen krijgen diepte (v4.2).
+    ("16i-oudekaart", "oudekaart", "oudekaart"),
+    ("16j-oudekaart-heel", "oudekaart", "oudekaartheel"),
+    ("16k-eikels", "eikels", "eikels"),
+    ("16l-veren", "veren", "veren"),
+    ("16m-munten", "munten", "munten"),
+    ("16n-fossielen", "fossielen", "fossielen"),
+    ("16o-fossiel-kaart", "fossielen", "fossielkaart"),
+    ("16p-vlinders", "vlinders", "vlinders"),
     # Als laatste: de seizoenen van de tuin (die zetten het seizoen tijdelijk vast).
     ("17-tuin-planten", "tuin", "tuinplanten"),
     ("18-tuin-lente", "tuin", "tuinlente"),
@@ -133,6 +142,23 @@ ZET = {
     "inrichtenrijk": ("try { localStorage.removeItem('tammi.huis'); } catch (e) {} T.stand='inrichten'; var E = window.TammiExtra;"
                  " E.zetMeubelGekocht('raam'); E.zetMeubelGekocht('deurmat');"
                  " if (window.TammiVoortgang && window.TammiVoortgang.zetMunten) window.TammiVoortgang.zetMunten(9000);"),
+    "oudekaart": ("T.stand='oudekaart'; var E = window.TammiExtra;"
+                 " [0,1,2,3,4,10,11,12,20,21,30,40,41,42,43,44,45].forEach(function (i) { E.voegKaartfragmentToe(i); });"),
+    "oudekaartheel": ("T.stand='oudekaart'; var E = window.TammiExtra;"
+                 " for (var i = 0; i < 50; i++) E.voegKaartfragmentToe(i);"),
+    "eikels": ("T.stand='eikels'; var E = window.TammiExtra;"
+                 " ['zomereik','beuk','berk','grove den','linde','wilg'].forEach(function (n) { E.voegEikelBoomToe(n); });"),
+    "veren": ("T.stand='veren'; var E = window.TammiExtra;"
+                 " ['uil','roodborst','gaai','specht'].forEach(function (n) { E.voegVeerToe(n); });"),
+    "munten": ("T.stand='munten'; var E = window.TammiExtra;"
+                 " ['duit','stuiver','gulden','driegulden'].forEach(function (n) { E.voegOudeMuntToe(n); });"),
+    "fossielen": ("T.stand='fossielen'; var E = window.TammiExtra;"
+                 " ['ammoniet','belemniet','haaientand','trilobiet','barnsteen'].forEach(function (n) { E.voegFossielToe(n); });"),
+    "fossielkaart": ("T.stand='fossielen'; var E = window.TammiExtra;"
+                 " ['ammoniet','belemniet','haaientand'].forEach(function (n) { E.voegFossielToe(n); });"
+                 " window.TammiOpname.stand().infoKaart = { titel: 'Ammoniet', tekst: E.fossielKaart('ammoniet'), soort: 'fossiel', naam: 'ammoniet', kleur: '#8a6a30' };"),
+    "vlinders": ("T.stand='vlinders'; var E = window.TammiExtra;"
+                 " ['citroenvlinder','dagpauwoog','atalanta','kleine vos','koolwitje'].forEach(function (n) { E.voegVlinderToe(n); });"),
     "vondsten": ("T.stand='vondstenkaart'; var E = window.TammiExtra;"
                  " [[20,30,'bot'],[22,33,'bot'],[24,31,'fossiel ammoniet'],[62,24,'bal'],[70,72,'speelgoed'],"
                  "  [68,74,'vlinder citroenvlinder'],[14,74,'bot'],[45,50,'bot'],[47,53,'bot'],[46,51,'bot']]"
@@ -284,7 +310,7 @@ def main():
         zet = ZET.get(toestand or "", f"T.stand='{stand}';") if toestand else f"T.stand='{stand}';"
         b.js("window.__fouten = [];")
         b.js("(() => { const T = window.TammiOpname.stand(); T.briefPopup = null;"
-             " T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; " + zet + " return T.stand; })()")
+             " T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; T.infoKaart = null; " + zet + " return T.stand; })()")
         b.wacht(0.45)
         pad = os.path.join(uitmap, naam + ".png")
         b.schermafbeelding(pad)

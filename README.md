@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.1.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.2.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,34 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.2.0 — de verzamelingen krijgen diepte
+
+De verzamelingen waren er al; nu weet je ook wat je vindt:
+
+* **Fossielen met een naamkaartje.** Elk van de acht fossielen heeft een kaartje: hoe het heet,
+  wat het vroeger was en hoe oud het ongeveer is (bijvoorbeeld *"ammoniet: een inktvis met een
+  huisje, ongeveer 200 miljoen jaar oud"*). Het kaartje verschijnt als je het fossiel in het
+  album aantikt én meteen als je er een opgraaft in een missie.
+* **Vlinders met een seizoen.** Elke vlinder vliegt alleen in zijn eigen maanden; buiten dat
+  seizoen zie je hem niet in de wereld. In de verzameling staat bij elke vlinder in welke maanden
+  hij vliegt (bijvoorbeeld *"citroenvlinder: maart tot juni"*), en in elk seizoen is er minstens
+  één vlinder te vinden.
+* **Woorden met een betekenis.** Bij elk van de veertig woordstempels staat een korte uitleg in
+  één zin. Tik een gevonden woord aan in het dagboek (tabblad *Woorden*) en je leest wat het
+  betekent.
+* **De oude kaart.** De vijftig kaartfragmenten vormen samen een oude kaart van het bos. Op het
+  nieuwe scherm *Oude kaart* (achter *Meer*) zie je de kaart in vakjes: elk gevonden fragment
+  vult zijn vakje, nog niet gevonden vakjes zijn vaag. Bij alle vijftig is de kaart compleet.
+* **Eikels met een boom erbij.** Van elke eikel die je opraapt, zie je van welke boomsoort hij
+  komt, met een korte beschrijving van die boom (bijvoorbeeld *"eik: kan wel vijfhonderd jaar oud
+  worden"*). De bomen die je vond, staan in de verzameling *Eikels*.
+* **Veren met de vogel erbij.** Een nieuwe kleine verzameling van zes veren, elk van een vogel
+  die je in het spel ziet. Bij het oprapen van een veer zie je meteen van welke vogel hij is, met
+  een tekeningetje van die vogel. Eigen plank op *Tammi's huis* (*Veren x van 6*).
+* **Munten met een jaartal.** Vijf oude munten uit de tijd van de molen, elk met een jaartal en
+  een korte regel over die tijd. Je vindt ze in de wereld en ze staan met hun jaartal in de
+  verzameling *Oude munten* (eigen plank op *Tammi's huis*).
 
 ## Wat is nieuw in 4.1.0 — de personages krijgen een stem
 
