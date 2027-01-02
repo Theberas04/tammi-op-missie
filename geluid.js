@@ -184,6 +184,164 @@
     return true;
   }
 
+  // ------------------------------------------------------------ sfeer per hoofdstuk
+  // Elf hoofdstukken? Nee: elk hoofdstuk heeft zijn eigen deuntje (hierboven) én een
+  // eigen SFEER. De sfeer geeft het hoofdstuk een eigen achtergrondgeluid (vogels,
+  // water, wind of holle stilte) en een eigen naam die het spel in de HUD laat zien.
+  // De sferen wisselen elkaar af, zodat het bos nooit hetzelfde klinkt.
+  var SFEREN = [
+    { naam: "Warme namiddag", achtergrond: "vogels" },
+    { naam: "Vochtig moeras", achtergrond: "water" },
+    { naam: "Donker dennenbos", achtergrond: "wind" },
+    { naam: "Holle stilte", achtergrond: "stil" },
+    { naam: "Zomerweide", achtergrond: "krekels" },
+    { naam: "Kabbelende beek", achtergrond: "beek" }
+  ];
+  function sfeerVoor(hoofdstuk) {
+    var hs = Math.max(0, Math.floor(Number(hoofdstuk) || 0));
+    return SFEREN[hs % SFEREN.length];
+  }
+
+  // ------------------------------------------------------------ voetstappen
+  // Tammi's poten klinken anders per ondergrond. Elk geluid is een korte ruisstoot
+  // met een eigen filter, doorslag en toon. Geen bestanden: het komt allemaal uit de
+  // oscillator en de ruisbuffer hieronder.
+  var STAPPEN = {
+    // zand: een zachte, dove sis, als een poot in droog zand
+    zand: { lengte: 0.09, freq: 2600, filter: "highpass", vol: 0.045, noot: 0 },
+    // mos: bijna geruisloos, zacht en laag
+    mos: { lengte: 0.07, freq: 500, filter: "lowpass", vol: 0.028, noot: 0 },
+    // steen: een korte, scherpe klik tegen harde grond
+    steen: { lengte: 0.05, freq: 1800, filter: "bandpass", vol: 0.05, noot: 320, golf: "square", nootVol: 0.035, nootLengte: 0.045 },
+    // water: een plons met een nare toon die wegzakt
+    water: { lengte: 0.16, freq: 900, filter: "lowpass", vol: 0.05, noot: 420, golf: "sine", nootVol: 0.05, nootLengte: 0.14, glij: true },
+    // sneeuw: een korte, koude crunch
+    sneeuw: { lengte: 0.11, freq: 3200, filter: "highpass", vol: 0.05, noot: 0 },
+    // bladeren: een droog geritsel dat net iets langer nasuddert
+    bladeren: { lengte: 0.14, freq: 2200, filter: "bandpass", vol: 0.05, noot: 0 }
+  };
+  function ruisStoot(c, t0, lengte, freq, soortFilter, vol) {
+    var n = Math.max(1, Math.floor(c.sampleRate * lengte));
+    var buffer = c.createBuffer(1, n, c.sampleRate);
+    var data = buffer.getChannelData(0);
+    for (var i = 0; i < n; i++) {
+      // aan het begin vol, daarna snel stil: een korte stoot in plaats van een sis
+      var demp = Math.pow(1 - i / n, 1.6);
+      data[i] = (Math.random() * 2 - 1) * demp;
+    }
+    var src = c.createBufferSource();
+    src.buffer = buffer;
+    var f = c.createBiquadFilter();
+    f.type = soortFilter || "lowpass";
+    f.frequency.value = freq;
+    var g = c.createGain();
+    g.gain.value = vol;
+    src.connect(f); f.connect(g); g.connect(c.destination);
+    src.start(t0);
+  }
+  function stap(ondergrond) {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var cfg = STAPPEN[ondergrond] || STAPPEN.mos;
+    var t0 = c.currentTime;
+    ruisStoot(c, t0, cfg.lengte, cfg.freq, cfg.filter, cfg.vol);
+    if (cfg.noot) {
+      if (cfg.glij) {
+        var osc = c.createOscillator();
+        var gg = c.createGain();
+        osc.type = cfg.golf || "sine";
+        osc.frequency.setValueAtTime(cfg.noot, t0);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(60, cfg.noot * 0.5), t0 + cfg.nootLengte);
+        gg.gain.setValueAtTime(0.0001, t0);
+        gg.gain.exponentialRampToValueAtTime(cfg.nootVol, t0 + 0.012);
+        gg.gain.exponentialRampToValueAtTime(0.0001, t0 + cfg.nootLengte);
+        osc.connect(gg); gg.connect(c.destination);
+        osc.start(t0); osc.stop(t0 + cfg.nootLengte + 0.02);
+      } else {
+        toon(c, cfg.noot, cfg.golf || "sine", cfg.nootVol, t0, cfg.nootLengte);
+      }
+    }
+    return true;
+  }
+
+  // ------------------------------------------------------------ baasmuziek
+  // Elke baas heeft zijn eigen deuntje. Het is GEEN korte loop: de noten worden één
+  // keer ingepland en bouwen op (van laag en traag naar hoog en snel), zodat het de
+  // spanning opvoert in plaats van te vervelen. De eindbaas krijgt het langste en
+  // meest bijzondere deuntje. Stop het geluid als je de missie verlaat.
+  var BAZEN = [
+    { naam: "Grote schat",     golf: "sawtooth", noot: 0.30, grond: 147, opbouw: [0, 0, 3, 3, 5, 7, 5, 7, 10, 12] },
+    { naam: "Doolhof",         golf: "square",   noot: 0.26, grond: 131, opbouw: [0, 2, 3, 5, 3, 7, 8, 7, 10, 12, 14] },
+    { naam: "Nachtelijke baas", golf: "triangle", noot: 0.32, grond: 165, opbouw: [0, 3, 5, 3, 8, 7, 10, 12, 10, 15] },
+    { naam: "Avondbaas",       golf: "sine",     noot: 0.34, grond: 110, opbouw: [0, 5, 7, 5, 10, 12, 10, 15, 17, 19] }
+  ];
+  // De eindbaas: het langste deuntje, met een diepe dreun eronder en twee stemmen.
+  var EINDBAAS = { naam: "Schaduwwolf", golf: "sawtooth", noot: 0.24, grond: 98,
+    opbouw: [0, 0, 3, 5, 3, 7, 10, 7, 12, 10, 15, 12, 17, 15, 19, 22] };
+
+  function baasMelodieVoor(soort) {
+    if (soort === "eind" || soort === 4) return EINDBAAS;
+    var s = Math.max(0, Math.floor(Number(soort) || 0)) % BAZEN.length;
+    return BAZEN[s];
+  }
+  var baasOscillatoren = [];
+  function startBaasMuziek(soort) {
+    stopBaasMuziek();
+    if (!aan || !muziek || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var mel = baasMelodieVoor(soort);
+    var t0 = c.currentTime + 0.15;
+    var tel = 0;
+    var eind = (soort === "eind" || soort === 4);
+    for (var i = 0; i < mel.opbouw.length; i++) {
+      // Elke volgende noot komt iets sneller en hoger: de spanning loopt op.
+      var versnel = i / mel.opbouw.length;
+      var duur = mel.noot * (1.15 - versnel * 0.45);
+      var freq = mel.grond * Math.pow(2, mel.opbouw[i] / 12) * 2;
+      var wanneer = t0 + tel;
+      tel += duur;
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = mel.golf;
+      osc.frequency.setValueAtTime(freq, wanneer);
+      g.gain.setValueAtTime(0.0001, wanneer);
+      g.gain.exponentialRampToValueAtTime(0.05, wanneer + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, wanneer + duur * 0.95);
+      osc.connect(g); g.connect(c.destination);
+      osc.start(wanneer); osc.stop(wanneer + duur + 0.02);
+      baasOscillatoren.push(osc);
+      // De eindbaas krijgt er een diepe dreun onder, als voetstappen van de wolf.
+      if (eind && i % 2 === 0) {
+        var osc2 = c.createOscillator();
+        var g2 = c.createGain();
+        osc2.type = "sine";
+        osc2.frequency.setValueAtTime(mel.grond / 2, wanneer);
+        g2.gain.setValueAtTime(0.0001, wanneer);
+        g2.gain.exponentialRampToValueAtTime(0.05, wanneer + 0.03);
+        g2.gain.exponentialRampToValueAtTime(0.0001, wanneer + duur * 1.1);
+        osc2.connect(g2); g2.connect(c.destination);
+        osc2.start(wanneer); osc2.stop(wanneer + duur + 0.05);
+        baasOscillatoren.push(osc2);
+      }
+    }
+    return true;
+  }
+  function stopBaasMuziek() {
+    var c = context();
+    for (var i = 0; i < baasOscillatoren.length; i++) {
+      try { baasOscillatoren[i].stop(); } catch (e) { /* al gestopt */ }
+      try { baasOscillatoren[i].disconnect(); } catch (e) { /* niets */ }
+    }
+    baasOscillatoren = [];
+    // Annuleer eventueel nog geplande (niet-gestarte) noten van deze reeks: die zitten
+    // niet in de lijst als ze nog niet gestart zijn, dus we wissen de verwijzing.
+    if (c) { /* niets meer te doen */ }
+    return true;
+  }
+  function speeltBaasMuziek() { return baasOscillatoren.length > 0; }
+
   // ------------------------------------------------------------ bosgeluid
   // Een zachte achtergrondlaag met wind en vogelgeluiden, helemaal uit de browser
   // zelf gemaakt (geen bestanden, dus de app blijft offline). De wind is gefilterde
@@ -224,29 +382,92 @@
       osc.start(start); osc.stop(start + 0.13);
     }
   }
-  function startBosgeluid() {
+  // Een waterdruppel/klokje: een korte toon die wegzakt, als een druppel in de plas.
+  function druppel(c) {
+    if (!c) return;
+    var t0 = c.currentTime + 0.02;
+    var osc = c.createOscillator();
+    var g = c.createGain();
+    osc.type = "sine";
+    var f = 500 + Math.random() * 700;
+    osc.frequency.setValueAtTime(f * 1.6, t0);
+    osc.frequency.exponentialRampToValueAtTime(f, t0 + 0.12);
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.exponentialRampToValueAtTime(0.04, t0 + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.18);
+    osc.connect(g); g.connect(c.destination);
+    osc.start(t0); osc.stop(t0 + 0.2);
+  }
+  // Een krekel tjirpt met een korte roffel van hoge tikjes.
+  function krekelTjirp(c) {
+    if (!c) return;
+    var t0 = c.currentTime + 0.02;
+    var aantal = 3 + Math.floor(Math.random() * 4);
+    for (var i = 0; i < aantal; i++) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = "square";
+      var f = 3400 + Math.random() * 700;
+      var start = t0 + i * 0.05;
+      osc.frequency.setValueAtTime(f, start);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.02, start + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.035);
+      osc.connect(g); g.connect(c.destination);
+      osc.start(start); osc.stop(start + 0.05);
+    }
+  }
+  // De achtergrondlaag van een sfeer: bruine ruis voor wind/water, losse geluidjes
+  // (vogels, druppels of krekels) op willekeurige momenten. "stil" laat alleen een
+  // holle, lage drone horen — de stilte van het diepe dennenbos.
+  function maakAchtergrond(soort) {
+    stopBosgeluid();
     var c = context();
     if (!c) return false;
-    stopBosgeluid();
     try {
-      windBron = c.createBufferSource();
-      windBron.buffer = maakRuis(c, 3);
-      windBron.loop = true;
-      var lp = c.createBiquadFilter();
-      lp.type = "lowpass"; lp.frequency.value = 380;
-      windVersterker = c.createGain();
-      windVersterker.gain.setValueAtTime(0.0001, c.currentTime);
-      windVersterker.gain.exponentialRampToValueAtTime(0.05, c.currentTime + 1.2);
-      windBron.connect(lp); lp.connect(windVersterker); windVersterker.connect(c.destination);
-      windBron.start();
+      if (soort === "wind" || soort === "water" || soort === "beek") {
+        windBron = c.createBufferSource();
+        windBron.buffer = maakRuis(c, 3);
+        windBron.loop = true;
+        var lp = c.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.value = soort === "wind" ? 380 : (soort === "water" ? 700 : 950);
+        windVersterker = c.createGain();
+        var vol = soort === "wind" ? 0.05 : 0.035;
+        windVersterker.gain.setValueAtTime(0.0001, c.currentTime);
+        windVersterker.gain.exponentialRampToValueAtTime(vol, c.currentTime + 1.2);
+        windBron.connect(lp); lp.connect(windVersterker); windVersterker.connect(c.destination);
+        windBron.start();
+      } else if (soort === "stil") {
+        // Holle stilte: één heel zachte lage toon, net hoorbaar.
+        windBron = c.createOscillator();
+        windBron.type = "sine";
+        windBron.frequency.value = 62;
+        windVersterker = c.createGain();
+        windVersterker.gain.setValueAtTime(0.0001, c.currentTime);
+        windVersterker.gain.exponentialRampToValueAtTime(0.02, c.currentTime + 1.5);
+        windBron.connect(windVersterker); windVersterker.connect(c.destination);
+        windBron.start();
+      }
     } catch (e) { windBron = null; }
     if (window.setInterval) {
+      var elke = soort === "krekels" ? 1000 : (soort === "water" ? 1600 : 2800);
       bosTikker = window.setInterval(function () {
-        if (Math.random() < 0.55) vogelFluit(context());
-      }, 2800);
+        var cc = context();
+        if (!cc || !wakerGeluid()) return;
+        var r = Math.random();
+        if (soort === "vogels") { if (r < 0.55) vogelFluit(cc); }
+        else if (soort === "krekels") { if (r < 0.8) krekelTjirp(cc); }
+        else if (soort === "water") { if (r < 0.65) druppel(cc); if (r < 0.18) vogelFluit(cc); }
+        else if (soort === "beek") { if (r < 0.5) druppel(cc); if (r < 0.25) vogelFluit(cc); }
+      }, elke);
     }
     return true;
   }
+  // De tikker mag alleen geluid maken als het spel nog speelt (niet op het menu).
+  function wakerGeluid() { return !!bosTikker; }
+  // De oude namen blijven werken: het bosgeluid is de sfeer met vogels en wind.
+  function startBosgeluid() { return maakAchtergrond("vogels"); }
   function stopBosgeluid() {
     if (bosTikker && window.clearInterval) window.clearInterval(bosTikker);
     bosTikker = null;
@@ -254,13 +475,30 @@
       if (windVersterker && context()) {
         windVersterker.gain.exponentialRampToValueAtTime(0.0001, context().currentTime + 0.4);
       }
-      if (windBron) { windBron.stop(context().currentTime + 0.5); }
+      if (windBron && windBron.stop) { windBron.stop(context().currentTime + 0.5); }
     } catch (e) { /* de bron was al gestopt */ }
     windBron = null;
     windVersterker = null;
     return true;
   }
   function speeltBosgeluid() { return !!bosTikker; }
+
+  // De sfeer van een hoofdstuk: deuntje + achtergrondlaag in één keer aanzetten.
+  function startSfeer(hoofdstuk) {
+    var hs = Math.max(0, Math.floor(Number(hoofdstuk) || 0));
+    var sfeer = sfeerVoor(hs);
+    stopBaasMuziek();
+    if (aan && muziek) {
+      startMelodie(hs);
+      maakAchtergrond(sfeer.achtergrond);
+    }
+    return sfeer;
+  }
+  function stopSfeer() {
+    stopMelodie();
+    stopBosgeluid();
+    return true;
+  }
 
   var inBrowser = typeof window !== "undefined" && !!window.addEventListener;
   if (inBrowser) {
@@ -282,7 +520,23 @@
       // Bosgeluid: vogels en wind tijdens het spelen.
       startBosgeluid: startBosgeluid,
       stopBosgeluid: stopBosgeluid,
-      speeltBosgeluid: speeltBosgeluid
+      speeltBosgeluid: speeltBosgeluid,
+      // Alleen de achtergrondlaag van een sfeer (voor als de baasmuziek het deuntje
+      // overneemt maar de omgeving zachtjes moet blijven klinken).
+      startAchtergrond: function (soort) { return maakAchtergrond(soort || "vogels"); },
+      // Sfeer per hoofdstuk: naam + eigen achtergrondgeluid + deuntje in één keer.
+      sfeerVoor: sfeerVoor,
+      sferen: function () { return SFEREN.map(function (s) { return s.naam; }); },
+      startSfeer: startSfeer,
+      stopSfeer: stopSfeer,
+      // Voetstappen per ondergrond.
+      stap: stap,
+      stappen: function () { return Object.keys(STAPPEN); },
+      // Baasmuziek met een eigen deuntje per baas.
+      startBaasMuziek: startBaasMuziek,
+      stopBaasMuziek: stopBaasMuziek,
+      speeltBaasMuziek: speeltBaasMuziek,
+      baasMelodie: baasMelodieVoor
     };
 
     // Zodra de speler iets aanraakt mag er geluid zijn.
@@ -299,7 +553,14 @@
       soorten: Object.keys(KLANKEN),
       melodieVoor: melodieVoor,
       LADDER: LADDER,
-      GRONDTONEN: GRONDTONEN
+      GRONDTONEN: GRONDTONEN,
+      SFEREN: SFEREN,
+      sfeerVoor: sfeerVoor,
+      STAPPEN: STAPPEN,
+      stappen: Object.keys(STAPPEN),
+      baasMelodieVoor: baasMelodieVoor,
+      BAZEN: BAZEN,
+      EINDBAAS: EINDBAAS
     };
   }
 })();

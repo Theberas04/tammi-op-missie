@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-3.9.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.0.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,35 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.0.0 — het spel klinkt, en het bos heeft een geheugen
+
+Weer vier verdiepingen (geen nieuwe spelletjes), met de klank en het geheugen als thema:
+
+* **Sfeer per hoofdstuk.** Elk van de vijftig hoofdstukken klinkt anders: een eigen deuntje
+  (dat was er al) plus een eigen **achtergrondlaag** en een eigen **sfeernaam**. Zes sferen
+  wisselen elkaar af: *Warme namiddag* (vogels), *Vochtig moeras* (water), *Donker dennenbos*
+  (wind), *Holle stilte* (bijna stil, met een lage dreun), *Zomerweide* (krekels) en
+  *Kabbelende beek* (beek). Alles wordt nog steeds door de browser zelf gemaakt met de
+  Web Audio-oscillatoren — er zit geen enkel geluidsbestand in de app. De sfeernaam staat in
+  de HUD (tijdens het spelen), op het missiescherm en op het tussenscherm van het hoofdstuk.
+* **Tammi's voetstappen.** Tammi zet bij elke stap geluid en dat klinkt anders per
+  **ondergrond**: zand (dove sis), mos (bijna geruisloos), steen (korte klik), water (plons),
+  sneeuw (koude crunch) en bladeren (droog geritsel). De ondergrond volgt uit de wereld (het
+  hoofdstuk en het seizoen) en staat in de HUD onder *Grond:*. Ze laat ook zichtbare
+  pootafdrukken achter in de kleur van de grond.
+* **Bazen met eigen muziek.** Elke baas krijgt zijn eigen deuntje, gemaakt met de
+  synthesizer. Er zijn vier baassoorten (naargelang het hoofdstuk) en de **eindbaas** heeft
+  het langste en meest bijzondere deuntje, met een diepe dreun eronder. De deuntjes bouwen op
+  (van laag en traag naar hoog en snel) in plaats van te blijven herhalen, en ze stoppen
+  zodra je de missie verlaat.
+* **Verhalen met een keuze en een gevolg.** Twee verhalen hebben een echte keuze met gevolgen:
+  *De vos* (help de vos of jaag hem weg; vertrouw hem of blijf op je hoede) en de nieuwe
+  *De gewonde eekhoorn* (breng hem naar huis of pak eerst de schat; zoek samen of alleen). De
+  keuze wordt bewaard (`tammi.tweedeling`) en komt **zichtbaar** terug: in een volgende scene
+  van het verhaal, in het **geheugen van het bos** op het dagboek, én als decor in de wereld —
+  woonde je de vos of de eekhoorn tot vriend, dan zie je hem in het bos met een gouden gloed
+  en een hartje. Alles blijft klein en betrouwbaar.
 
 ## Wat is nieuw in 3.9.0 — het bos vol dingen om te vinden, en het jaar rond
 

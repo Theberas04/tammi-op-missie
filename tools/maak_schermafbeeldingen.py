@@ -72,7 +72,10 @@ SCHERMEN = [
     ("15e-boeken", "boeken", "boeken"),
     ("15f-boeken-lezen", "boeken", "boekenlezen"),
     ("15g-boeken-leeg", "boeken", "boekenleeg"),
+    ("15h-intro", "intro", "intro"),
+    ("15i-dagboek-geheugen", "dagboek", "dagboekgeheugen"),
     ("16-spelen", "spelen", None),
+    ("16e-spelen-geheugen", "spelen", "spelengeheugen"),
     ("16a-stenen", "stenen", "stenen"),
     ("16b-stenen-kras", "stenen", "stenenkras"),
     ("16c-sterrenhemel", "sterrenhemel", "sterrenhemel"),
@@ -172,6 +175,12 @@ ZET = {
                " ['Grote Beer','Orion','Cassiopeia'].forEach(function (n) { E.voegSterrenbeeldToe(n); });"),
     "boswinkelrijk": ("T.stand='boswinkel';"
                " if (window.TammiVoortgang && window.TammiVoortgang.zetMunten) window.TammiVoortgang.zetMunten(9000);"),
+    # Ronde 8: de sfeer van een hoofdstuk, het geheugen van het bos.
+    "intro": "T.stand='intro'; T.intro={hs:2};",
+    "dagboekgeheugen": ("T.stand='dagboek'; T.dagboekTab=0; var E=window.TammiExtra;"
+               " E.zetTweedeling(3,'naarHuis'); E.zetTweedeling(0,'help');"),
+    "spelengeheugen": ("var E=window.TammiExtra; E.zetTweedeling(3,'naarHuis'); E.zetTweedeling(0,'help');"
+               " window.TammiOpname.start(0); T.stand='spelen';"),
 }
 
 

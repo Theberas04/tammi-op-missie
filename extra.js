@@ -621,6 +621,16 @@
         { n: 1500, tekst: "Elk hoofdstuk heeft zijn eigen deuntje. Luister maar eens goed." },
       ]
     },
+    {
+      naam: "De gewonde eekhoorn", sleutel: "tammi.verhaal.eekhoorn",
+      scenes: [
+        { n: 500, tekst: "Bij de beek zat een jonge eekhoorn met een zere poot. Hij keek Tammi hulpeloos aan en wees naar de overkant." },
+        { n: 900, tekst: "De eekhoorn liet Tammi de plek zien waar hij woonde: hoog in een oude eik, achter een dikke tak.",
+          tekstKies: { naarHuis: "Omdat Tammi hem ooit naar huis bracht, kende ze zijn hol nu goed. Er lag nog een vergeten schat verborgen.", eerstSchat: "Omdat Tammi die dag eerst de schat pakte, bleef de eekhoorn wat op zijn hoede. Toch hielp hij haar zoeken." } },
+        { n: 1300, tekst: "Vanaf de tak keek de eekhoorn toe hoe Tammi groef. Met zijn poot wees hij een plek aan die ze zelf nooit gezien zou hebben.",
+          tekstKies: { samen: "De eekhoorn zocht elke missie met haar mee. Samen vonden ze twee keer zo snel een schat.", alleen: "Tammi zocht graag alleen. De eekhoorn wachtte geduldig in zijn eik tot ze terugkwam met een volle buidel." } },
+      ]
+    },
   ];
 
   // De opslagsleutel per verhaal houdt bij welke stukken je al gezien hebt.
@@ -653,14 +663,20 @@
       return true;
     } catch (e) { return false; }
   }
-  // Op drie momenten moet Tammi kiezen. De keuze verandert het latere verhaal.
+  // Op zes momenten moet Tammi kiezen, verdeeld over twee verhalen. De keuze wordt
+  // bewaard en komt later zichtbaar terug: in een volgende scene én in het geheugen
+  // van het bos (een scherm én het decor van de wereld).
   var TWEEDELING = [
-    { moment: 0, n: 700, vraag: "Op het pad zit een jonge vos hulpeloos te kijken. Wat doet Tammi?",
+    { moment: 0, n: 700, verhaal: "De vos", vraag: "Op het pad zit een jonge vos hulpeloos te kijken. Wat doet Tammi?",
       opties: [{ sleutel: "help", label: "help de vos" }, { sleutel: "jaag", label: "jaag hem weg" }] },
-    { moment: 1, n: 1100, vraag: "De vos biedt aan zijn geheime plekken te delen. Wat doet Tammi?",
+    { moment: 1, n: 1100, verhaal: "De vos", vraag: "De vos biedt aan zijn geheime plekken te delen. Wat doet Tammi?",
       opties: [{ sleutel: "vertrouw", label: "vertrouw de vos" }, { sleutel: "hoede", label: "blijf op je hoede" }] },
-    { moment: 2, n: 1500, vraag: "De vos wil Tammi de weg wijzen. Volgt ze hem?",
-      opties: [{ sleutel: "volg", label: "volg de vos" }, { sleutel: "eigen", label: "ga je eigen weg" }] }
+    { moment: 2, n: 1500, verhaal: "De vos", vraag: "De vos wil Tammi de weg wijzen. Volgt ze hem?",
+      opties: [{ sleutel: "volg", label: "volg de vos" }, { sleutel: "eigen", label: "ga je eigen weg" }] },
+    { moment: 3, n: 500, verhaal: "De gewonde eekhoorn", vraag: "Bij de beek zit een jonge eekhoorn met een zere poot. Wat doet Tammi?",
+      opties: [{ sleutel: "naarHuis", label: "breng hem naar huis" }, { sleutel: "eerstSchat", label: "pak eerst de schat" }] },
+    { moment: 4, n: 900, verhaal: "De gewonde eekhoorn", vraag: "De eekhoorn is weer beter en biedt aan mee te zoeken. Wat doet Tammi?",
+      opties: [{ sleutel: "samen", label: "zoek samen verder" }, { sleutel: "alleen", label: "zoek liever alleen" }] }
   ];
   function kiesTekst(scene, keuzes) {
     if (scene && scene.tekstKies && keuzes) {
@@ -716,6 +732,54 @@
       }
     }
     return uit;
+  }
+
+  // ---------------------------------------------------------------- geheugen van het bos
+  // Welke keuzes Tammi maakte en wat daarvan te merken is. Klein en eerlijk: per
+  // gemaakte keuze één regel met het gevolg. Dit laat het spel op een scherm zien
+  // (het weerbericht) én bepaalt welk decor in de wereld verschijnt.
+  var GEHEUGEN_GEVOLG = {
+    "0:help": "De vos is een vriend van het bos geworden en laat zich af en toe zien.",
+    "0:jaag": "De vos blijft schuw en sluipt nog altijd door de struiken.",
+    "1:vertrouw": "Tammi kent de geheime plekken van de vos.",
+    "1:hoede": "Tammi houdt de vos in de gaten, elke stap.",
+    "2:volg": "Tammi kent de schuilplaats van de vos.",
+    "2:eigen": "Tammi gaat altijd haar eigen weg.",
+    "3:naarHuis": "De gewonde eekhoorn is Tammi dankbaar en woont in de oude eik.",
+    "3:eerstSchat": "De eekhoorn is voorzichtig, maar helpt af en toe.",
+    "4:samen": "De eekhoorn zoekt elke missie met Tammi mee.",
+    "4:alleen": "De eekhoorn wacht geduldig in zijn eik."
+  };
+  function geheugenRegels() {
+    var keuzes = tweedeling();
+    var uit = [];
+    for (var i = 0; i < TWEEDELING.length; i++) {
+      var t = TWEEDELING[i];
+      var gekozen = keuzes[String(t.moment)];
+      if (!gekozen) continue;
+      var opt = null;
+      for (var o = 0; o < t.opties.length; o++) if (t.opties[o].sleutel === gekozen) opt = t.opties[o];
+      uit.push({
+        verhaal: t.verhaal || "Het bos",
+        vraag: t.vraag,
+        keuze: opt ? opt.label : gekozen,
+        gevolg: GEHEUGEN_GEVOLG[t.moment + ":" + gekozen] || ""
+      });
+    }
+    return uit;
+  }
+  // Voor het decor in de wereld: hoe staat het met de vos en met de eekhoorn?
+  function geheugenVos() {
+    var k = tweedeling();
+    if (k["0"] === "help") return "vriend";
+    if (k["0"] === "jaag") return "wild";
+    return null;
+  }
+  function geheugenEekhoorn() {
+    var k = tweedeling();
+    if (k["3"] === "naarHuis") return "dankbaar";
+    if (k["3"] === "eerstSchat") return "voorzichtig";
+    return null;
   }
   // De actiecode TAMMI-VERHAAL zet alles open.
   function ontgrendelVerhaal() {
@@ -1418,6 +1482,9 @@
     tweedeling: tweedeling,
     zetTweedeling: zetTweedeling,
     TWEEDELING: TWEEDELING,
+    geheugenRegels: geheugenRegels,
+    geheugenVos: geheugenVos,
+    geheugenEekhoorn: geheugenEekhoorn,
     ontgrendelVerhaal: ontgrendelVerhaal,
     GEBOORTEDAG: GEBOORTEDAG,
     GEBOORTEDAG_CADEAU: GEBOORTEDAG_CADEAU,

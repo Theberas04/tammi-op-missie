@@ -371,6 +371,45 @@
     return themaVan(MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0);
   }
 
+  // ---------------------------------------------------------------- sfeer per hoofdstuk
+  // Elk hoofdstuk klinkt anders (eigen deuntje plus een eigen achtergrondlaag). De
+  // sfeer komt uit geluid.js; zonder geluid is er een rustige terugval, zodat de naam
+  // in de HUD ook op de spelpagina zonder geluid klopt.
+  var SFEREN_TERUGVAL = ["Warme namiddag", "Vochtig moeras", "Donker dennenbos", "Holle stilte", "Zomerweide", "Kabbelende beek"];
+  function sfeerVan(hs) {
+    if (GELUID && GELUID.sfeerVoor) return GELUID.sfeerVoor(hs || 0);
+    var i = Math.abs(Math.floor(hs || 0)) % SFEREN_TERUGVAL.length;
+    return { naam: SFEREN_TERUGVAL[i], achtergrond: "vogels" };
+  }
+  function sfeerNu() { return sfeerVan(MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0); }
+  // Wat je aan een sfeer hoort, in gewone woorden.
+  var SFEER_GELUID = { vogels: "je hoort vogels fluiten", water: "je hoort water klotsen",
+    wind: "je hoort de wind door de bomen", stil: "het is er heel stil",
+    krekels: "je hoort krekels tjirpen", beek: "je hoort een beek kabbelen" };
+  function sfeerGeluid(sfeer) {
+    if (!sfeer) return "";
+    return SFEER_GELUID[sfeer.achtergrond] || "";
+  }
+
+  // ---------------------------------------------------------------- ondergrond
+  // Waar Tammi loopt, klinkt de grond anders. De ondergrond volgt uit de wereld: een
+  // besneeuwd hoofdstuk is sneeuw, anders wisselen de zes gronden elkaar af. Zo hoort
+  // je aan haar voetstappen én zie je in de HUD op welke grond ze loopt.
+  var ONDERGRONDEN = ["mos", "zand", "steen", "water", "bladeren", "sneeuw"];
+  var ONDERGROND_KLEUR = {
+    mos: "rgba(70,110,50,0.75)", zand: "rgba(210,190,140,0.85)", steen: "rgba(150,150,150,0.8)",
+    water: "rgba(90,140,200,0.7)", sneeuw: "rgba(235,240,250,0.9)", bladeren: "rgba(150,110,60,0.75)"
+  };
+  function ondergrondKleur(og) { return ONDERGROND_KLEUR[og] || ONDERGROND_KLEUR.mos; }
+  function ondergrondVan(hs) {
+    if (winterNu() || themaVan(hs).weer === "sneeuw") return "sneeuw";
+    return ONDERGRONDEN[Math.abs(Math.floor(hs || 0)) % ONDERGRONDEN.length];
+  }
+  function ondergrondNu() {
+    if (T.ondergrond) return T.ondergrond;
+    return ondergrondVan(MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0);
+  }
+
   // ---------------------------------------------------------------- dag-weer (ronde 2)
   // Het weer van vandaag hangt af van de dagnummer; het is een laag bovenop het
   // vaste thema van het hoofdstuk.
@@ -553,7 +592,12 @@
     sterActief: null,      // welk sterrenbeeld je nu volgt
     sterToon: null,        // welk gevonden sterrenbeeld je uitleg toont
     dagAan: null,          // de aanbieding van vandaag (gevuld bij tekenen)
-    feestPlek: null        // de plek van het feestteken in de wereld
+    feestPlek: null,       // de plek van het feestteken in de wereld
+    // --- ronde 8: geluid en het geheugen van het bos ---
+    ondergrond: "",        // de grond onder Tammi's poten (mos, zand, steen, water, sneeuw, bladeren)
+    stapTeller: 0,         // afstand sinds de vorige voetstap
+    voetsporen: [],        // de pootafdrukken die Tammi achterlaat
+    geheugenDecor: null    // een decorstuk dat uit een keuze volgt (de vos of de eekhoorn)
   };
 
   var toetsen = {};
@@ -984,6 +1028,30 @@
 
     T.kaartOpen = false;
     T.eikelSterBonus = 0;
+
+    // --- ronde 8: de ondergrond onder Tammi's poten en het geheugen van het bos ---
+    // De grond volgt uit de wereld (het hoofdstuk en het seizoen).
+    T.ondergrond = ondergrondVan(m.hoofdstuk);
+    T.stapTeller = 0;
+    T.voetsporen = [];
+    // Uit een eerder gemaakte keuze kan een dier in het bos wonen. We zetten het
+    // decorstuk neer op een vaste plek links van het midden, zodat je het tegenkomt.
+    T.geheugenDecor = null;
+    (function () {
+      var X = window.TammiExtra;
+      if (!X || !X.geheugenVos) return;
+      var vos = X.geheugenVos ? X.geheugenVos() : null;
+      var eek = X.geheugenEekhoorn ? X.geheugenEekhoorn() : null;
+      var soort = null, vriend = false;
+      if (eek) { soort = "eekhoorn"; vriend = eek === "dankbaar"; }
+      else if (vos) { soort = "vos"; vriend = vos === "vriend"; }
+      if (soort) {
+        T.geheugenDecor = { x: tussen(r, 130, 260), y: tussen(r, 150, m.h - 150),
+          soort: soort, vriend: vriend };
+        T.lagen.push({ y: T.geheugenDecor.y, geheugen: T.geheugenDecor });
+        T.lagen.sort(function (a, b5) { return a.y - b5.y; });
+      }
+    })();
 
     // Dialoogkeuze: bij elke 50e missie (index 49, 99, 149, ...)
     T.dialoogActief = ((i % 50) === 49);
@@ -1810,6 +1878,74 @@
     s.beginPath(); s.arc(d.x - d.richting * 20, d.y, 4, 0, 7); s.fill();
     s.beginPath(); s.arc(d.x + d.richting * 19, d.y - 6, 1.6, 0, 7); s.fill();
   }
+  // Het decor dat uit een keuze volgt: woont de vos hier, of de eekhoorn? Een vriend
+  // (uit een eerdere keuze) krijgt een gouden gloed en een hartje, een schuwe blijft
+  // op afstand in de struiken.
+  function tekenGeheugen(g) {
+    if (!g) return;
+    s.save();
+    s.translate(g.x, g.y);
+    s.fillStyle = "rgba(25,45,20,0.20)";
+    s.beginPath(); s.ellipse(0, 6, 16, 5, 0, 0, 7); s.fill();
+    if (g.vriend) {
+      var gl = s.createRadialGradient(0, 0, 1, 0, 0, 26);
+      gl.addColorStop(0, "rgba(255,214,120,0.30)");
+      gl.addColorStop(1, "rgba(255,214,120,0)");
+      s.fillStyle = gl;
+      s.beginPath(); s.arc(0, 0, 26, 0, 7); s.fill();
+    }
+    if (g.soort === "vos") {
+      // Vos: oranje lijf, witte bef, dikke staart met witte punt en puntoren.
+      s.fillStyle = g.vriend ? "#e08a2e" : "#b87028";
+      s.beginPath(); s.ellipse(0, 0, 15, 9, 0, 0, 7); s.fill();
+      s.beginPath(); s.arc(13, -6, 7, 0, 7); s.fill();
+      s.beginPath(); s.moveTo(9, -12); s.lineTo(12, -20); s.lineTo(15, -12); s.closePath(); s.fill();
+      s.beginPath(); s.moveTo(15, -12); s.lineTo(18, -20); s.lineTo(20, -11); s.closePath(); s.fill();
+      s.fillStyle = "#f6ead6";
+      s.beginPath(); s.arc(15, -3, 3.4, 0, 7); s.fill();
+      s.beginPath(); s.moveTo(-13, 0); s.quadraticCurveTo(-28, -10, -24, -18);
+      s.quadraticCurveTo(-18, -8, -12, -8); s.closePath(); s.fill();
+      s.beginPath(); s.arc(-22, -16, 3, 0, 7); s.fill();
+    } else {
+      // Eekhoorn: roodbruin lijf, pluimstaart hoog, witte buik.
+      s.fillStyle = g.vriend ? "#b5542a" : "#984826";
+      s.beginPath(); s.ellipse(0, 0, 13, 9, 0, 0, 7); s.fill();
+      s.beginPath(); s.arc(11, -6, 7, 0, 7); s.fill();
+      s.beginPath(); s.moveTo(7, -11); s.lineTo(8, -19); s.lineTo(11, -11); s.closePath(); s.fill();
+      s.beginPath(); s.moveTo(11, -11); s.lineTo(14, -19); s.lineTo(16, -10); s.closePath(); s.fill();
+      s.fillStyle = "#f2e2c8";
+      s.beginPath(); s.arc(7, 0, 6, 0, 7); s.fill();
+      // pluimstaart
+      s.fillStyle = g.vriend ? "#c96a38" : "#a85a30";
+      s.beginPath();
+      s.moveTo(-10, 2);
+      s.quadraticCurveTo(-26, 6, -22, -16);
+      s.quadraticCurveTo(-16, -2, -8, -6);
+      s.closePath(); s.fill();
+    }
+    if (g.vriend) {
+      // een klein hartje boven het dier
+      s.fillStyle = "#e2564a";
+      var hx = 0, hy = -24;
+      s.beginPath();
+      s.moveTo(hx, hy + 3);
+      s.bezierCurveTo(hx - 5, hy - 3, hx - 8, hy + 3, hx, hy + 7);
+      s.bezierCurveTo(hx + 8, hy + 3, hx + 5, hy - 3, hx, hy + 3);
+      s.fill();
+    }
+    s.restore();
+  }
+  // De pootafdrukken die Tammi achterlaat: klein, vervagend en per ondergrond een
+  // eigen tint, zodat je aan het spoor ziet waar ze liep.
+  function tekenVoetsporen() {
+    for (var i = 0; i < T.voetsporen.length; i++) {
+      var v = T.voetsporen[i];
+      s.globalAlpha = Math.max(0, Math.min(0.5, v.leven * 0.5));
+      s.fillStyle = v.kleur;
+      s.beginPath(); s.ellipse(v.x, v.y, 3.4, 2.2, v.hoek, 0, 7); s.fill();
+      s.globalAlpha = 1;
+    }
+  }
   // Natuur: bladeren, pluisjes, kevers en de vogel (in wereld-coordinaten).
   function tekenNatuur() {
     for (var i = 0; i < T.bladeren.length; i++) {
@@ -2082,6 +2218,8 @@
     s.translate(-cx + schudx, -cy + schudy);
 
     if (T.bodem) s.drawImage(T.bodem, 0, 0);
+    // Tammi's pootafdrukken liggen op de bodem, onder al het andere.
+    if (T.voetsporen && T.voetsporen.length) tekenVoetsporen();
 
     // Diep-bos-zone en labyrint-hagen liggen op de bodem.
     if (T.diep) tekenDiepZone();
@@ -2146,6 +2284,7 @@
         tammiGehad = true;
       }
       if (it.meisje) continue; // Mayra staat niet meer in de lagen-lijst
+      if (it.geheugen) { tekenGeheugen(it.geheugen); continue; }
       if (it.taart) { tekenTaart(it.taart.x, it.taart.y); continue; }
       if (it.kerstboom) { tekenKerstboom(it.kerstboom.x, it.kerstboom.y); continue; }
       if (it.sneeuwpop) { tekenSneeuwpop(it.sneeuwpop.x, it.sneeuwpop.y); continue; }
@@ -2539,19 +2678,25 @@
 
     // --- ronde 2: hongerbalkje en het weer van vandaag (alleen tijdens spelen) ---
     if (T.stand === "spelen") {
-      var hpx = 62, hpw = 108;
+      var hpx = 58, hpw = 108;
       s.fillStyle = "rgba(18,24,16,0.55)";
       rond(hpx + hpw / 2, 74, hpw / 2, 7, 7); s.fill();
       var hdl = Math.max(0, Math.min(1, T.honger / 100));
       s.fillStyle = T.honger > 70 ? "#e2564a" : (T.honger > 40 ? "#f0b429" : "#7fd14f");
       rond(hpx + hpw / 2, 74, (hpw / 2) * hdl, 7, 7); s.fill();
-      tekst("Honger", hpx + hpw / 2, 94, 11, "#f2f6ea", 700, "center");
+      // Links uitgelijnd met de weer-/sfeerregel eronder, zodat het één nette kolom is.
+      tekst("Honger", 58, 94, 11, "#f2f6ea", 700, "left");
     }
     var weerKleur = T.dagWeer === "regen" ? "#9fc4e8" : T.dagWeer === "sneeuw" ? "#eaf1ff"
       : T.dagWeer === "mist" ? "#d8ded8" : T.dagWeer === "wind" ? "#cfe6c3" : "#e8f0d8";
     tekst("Weer: " + T.dagWeer, 58, 110, 12, weerKleur, 700, "left");
+    // De sfeer van dit hoofdstuk en de grond onder Tammi's poten: zo zie je dat elk
+    // hoofdstuk anders klinkt en op welke ondergrond ze loopt.
+    var sfeerN = sfeerNu();
+    tekst("Sfeer: " + sfeerN.naam, 58, 126, 11, "#cfe0bd", 700, "left");
+    tekst("Grond: " + ondergrondNu(), 58, 142, 11, "#e8dcc0", 700, "left");
     if (T.dubbelTimer > 0) {
-      tekst("Dubbel " + Math.ceil(T.dubbelTimer) + "s", 58, 126, 12, "#ffd166", 700, "left");
+      tekst("Dubbel " + Math.ceil(T.dubbelTimer) + "s", 58, 158, 12, "#ffd166", 700, "left");
     }
     if (AANRAAK) {
       // De knoppen staan rechtsonder; de hint staat gecentreerd in de vrije
@@ -3289,6 +3434,8 @@
     }
     // Het weer van vandaag staat ook op het missiescherm.
     onder += "  .  weer " + T.dagWeer;
+    // De sfeer van dit hoofdstuk: zo weet je hoe het hier klinkt voor je begint.
+    onder += "  .  sfeer " + sfeerVan(hs).naam;
     menuKop(HOOFDSTUKKEN[hs], onder, hs);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
     var hk = hoofdstukKnoppen();
@@ -4035,6 +4182,20 @@
         tekst(gegevens[gi][0], Math.round(DB * 0.10), rijY + gi * gapY + 5, 13, "#20401f", 600);
         tekst(gegevens[gi][1], Math.round(DB * 0.90), rijY + gi * gapY + 5, 14, "#2e6b2a", 700, "right");
       }
+
+      // Het geheugen van het bos: welke keuzes Tammi maakte en wat daarvan te merken
+      // is. Zo komt een keuze uit een eerder hoofdstuk zichtbaar terug.
+      var geheugen = (window.TammiExtra && window.TammiExtra.geheugenRegels)
+        ? window.TammiExtra.geheugenRegels() : [];
+      if (geheugen.length > 0) {
+        var gy = rijY + gegevens.length * gapY + 10;
+        var g = geheugen[0];
+        var kort = "Je koos: " + g.keuze + ". " + (g.gevolg || "");
+        s.fillStyle = "rgba(255,255,255,0.72)";
+        rond(DB / 2, gy + 34, DB / 2 - 16, 38, 12); s.fill();
+        tekstPassend("Het geheugen van het bos", DB / 2, gy + 12, 11, "#6a4a12", 700, DB - 44);
+        tekstGewikkeld(kort, DB / 2, gy + 36, 10, "#20401f", 500, DB - 60, 13);
+      }
     } else if (T.dagboekTab === 1) {
       // Avontuurlogboek: laatste 10 vermeldingen
       var logboek = (window.TammiExtra && window.TammiExtra.avontuurlogboek)
@@ -4747,6 +4908,12 @@
     s.strokeStyle = "rgba(255,255,255,0.35)"; s.lineWidth = 1.5;
     s.beginPath(); s.moveTo(DB * 0.15, DH * 0.45); s.lineTo(DB * 0.85, DH * 0.45); s.stroke();
     tekstPassend(introZin, DB / 2, DH * 0.60, 14, "rgba(255,255,255,0.90)", 500, DB - 48);
+    // De sfeer van dit hoofdstuk: naam én wat je hoort, zodat het meteen duidelijk is
+    // dat elk hoofdstuk anders klinkt.
+    var sfeerI = sfeerVan(hs);
+    tekstPassend("Sfeer: " + sfeerI.naam, DB / 2, DH * 0.72, 13, "#ffe9a8", 700, DB - 40);
+    var geluidI = sfeerGeluid(sfeerI);
+    if (geluidI) tekstPassend(geluidI, DB / 2, DH * 0.72 + 16, 11, "rgba(255,255,255,0.8)", 500, DB - 40);
     // Tik-hint onderaan
     s.fillStyle = "rgba(255,255,255,0.25)";
     rond(DB / 2, DH * 0.85, 80, 16, 14); s.fill();
@@ -6101,9 +6268,25 @@
       t.vaart = vaart;
       t.loop += dt * 9;
       t.graaf = 0;
+      // Voetstappen: elke ~34 pixels een stap, in het geluid van de ondergrond. Op de
+      // zandgrond en in de sneeuw iets vaker, want dat kraakt en sist duidelijker.
+      T.stapTeller = (T.stapTeller || 0) + vaart * dt;
+      var og = ondergrondNu();
+      var stapAfstand = (og === "sneeuw" || og === "bladeren") ? 26 : 34;
+      if (T.stapTeller >= stapAfstand) {
+        T.stapTeller = 0;
+        if (GELUID && GELUID.stap) GELUID.stap(og);
+        T.voetsporen.push({ x: t.x, y: t.y + 6, hoek: t.hoek, leven: 1, kleur: ondergrondKleur(og) });
+        if (T.voetsporen.length > 44) T.voetsporen.shift();
+      }
     } else {
       t.vaart = 0;
       t.loop += dt * 1.6;
+    }
+    // De pootafdrukken vervagen langzaam.
+    for (var vs = T.voetsporen.length - 1; vs >= 0; vs--) {
+      T.voetsporen[vs].leven -= dt * 0.22;
+      if (T.voetsporen[vs].leven <= 0) T.voetsporen.splice(vs, 1);
     }
     t.x = Math.max(16, Math.min(T.wereld.b - 16, t.x));
     t.y = Math.max(16, Math.min(T.wereld.h - 16, t.y));
@@ -6689,7 +6872,8 @@
     if (inKnop(pauzeMuziekKnop(), p)) {
       if (VOORTGANG && VOORTGANG.zetMuziek) VOORTGANG.zetMuziek(!muziekAan());
       // Meteen horen wat je gekozen hebt.
-      if (muziekAan() && GELUID && GELUID.startMelodie) GELUID.startMelodie(Math.floor(T.mi / PER_HOOFDSTUK));
+      if (muziekAan()) startMissieMuziek();
+      else if (GELUID && GELUID.stopMelodie) { GELUID.stopMelodie(); if (GELUID.stopBaasMuziek) GELUID.stopBaasMuziek(); }
       klinkt("tik");
       return true;
     }
@@ -7076,15 +7260,28 @@
   }
   function beginMissie() {
     if (window.TammiScherm) window.TammiScherm.aan(true);
-    if (GELUID && GELUID.startMelodie && muziekAan()) {
-      GELUID.startMelodie(Math.floor(T.mi / PER_HOOFDSTUK));
+    var hs = Math.floor(T.mi / PER_HOOFDSTUK);
+    var sfeer = sfeerVan(hs);
+    startMissieMuziek();
+    // De omgeving (vogels, water, wind of stilte) van deze sfeer loopt mee.
+    if (GELUID && GELUID.startAchtergrond && bosgeluidAan()) GELUID.startAchtergrond(sfeer.achtergrond);
+  }
+  // De muziek van de missie die je speelt: een eigen deuntje per hoofdstuk, of — bij
+  // een baas — het eigen baasdeuntje. De eindbaas krijgt zijn bijzondere deuntje.
+  function startMissieMuziek() {
+    var hs = Math.floor(T.mi / PER_HOOFDSTUK);
+    var isEind = (T.mi === MISSIES.length - 1);
+    var isBaas = isEind || !!(MISSIES[T.mi] && MISSIES[T.mi].baas);
+    if (isBaas) {
+      if (GELUID && GELUID.startBaasMuziek && muziekAan()) GELUID.startBaasMuziek(isEind ? "eind" : (hs % 4));
+    } else if (GELUID && GELUID.startMelodie && muziekAan()) {
+      GELUID.startMelodie(hs);
     }
-    // Bosgeluid: een zachte laag met vogels en wind, alleen tijdens het spelen.
-    if (GELUID && GELUID.startBosgeluid && bosgeluidAan()) GELUID.startBosgeluid();
   }
   function eindeMissie() {
     if (GELUID && GELUID.stopMelodie) GELUID.stopMelodie();
     if (GELUID && GELUID.stopBosgeluid) GELUID.stopBosgeluid();
+    if (GELUID && GELUID.stopBaasMuziek) GELUID.stopBaasMuziek();
     if (window.TammiScherm) window.TammiScherm.aan(false);
   }
   function begin() {

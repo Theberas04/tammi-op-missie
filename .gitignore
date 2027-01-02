@@ -16,7 +16,9 @@ app/release.p12
 .signing/
 
 # Het opname-programma maakt lokaal een certificaat en een sleutel aan; die
-# horen nooit in een publieke repo, ook niet per ongeluk.
+# horen nooit in een publieke repo, ook niet per ongeluk. De hele map blijft
+# lokaal gereedschap en hoort niet in de repo.
+tools/opname/
 tools/opname/*.pem
 tools/opname/opnamen/
 

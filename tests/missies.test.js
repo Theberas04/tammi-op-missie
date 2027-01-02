@@ -976,15 +976,18 @@ test("verhaalscenes komen vrij bij hun missie en maar één keer", () => {
 
 test("de tweedeling-keuze verandert het latere verhaal", () => {
   const api = laadExtra();
-  // Op missie 700 moet er gekozen worden.
+  // Op missie 700 moet er gekozen worden (de vos). Er kan ook al een eerdere
+  // keuze openstaan (de eekhoorn op missie 500), dus we zoeken het vos-moment.
   const k = api.tweedelingVoor(699);
-  assert.strictEqual(k.length, 1, "op missie 700 hoort er één keuzemoment te zijn");
-  assert.ok(k[0].opties.length === 2, "een keuze hoort twee opties te hebben");
+  const vos = k.find((m) => m.opties.some((o) => o.sleutel === "help"));
+  assert.ok(vos, "op missie 700 hoort het keuzemoment over de vos te zitten");
+  assert.ok(vos.opties.length === 2, "een keuze hoort twee opties te hebben");
   // Kies 'help de vos'.
   api.zetTweedeling(0, "help");
-  assert.deepStrictEqual(api.tweedeling(), { "0": "help" });
+  assert.strictEqual(api.tweedeling()["0"], "help");
   // Nu hetzelfde moment nog eens: niet meer aan de beurt.
-  assert.strictEqual(api.tweedelingVoor(699).length, 0, "een gekozen moment hoort niet terug te komen");
+  assert.ok(!api.tweedelingVoor(699).some((m) => m.opties.some((o) => o.sleutel === "help")),
+    "een gekozen moment hoort niet terug te komen");
   // Kies het tweede moment en kijk of het latere verhaal de keuze gebruikt.
   api.zetTweedeling(1, "vertrouw");
   // Elke aanroep levert één stuk per verhaal; de scene op missie 1400 is het derde.
@@ -1262,8 +1265,10 @@ test("bosgeluid: vogels en wind uit de browser zelf, aan of uit in de instelling
   assert.ok(INST_BRON.includes("tammi.bosgeluid"), "de instelling hoort onder tammi.bosgeluid te staan");
   assert.ok(PAGINA.includes('id="inst-bosgeluid"'), "de pagina hoort een bosgeluid-schakelaar te hebben");
   assert.ok(SPEL.includes("function bosgeluidAan"), "spel.js hoort de instelling te lezen");
-  assert.ok(SPEL.includes("startBosgeluid") && SPEL.includes("stopBosgeluid"),
-    "het spel hoort het bosgeluid te starten bij spelen en te stoppen bij het einde");
+  assert.ok(SPEL.includes("GELUID.startAchtergrond") || SPEL.includes("startAchtergrond"),
+    "het spel hoort de achtergrondlaag bij spelen te starten");
+  assert.ok(SPEL.includes("stopBosgeluid"),
+    "het spel hoort de achtergrondlaag bij het einde te stoppen");
 });
 
 // ---------------------------------------------------------------- ronde 5: de vijf verdiepingen
@@ -1591,5 +1596,109 @@ test("de seizoensspullen en bijzonderheden werken echt in het spel", () => {
   assert.ok(SPEL.includes('heeftBijzonderheid("verrekijker")'), "de verrekijker hoort de geur te rekken");
   assert.ok(SCHIL.includes("koopSeizoensspul") && SCHIL.includes("koopBijzonderheid"),
     "de schil hoort de aankoop van seizoensspullen en bijzonderheden te kennen");
+});
+
+// ---------------------------------------------------------------- ronde 8: geluid en het geheugen
+
+test("elk hoofdstuk heeft een eigen sfeer met eigen achtergrondgeluid", () => {
+  assert.ok(Array.isArray(GELUID.SFEREN) && GELUID.SFEREN.length >= 4,
+    "er horen minstens vier sferen te zijn die elkaar afwisselen");
+  const toegestaan = ["vogels", "water", "wind", "stil", "krekels", "beek"];
+  for (const s of GELUID.SFEREN) {
+    assert.ok(typeof s.naam === "string" && s.naam.length > 3, "een sfeer hoort een echte naam te hebben");
+    assert.ok(toegestaan.indexOf(s.achtergrond) >= 0,
+      `sfeer ${s.naam} heeft een onbekende achtergrond (${s.achtergrond})`);
+  }
+  // Over vijftig hoofdstukken wisselen minstens vier sferen elkaar af.
+  const gezien = new Set();
+  for (let hs = 0; hs < 50; hs++) gezien.add(GELUID.sfeerVoor(hs).naam);
+  assert.ok(gezien.size >= 4, "de sferen horen elkaar echt af te wisselen over de hoofdstukken");
+  // De achtergrondgeluiden worden echt gesynthetiseerd (geen bestanden).
+  assert.ok(GELUID_BRON.includes("vogelFluit") && GELUID_BRON.includes("druppel") &&
+    GELUID_BRON.includes("krekelTjirp"), "de achtergrondgeluiden horen uit de browser te komen");
+  assert.ok(!GELUID_BRON.includes(".mp3") && !GELUID_BRON.includes(".ogg"),
+    "er horen geen geluidsbestanden te zijn");
+  // Het spel toont de sfeernaam en gebruikt de sfeer.
+  assert.ok(SPEL.includes('"Sfeer: "'), "de HUD hoort de sfeernaam te tonen");
+  assert.ok(SPEL.includes("function sfeerVan") && SPEL.includes("GELUID.startAchtergrond"),
+    "spel.js hoort de sfeer van het hoofdstuk te gebruiken");
+});
+
+test("Tammi's voetstappen klinken anders per ondergrond", () => {
+  const gronden = ["zand", "mos", "steen", "water", "sneeuw", "bladeren"];
+  for (const g of gronden) {
+    assert.ok(GELUID.STAPPEN[g], `geluid.js mist de ondergrond ${g}`);
+    assert.ok(GELUID.STAPPEN[g].lengte > 0 && GELUID.STAPPEN[g].vol > 0,
+      `ondergrond ${g} hoort een hoorbare stap te hebben`);
+  }
+  // Elk geluid is echt anders: filter, doorslag, lengte of toon verschilt.
+  const vingerafdruk = new Set();
+  for (const g of gronden) {
+    const c = GELUID.STAPPEN[g];
+    vingerafdruk.add([c.filter, c.freq, c.lengte, c.noot || 0].join("|"));
+  }
+  assert.strictEqual(vingerafdruk.size, gronden.length,
+    "elke ondergrond hoort een eigen klank te hebben");
+  assert.ok(GELUID_BRON.includes("function stap("), "geluid.js hoort de voetstapfunctie te hebben");
+  // Het spel kiest de ondergrond uit de wereld, speelt de stap en toont hem.
+  assert.ok(SPEL.includes("function ondergrondVan"), "spel.js hoort de ondergrond uit de wereld te halen");
+  assert.ok(SPEL.includes("GELUID.stap"), "spel.js hoort de voetstappen echt te spelen");
+  assert.ok(SPEL.includes('"Grond: "'), "de HUD hoort de ondergrond te tonen");
+  assert.ok(SPEL.includes("T.voetsporen") && SPEL.includes("tekenVoetsporen"),
+    "Tammi hoort zichtbare pootafdrukken achter te laten");
+});
+
+test("elke baas heeft zijn eigen deuntje, de eindbaas het langste", () => {
+  assert.ok(Array.isArray(GELUID.BAZEN) && GELUID.BAZEN.length >= 4,
+    "er horen minstens vier baasdeuntjes te zijn");
+  const namen = new Set();
+  const lengtes = [];
+  for (let i = 0; i < GELUID.BAZEN.length; i++) {
+    const m = GELUID.baasMelodieVoor(i);
+    assert.ok(m && Array.isArray(m.opbouw) && m.opbouw.length >= 6,
+      `baas ${i} hoort een deuntje te hebben dat opbouwt`);
+    namen.add(m.opbouw.join(",") + "|" + m.golf);
+    lengtes.push(m.opbouw.length);
+  }
+  assert.strictEqual(namen.size, GELUID.BAZEN.length, "de baasdeuntjes horen onderling te verschillen");
+  const eind = GELUID.baasMelodieVoor("eind");
+  assert.ok(eind && eind.opbouw.length > Math.max.apply(null, lengtes),
+    "de eindbaas hoort het langste deuntje te krijgen");
+  assert.ok(GELUID_BRON.includes("startBaasMuziek") && GELUID_BRON.includes("stopBaasMuziek"),
+    "geluid.js hoort de baasmuziek te kunnen starten en stoppen");
+  assert.ok(SPEL.includes("GELUID.startBaasMuziek"), "het spel hoort de baasmuziek te starten");
+  assert.ok(SPEL.includes("stopBaasMuziek"),
+    "het spel hoort de baasmuziek te stoppen als je de missie verlaat");
+  assert.ok(SPEL.includes('isEind ? "eind"'), "de eindbaas hoort zijn eigen deuntje te krijgen");
+});
+
+test("twee verhalen hebben een keuze met een zichtbaar gevolg", () => {
+  const api = laadExtra();
+  // Twee verhalen met elk minstens twee keuzemomenten.
+  const perVerhaal = {};
+  for (const t of api.TWEEDELING) {
+    const v = t.verhaal || "?";
+    perVerhaal[v] = (perVerhaal[v] || 0) + 1;
+  }
+  const twee = Object.keys(perVerhaal).filter((v) => perVerhaal[v] >= 2);
+  assert.ok(twee.length >= 2, "er horen minstens twee verhalen met twee keuzes te zijn");
+  // Elke keuze heeft twee opties met een sleutel en een leesbaar label.
+  for (const t of api.TWEEDELING) {
+    assert.strictEqual(t.opties.length, 2, `keuze ${t.moment} hoort twee opties te hebben`);
+    for (const o of t.opties) assert.ok(o.sleutel && o.label, "een optie hoort een sleutel en een label te hebben");
+  }
+  // Het geheugen bewaart de gekozen weg en vertelt wat het gevolg is.
+  api.zetTweedeling(3, "naarHuis");
+  api.zetTweedeling(0, "help");
+  const regels = api.geheugenRegels();
+  assert.ok(regels.length >= 2, "gemaakte keuzes horen in het geheugen van het bos te staan");
+  assert.ok(regels.every((r) => r.gevolg && r.gevolg.length > 10),
+    "elke keuze hoort een zichtbaar gevolg te hebben");
+  assert.strictEqual(api.geheugenVos(), "vriend", "de hulp aan de vos hoort te blijven hangen");
+  assert.strictEqual(api.geheugenEekhoorn(), "dankbaar", "de eekhoorn hoort te onthouden dat Tammi hielp");
+  // Het gevolg komt zichtbaar terug: als decor in de wereld én op een scherm.
+  assert.ok(SPEL.includes("function tekenGeheugen"), "het gevolg hoort als decor in de wereld te verschijnen");
+  assert.ok(SPEL.includes("geheugenRegels"), "het gevolg hoort op een scherm te staan");
+  assert.ok(EXTRA_BRON.includes("tammi.tweedeling"), "de keuze hoort bewaard te worden");
 });
 
