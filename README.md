@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.4.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.5.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -349,6 +349,29 @@ happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor drie
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
 
+## Wat is nieuw in 4.5.0 — vijf dieren met een eigen leven
+
+Vijf nieuwe dieren wonen nu écht in het bos. Elk heeft zijn eigen gedrag, getekend met
+paden (geen plaatjes), passend bij de sfeer en de ondergrond. Je leert ze kennen als je
+ze tegenkomt, en ze vullen het scherm **Dieren** met waar je ze zag en hoe vaak.
+
+* **De haas** zit altijd op dezelfde plek, bij een hoopje zand. Kom je in de buurt, dan
+  blijft hij zitten en kijkt even op; kom je te dichtbij, dan hupt hij een stukje weg en
+  blijft daar weer zitten. Zo ga je hem herkennen.
+* **De specht** tikt tegen een stam. Je **hoort** het getik al voordat je hem ziet, en het
+  wordt harder als je dichterbij komt. Kom je bij hem, dan stopt hij even en vliegt naar
+  een andere boom.
+* **Het vossenjong** houdt afstand en volgt je een tijdje als je rustig loopt. Ga je te
+  snel of te dichtbij, dan duikt hij weg. Hoe vaker je hem rustig laat volgen, hoe
+  dichterbij hij durft te komen (bewaard in de opslag, in stappen).
+* **De reiger** staat heel stil bij het water. Blijf jij zelf ook een paar seconden stil
+  staan in de buurt, dan zie je hem toeslaan en een vis vangen. Daarna staat hij weer stil.
+* **Het eendenfamilie** steekt het pad over, de kleintjes netjes achteraan in een rij.
+  Sta je in de weg, dan wachten ze tot je opzij gaat.
+
+De regels van deze dieren staan in `voortgang.js`, zodat de proeven ze zonder browser
+kunnen natrekken.
+
 ## Wat is nieuw in 4.4.0 — overzichten die je verhaal vertellen
 
 Vijf nieuwe schermen (achter *Meer*) die je geschiedenis op een rij zetten. Ze gebruiken
@@ -363,9 +386,10 @@ alleen wat je echt hebt meegemaakt; er wordt niets verzonnen.
   bladzijde met het getal, de datum en een korte zin. Wat nog niet gebeurd is, houdt een lege
   bladzijde met een hint.
 * **Dieren.** Alle dieren die echt in het spel zitten (Sven, Boris, de oude uil, Vlek, Mayra,
-  de boswachter, de das, de wolf, de vlinders, de mus en de kever), met waar je ze tegenkwam,
-  hoe vaak je ze zag en een weetje. Wat je nog niet gezien hebt, is een vage tekening met de
-  vraag waar hij woont. Blader per bladzijde van vier.
+  de boswachter, de das, de wolf, de vlinders, de mus, de kever én de vijf dieren met een eigen
+  leven: de haas, de specht, het vossenjong, de reiger en het eendenfamilie), met waar je ze
+  tegenkwam, hoe vaak je ze zag en een weetje. Wat je nog niet gezien hebt, is een vage tekening
+  met de vraag waar hij woont. Blader per bladzijde van vier.
 * **Wat mist er nog.** Per verzameling (kaartfragmenten, fossielen, vlinders, woordstempels,
   stenen, sterrenbeelden, veren, munten, eikels) zie je wat je al hebt en wat je nog mist, met
   de naam van wat je mist waar die bekend is. Bovenaan een totaalregel. Tik een verzameling

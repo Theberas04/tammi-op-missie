@@ -607,6 +607,13 @@
     meeloper: null,        // wie er naast Tammi meeloopt (de boswachter)
     meeloperTijd: 0,       // hoe lang de meeloper nog meegaat (seconden)
     knikker: null,         // Boris' glimmende knikker (zeldzaam, bij de beek)
+    // --- ronde 12: vijf dieren met een eigen leven (v4.5) ---
+    haas: null,            // de haas op zijn vaste plek bij het zandhoopje
+    specht: null,          // de specht die tikt voor je hem ziet
+    vos: null,             // het vossenjong dat je op afstand volgt
+    reiger: null,          // de reiger die stil bij het water op een vis wacht
+    eenden: null,          // het eendenfamilie dat het pad oversteekt
+    stil: 0,               // seconden dat Tammi stil blijft staan (voor de reiger)
     bewonerCursor: 0,      // welke bewoner in het bewoners-overzicht onder de hand ligt
     // --- ronde 10: de verzamelingen krijgen diepte (v4.2) ---
     infoKaart: null,       // het uitlegkaartje dat open staat { titel, tekst, kleur, soort, naam }
@@ -1210,6 +1217,35 @@
           worpen: 0, timer: tussen(rdas, 2.5, 5), richting: rdas() < 0.5 ? 1 : -1 };
       }
     }
+
+    // --- ronde 12: de vijf dieren met een eigen leven (v4.5) ---
+    // Ze zitten ELKE missie in het bos, elk op hun eigen plek, zodat je ze leert kennen.
+    // Hun "waar" is het hoofdstuk waarin je ze tegenkwam; dat vult het scherm 'Dieren'.
+    var dierWaar = HOOFDSTUKKEN[m.hoofdstuk] || "het bos";
+    // De haas zit altijd op dezelfde plek: bij een hoopje zand, linksonder in het bos.
+    T.haas = { x: Math.round(m.b * 0.30), y: Math.round(m.h * 0.74), hup: 0,
+      doelx: null, doely: null, kijk: 1, herkend: false, waar: dierWaar };
+    // De specht tikt tegen een stam aan de rand, ver van Tammi's start, zodat je hem
+    // hoort voor je hem ziet.
+    T.specht = { x: Math.round(m.b * 0.82), y: Math.round(m.h * 0.22), klop: 0.6,
+      vlucht: 0, rust: 0, doelx: null, doely: null, herkend: false, waar: dierWaar };
+    // Het vossenjong begint op afstand; volgt je rustig en durft na elke keer dichterbij.
+    var vosBeginStap = (window.TammiExtra && window.TammiExtra.vosStappen) ? window.TammiExtra.vosStappen() : 0;
+    T.vos = { x: Math.round(m.b * 0.16), y: Math.round(m.h * 0.30), staat: "volgt", timer: 0,
+      volgTijd: 0, stap: vosBeginStap, durf: 0, herkend: false, waar: dierWaar };
+    // De reiger staat heel stil bij het water. We leggen een plas onder hem.
+    T.reiger = { x: Math.round(m.b * 0.70), y: Math.round(m.h * 0.80), stil: 0, toe: 0,
+      herkend: false, waar: dierWaar };
+    // Het eendenfamilie steekt op een vaste plek het pad over, zodra je in de buurt komt.
+    (function () {
+      var epx = Math.round(m.b * 0.50), epy = Math.round(m.h * 0.42);
+      var vanX = epx - 120, naarX = epx + 120;
+      var jongen = [];
+      for (var je = 0; je < 4; je++) jongen.push({ x: vanX - (je + 1) * 15, y: epy });
+      T.eenden = { pad: epy, vanX: vanX, naarX: naarX, kop: { x: vanX, y: epy },
+        jongen: jongen, staat: "wacht", herkend: false, waar: dierWaar };
+    })();
+    T.stil = 0;
 
     // Regenboogbel: soms hangt er een bel in het bos (twintig seconden dubbele punten).
     T.bel = null;
@@ -2093,6 +2129,308 @@
     s.fillStyle = "#cfe6c3";
     s.beginPath(); s.arc(b.x - 3, b.y - 3 + zweef, 3, 0, 7); s.fill();
   }
+  // ---------------------------------------------------------------- vijf dieren met een eigen leven
+  // Ronde 12 (v4.5): een haas op zijn vaste plek, een specht die je hoort voor je hem
+  // ziet, een vossenjong dat je op afstand volgt, een reiger die op een vis wacht en
+  // een eendenfamilie dat het pad oversteekt. De regels staan in voortgang.js (REGELS),
+  // zodat een gewone proef ze kan natrekken zonder browser.
+  function regelsSpechtVolume(af) { return (REGELS && REGELS.spechtVolume) ? REGELS.spechtVolume(af) : Math.max(0, 1 - af / 640); }
+  function regelsHaasHupt(af) { return (REGELS && REGELS.haasHupt) ? REGELS.haasHupt(af) : af < 96; }
+  function regelsVosAfstand(g) { return (REGELS && REGELS.vosAfstand) ? REGELS.vosAfstand(g) : 290; }
+  function regelsReigerKlaar(sec) { return (REGELS && REGELS.reigerSlaatToe) ? REGELS.reigerSlaatToe(sec) : sec >= 3; }
+  function regelsEendenWachten(af) { return (REGELS && REGELS.eendenWachten) ? REGELS.eendenWachten(af) : af < 92; }
+
+  function dierenStap(dt) {
+    var t = T.tammi;
+    var X = window.TammiExtra || {};
+
+    // --- de haas: blijft zitten tot je te dichtbij komt, dan hupt hij een stukje weg ---
+    if (T.haas) {
+      var ha = T.haas;
+      var afh = afstand(t.x, t.y, ha.x, ha.y);
+      if (afh < 320) ha.kijk = (t.x >= ha.x) ? 1 : -1;
+      if (ha.hup > 0) {
+        ha.hup = Math.max(0, ha.hup - dt);
+        ha.x += (ha.doelx - ha.x) * Math.min(1, dt * 5);
+        ha.y += (ha.doely - ha.y) * Math.min(1, dt * 5);
+      } else if (regelsHaasHupt(afh)) {
+        var ddx = ha.x - t.x, ddy = ha.y - t.y;
+        var ll = Math.sqrt(ddx * ddx + ddy * ddy) || 1;
+        ha.doelx = Math.max(60, Math.min(T.wereld.b - 60, ha.x + ddx / ll * 130));
+        ha.doely = Math.max(60, Math.min(T.wereld.h - 60, ha.y + ddy / ll * 130));
+        ha.hup = 0.45;
+        klinkt("tik");
+      }
+      if (!ha.herkend && afh < 250) {
+        ha.herkend = true;
+        if (X.markeerDier) X.markeerDier("haas", ha.waar);
+      }
+    }
+
+    // --- de specht: tikt harder als je dichterbij komt; zie je hem, dan vliegt hij weg ---
+    if (T.specht) {
+      var sp = T.specht;
+      var afs = afstand(t.x, t.y, sp.x, sp.y);
+      if (sp.vlucht > 0) {
+        sp.vlucht = Math.max(0, sp.vlucht - dt);
+        sp.x += (sp.doelx - sp.x) * Math.min(1, dt * 3);
+        sp.y += (sp.doely - sp.y) * Math.min(1, dt * 3);
+        if (sp.vlucht <= 0) sp.rust = 3;
+      } else {
+        if (sp.rust > 0) sp.rust = Math.max(0, sp.rust - dt);
+        sp.klop -= dt;
+        if (sp.klop <= 0) {
+          sp.klop = 0.85;
+          var vols = regelsSpechtVolume(afs);
+          if (GELUID && GELUID.spechtKlop) GELUID.spechtKlop(vols);
+          else if (vols > 0.3) klinkt("tik");
+        }
+        // Hij is in beeld: stop even en vlieg naar een andere boom, maar niet naar Tammi toe.
+        if (afs < 330) {
+          if (!sp.herkend) { sp.herkend = true; if (X.markeerDier) X.markeerDier("specht", sp.waar); }
+          if (sp.rust <= 0) {
+            var rsp = rnd(1000 + T.mi * 811 + Math.floor(sp.x) + Math.floor(sp.y));
+            var nx2 = tussen(rsp, 90, T.wereld.b - 90), ny2 = tussen(rsp, 90, T.wereld.h - 90);
+            if (afstand(t.x, t.y, nx2, ny2) < 300) {
+              nx2 = Math.max(90, Math.min(T.wereld.b - 90, t.x + (nx2 < t.x ? -280 : 280)));
+            }
+            sp.doelx = nx2; sp.doely = ny2; sp.vlucht = 1.2;
+          }
+        }
+      }
+    }
+
+    // --- het vossenjong: volgt je rustig en durft na elke keer dichterbij te komen ---
+    if (T.vos) {
+      var vo = T.vos;
+      vo.durf = regelsVosAfstand(vo.stap);
+      var afv = afstand(t.x, t.y, vo.x, vo.y);
+      var rustig = (t.vaart > 0.1 && t.vaart <= 250 && !t.snuffel);
+      if (vo.staat === "duikt") {
+        vo.timer -= dt;
+        var dvx = vo.x - t.x, dvy = vo.y - t.y, dv = Math.sqrt(dvx * dvx + dvy * dvy) || 1;
+        vo.x = Math.max(50, Math.min(T.wereld.b - 50, vo.x + dvx / dv * 150 * dt));
+        vo.y = Math.max(50, Math.min(T.wereld.h - 50, vo.y + dvy / dv * 150 * dt));
+        vo.volgTijd = Math.max(0, vo.volgTijd - dt);
+        if (vo.timer <= 0) vo.staat = "volgt";
+      } else if (!rustig) {
+        // Tammi staat stil of gaat te snel: hij blijft waar hij is, duikt weg als je naast hem staat.
+        vo.volgTijd = Math.max(0, vo.volgTijd - dt);
+        if (afv < vo.durf - 40) { vo.staat = "duikt"; vo.timer = 1.5; }
+      } else if (afv < vo.durf - 40) {
+        vo.staat = "duikt"; vo.timer = 1.5;
+      } else {
+        // Hij loopt mee op zijn durf-afstand, achter Tammi.
+        var vhoek = Math.atan2(vo.y - t.y, vo.x - t.x);
+        var goalx = t.x + Math.cos(vhoek) * vo.durf;
+        var goaly = t.y + Math.sin(vhoek) * vo.durf;
+        var vsp = 3.2 * dt * (afv > vo.durf ? 1.0 : 0.55);
+        vo.x += (goalx - vo.x) * Math.min(1, vsp);
+        vo.y += (goaly - vo.y) * Math.min(1, vsp);
+        vo.volgTijd += dt;
+        if (!vo.herkend) { vo.herkend = true; if (X.markeerDier) X.markeerDier("vossenjong", vo.waar); }
+        if (vo.volgTijd >= 6) {
+          vo.volgTijd = 0;
+          if (X.vosStapOmhoog) X.vosStapOmhoog();
+          vo.stap = (X.vosStappen) ? X.vosStappen() : vo.stap;
+        }
+      }
+    }
+
+    // --- de reiger: staat stil; blijf jij ook stil, dan slaat hij toe en vangt een vis ---
+    if (T.reiger) {
+      var re = T.reiger;
+      var afr = afstand(t.x, t.y, re.x, re.y);
+      if (re.toe > 0) {
+        re.toe = Math.max(0, re.toe - dt);
+      } else if (afr < 220 && regelsReigerKlaar(T.stil)) {
+        re.toe = 1.3;
+        T.stil = 0;
+        klinkt("vondst");
+        if (GELUID && GELUID.stap) GELUID.stap("water");
+        if (X.markeerDier) X.markeerDier("reiger", re.waar);
+        for (var rvo = 0; rvo < 12; rvo++) {
+          var rva = rvo / 12 * Math.PI * 2;
+          T.vonken.push({ x: re.x, y: re.y - 8,
+            vx: Math.cos(rva) * tussen(Math.random, 30, 90),
+            vy: Math.sin(rva) * tussen(Math.random, 30, 80) - 20,
+            r: tussen(Math.random, 1.4, 2.6), kleur: "#bfe6f2", leven: 1 });
+        }
+      }
+    }
+
+    // --- het eendenfamilie: steekt het pad over en wacht tot je opzij gaat ---
+    if (T.eenden) {
+      var ee2 = T.eenden;
+      var emid = (ee2.vanX + ee2.naarX) / 2;
+      if (ee2.staat === "wacht") {
+        if (afstand(t.x, t.y, emid, ee2.pad) < 340) ee2.staat = "steekt";
+      }
+      if (ee2.staat === "steekt") {
+        var leid = ee2.kop;
+        // Sta je in de weg, dan wachten ze tot je opzij gaat.
+        if (!regelsEendenWachten(afstand(t.x, t.y, leid.x, leid.y))) {
+          leid.x += 26 * dt;
+        }
+        var vorige = leid;
+        for (var jj = 0; jj < ee2.jongen.length; jj++) {
+          var jo = ee2.jongen[jj];
+          var doelX = vorige.x - 15;
+          jo.x += (doelX - jo.x) * Math.min(1, dt * 6);
+          jo.y = ee2.pad;
+          vorige = jo;
+        }
+        if (!ee2.herkend && afstand(t.x, t.y, leid.x, ee2.pad) < 300) {
+          ee2.herkend = true;
+          if (X.markeerDier) X.markeerDier("eenden", ee2.waar);
+        }
+        if (leid.x >= ee2.naarX + 140) ee2.staat = "klaar";
+      }
+    }
+  }
+
+  // De vijf dieren tekenen, elk met paden in de stijl van het spel.
+  function dierenTeken() {
+    if (T.reiger) tekenReiger(T.reiger);
+    if (T.eenden && T.eenden.staat !== "klaar") tekenEenden(T.eenden);
+    if (T.haas) tekenHaas(T.haas);
+    if (T.vos) tekenVos(T.vos);
+    if (T.specht) tekenSpecht(T.specht);
+  }
+
+  function tekenHaas(h) {
+    s.save(); s.translate(h.x, h.y);
+    // zandhoopje waar de haas altijd zit
+    s.fillStyle = "#d8c48e";
+    s.beginPath(); s.ellipse(20, 4, 20, 8, 0, 0, 7); s.fill();
+    s.fillStyle = "#c8b076";
+    s.beginPath(); s.ellipse(24, 2, 11, 5, 0, 0, 7); s.fill();
+    var omhoog = (h.hup > 0) ? Math.abs(Math.sin((0.45 - h.hup) * 14)) * 12 : 0;
+    s.fillStyle = "rgba(30,50,20,0.2)";
+    s.beginPath(); s.ellipse(0, 4, 15, 5, 0, 0, 7); s.fill();
+    s.translate(0, -omhoog);
+    var vacht = "#bea983";
+    s.fillStyle = vacht;
+    s.beginPath(); s.ellipse(0, -8, 13, 9, 0, 0, 7); s.fill();          // lijf
+    var kx = h.kijk * 9;
+    s.beginPath(); s.arc(kx, -18, 7, 0, 7); s.fill();                    // kop
+    s.beginPath(); s.ellipse(kx - 3, -26, 2.6, 7, -0.15, 0, 7); s.fill(); // oor links
+    s.beginPath(); s.ellipse(kx + 3, -26, 2.6, 7, 0.15, 0, 7); s.fill();  // oor rechts
+    s.fillStyle = "#3a2c18"; s.beginPath(); s.arc(kx + h.kijk * 2, -19, 1.5, 0, 7); s.fill();
+    s.fillStyle = "#efe7d4"; s.beginPath(); s.arc(-12, -6, 4, 0, 7); s.fill(); // pluimstaart
+    s.restore();
+  }
+
+  function tekenSpecht(sp) {
+    s.save(); s.translate(sp.x, sp.y);
+    s.fillStyle = "rgba(30,50,20,0.2)";
+    s.beginPath(); s.ellipse(0, 4, 12, 5, 0, 0, 7); s.fill();
+    // de stam waartegen hij tikt
+    s.fillStyle = "#5a4226"; s.fillRect(-6, -74, 12, 74);
+    s.fillStyle = "#46341e"; s.fillRect(-6, -74, 4, 74);
+    var tik = (sp.vlucht <= 0 && sp.klop < 0.2) ? 2 : 0;
+    // de vogel
+    s.fillStyle = "#2c2c30";
+    s.beginPath(); s.ellipse(7 + tik, -30, 6, 11, 0, 0, 7); s.fill();     // lijf
+    s.beginPath(); s.arc(10 + tik, -42, 5, 0, 7); s.fill();               // kop
+    s.fillStyle = "#c0392b";
+    s.beginPath(); s.arc(10 + tik, -45, 4, Math.PI, Math.PI * 2); s.fill(); // rode kruin
+    s.fillStyle = "#f2ede2";
+    s.beginPath(); s.ellipse(8 + tik, -26, 4, 7, 0, 0, 7); s.fill();      // witte buik
+    s.fillStyle = "#e0a83c";
+    s.beginPath(); s.moveTo(14 + tik, -42); s.lineTo(19 + tik, -41); s.lineTo(14 + tik, -40); s.closePath(); s.fill();
+    s.fillStyle = "#241a10"; s.beginPath(); s.arc(12 + tik, -43, 1.2, 0, 7); s.fill();
+    s.restore();
+  }
+
+  function tekenVos(vo) {
+    s.save(); s.translate(vo.x, vo.y);
+    s.fillStyle = "rgba(30,50,20,0.18)";
+    s.beginPath(); s.ellipse(0, 4, 14, 5, 0, 0, 7); s.fill();
+    var vacht = "#cf6f2c";
+    s.fillStyle = vacht;
+    s.beginPath(); s.ellipse(0, -7, 13, 8, 0, 0, 7); s.fill();           // lijf
+    s.beginPath(); s.arc(10, -14, 7, 0, 7); s.fill();                    // kop
+    s.beginPath(); s.moveTo(6, -19); s.lineTo(5, -26); s.lineTo(10, -20); s.closePath(); s.fill();
+    s.beginPath(); s.moveTo(12, -20); s.lineTo(13, -27); s.lineTo(16, -20); s.closePath(); s.fill();
+    s.fillStyle = "#f2e6d6";
+    s.beginPath(); s.arc(15, -13, 3, 0, 7); s.fill();                    // witte snuitpunt
+    s.beginPath(); s.ellipse(2, -2, 7, 4, 0, 0, 7); s.fill();            // witte borst
+    // staart met witte punt
+    s.fillStyle = vacht;
+    s.beginPath(); s.moveTo(-12, -9); s.quadraticCurveTo(-23, -17, -20, -3);
+    s.quadraticCurveTo(-16, -5, -12, -5); s.closePath(); s.fill();
+    s.fillStyle = "#f2e6d6"; s.beginPath(); s.arc(-20, -3, 3.2, 0, 7); s.fill();
+    s.fillStyle = "#241a10"; s.beginPath(); s.arc(12, -16, 1.3, 0, 7); s.fill();
+    s.restore();
+  }
+
+  function tekenReiger(re) {
+    s.save(); s.translate(re.x, re.y);
+    // de plas waar hij in staat
+    s.fillStyle = "rgba(86,146,174,0.55)";
+    s.beginPath(); s.ellipse(0, 6, 34, 11, 0, 0, 7); s.fill();
+    s.fillStyle = "rgba(158,206,224,0.4)";
+    s.beginPath(); s.ellipse(-7, 4, 16, 4, 0, 0, 7); s.fill();
+    var buk = (re.toe > 0) ? Math.sin((1.3 - re.toe) * 9) * 15 : 0;
+    var nek = -66 + buk;
+    // poten
+    s.strokeStyle = "#7a6a4a"; s.lineWidth = 2;
+    s.beginPath(); s.moveTo(-3, -6); s.lineTo(-4, 5); s.moveTo(4, -6); s.lineTo(5, 5); s.stroke();
+    // lijf
+    s.fillStyle = "#a7b2ba";
+    s.beginPath(); s.ellipse(0, -14, 12, 9, 0, 0, 7); s.fill();
+    // nek
+    s.strokeStyle = "#a7b2ba"; s.lineWidth = 5;
+    s.beginPath(); s.moveTo(4, -20); s.quadraticCurveTo(13, -40, 10, nek); s.stroke();
+    // kop
+    s.fillStyle = "#cbd4db";
+    s.beginPath(); s.ellipse(11, nek, 6, 5, 0, 0, 7); s.fill();
+    // kuif
+    s.fillStyle = "#2c2c30";
+    s.beginPath(); s.moveTo(8, nek - 3); s.lineTo(6, nek - 12); s.lineTo(11, nek - 5); s.closePath(); s.fill();
+    // snavel
+    s.fillStyle = "#e0a83c";
+    s.beginPath(); s.moveTo(16, nek + 1); s.lineTo(29, nek - 1); s.lineTo(16, nek + 2); s.closePath(); s.fill();
+    // de gevangen vis bij het toeslaan
+    if (re.toe > 0 && re.toe < 1.05) {
+      s.fillStyle = "#c7d64a";
+      s.beginPath(); s.ellipse(30, nek + 2, 7, 3.4, -0.3, 0, 7); s.fill();
+      s.fillStyle = "#a6b83c";
+      s.beginPath(); s.moveTo(36, nek + 2); s.lineTo(41, nek - 1); s.lineTo(41, nek + 5); s.closePath(); s.fill();
+      s.fillStyle = "#241a10"; s.beginPath(); s.arc(27, nek + 1, 1.1, 0, 7); s.fill();
+    }
+    s.restore();
+  }
+
+  function tekenEendVorm(x, y, maat, moeder) {
+    s.save(); s.translate(x, y); s.scale(maat, maat);
+    s.fillStyle = "rgba(30,50,20,0.16)";
+    s.beginPath(); s.ellipse(1, 3, 14, 4, 0, 0, 7); s.fill();
+    var lijf = moeder ? "#8a6b4a" : "#ffd94a";
+    s.fillStyle = lijf;
+    s.beginPath(); s.ellipse(0, -6, 13, 8, 0, 0, 7); s.fill();           // lijf
+    if (moeder) {
+      s.fillStyle = "#3c5a3a"; s.beginPath(); s.arc(11, -13, 6, 0, 7); s.fill();  // groene kop
+      s.fillStyle = "#f0e6d0"; s.beginPath(); s.arc(9, -11, 2, 0, 7); s.fill();   // witte halsring
+    } else {
+      s.fillStyle = lijf; s.beginPath(); s.arc(9, -13, 6, 0, 7); s.fill();
+    }
+    s.fillStyle = "#e8a13c";
+    s.beginPath(); s.moveTo(14, -13); s.lineTo(19, -12); s.lineTo(14, -11); s.closePath(); s.fill();
+    s.fillStyle = "#2a2018"; s.beginPath(); s.arc(11, -15, 1.2, 0, 7); s.fill();
+    s.fillStyle = lijf;
+    s.beginPath(); s.moveTo(-12, -9); s.lineTo(-18, -14); s.lineTo(-12, -5); s.closePath(); s.fill();
+    s.restore();
+  }
+
+  function tekenEenden(ee2) {
+    tekenEendVorm(ee2.kop.x, ee2.kop.y, 1, true);
+    for (var j = 0; j < ee2.jongen.length; j++) {
+      tekenEendVorm(ee2.jongen[j].x, ee2.jongen[j].y, 0.55, false);
+    }
+  }
+
   // De donkere das (rookbom-tegenstander).
   function tekenDas(d) {
     s.fillStyle = "rgba(25,45,20,0.22)";
@@ -2736,6 +3074,8 @@
     for (var bsv = 0; bsv < T.bessen.length; bsv++) tekenBes(T.bessen[bsv]);
     if (T.bel) tekenBel(T.bel);
     if (T.das) tekenDas(T.das);
+    // de vijf dieren met een eigen leven (v4.5)
+    dierenTeken();
 
     // paaseieren die nog niet geraapt zijn
     for (var eei = 0; eei < T.eieren.length; eei++) { if (!T.eieren[eei].op) tekenEiWereld(T.eieren[eei]); }
@@ -6695,6 +7035,12 @@
     else if (d.soort === "vlinder") { s.fillStyle = helder ? "#c06ab0" : "#aaa39a"; s.beginPath(); s.ellipse(-6, 0, 6, 8, -0.3, 0, 7); s.fill(); s.beginPath(); s.ellipse(6, 0, 6, 8, 0.3, 0, 7); s.fill(); s.strokeStyle = "#3a3a34"; s.lineWidth = 1.6; s.beginPath(); s.moveTo(0, -8); s.lineTo(0, 8); s.stroke(); }
     else if (d.soort === "vogel") { s.fillStyle = vacht; s.beginPath(); s.ellipse(0, 1, 8, 6, 0, 0, 7); s.fill(); s.beginPath(); s.arc(7, -3, 5, 0, 7); s.fill(); s.beginPath(); s.moveTo(9, -3); s.lineTo(13, -2); s.lineTo(9, -1); s.closePath(); s.fill(); }
     else if (d.soort === "kever") { s.fillStyle = helder ? "#3b2f1e" : "#8a8a82"; s.beginPath(); s.ellipse(0, 0, 6, 8, 0, 0, 7); s.fill(); s.beginPath(); s.arc(0, -9, 4, 0, 7); s.fill(); }
+    // De vijf dieren met een eigen leven (v4.5).
+    else if (d.soort === "haas") { s.fillStyle = helder ? "#bea983" : "#9a9a92"; s.beginPath(); s.ellipse(0, 3, 10, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(7, -3, 6, 0, 7); s.fill(); s.beginPath(); s.ellipse(4, -10, 2.4, 6, -0.1, 0, 7); s.fill(); s.beginPath(); s.ellipse(8, -10, 2.4, 6, 0.2, 0, 7); s.fill(); }
+    else if (d.soort === "specht") { s.fillStyle = helder ? "#2c2c30" : "#9a9a92"; s.beginPath(); s.ellipse(0, 2, 7, 10, 0, 0, 7); s.fill(); s.beginPath(); s.arc(3, -10, 5, 0, 7); s.fill(); s.fillStyle = helder ? "#c0392b" : "#b6b6ad"; s.beginPath(); s.arc(3, -13, 4, Math.PI, Math.PI * 2); s.fill(); }
+    else if (d.soort === "vossenjong") { s.fillStyle = helder ? "#cf6f2c" : "#9a9a92"; s.beginPath(); s.ellipse(0, 3, 11, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(8, -3, 6, 0, 7); s.fill(); s.beginPath(); s.moveTo(5, -8); s.lineTo(4, -14); s.lineTo(9, -9); s.closePath(); s.fill(); s.beginPath(); s.moveTo(10, -9); s.lineTo(11, -15); s.lineTo(14, -9); s.closePath(); s.fill(); }
+    else if (d.soort === "reiger") { s.fillStyle = helder ? "#a7b2ba" : "#9a9a92"; s.beginPath(); s.ellipse(0, 5, 9, 6, 0, 0, 7); s.fill(); s.beginPath(); s.ellipse(3, -8, 5, 8, 0.2, 0, 7); s.fill(); s.beginPath(); s.arc(5, -15, 4, 0, 7); s.fill(); s.fillStyle = helder ? "#e0a83c" : "#b6b6ad"; s.beginPath(); s.moveTo(8, -15); s.lineTo(16, -14); s.lineTo(8, -13); s.closePath(); s.fill(); }
+    else if (d.soort === "eend") { s.fillStyle = helder ? "#8a6b4a" : "#9a9a92"; s.beginPath(); s.ellipse(0, 3, 10, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(7, -5, 5, 0, 7); s.fill(); s.fillStyle = helder ? "#3c5a3a" : "#8a8a82"; s.beginPath(); s.arc(7, -6, 4, 0, 7); s.fill(); s.fillStyle = helder ? "#e8a13c" : "#b6b6ad"; s.beginPath(); s.moveTo(11, -4); s.lineTo(16, -3); s.lineTo(11, -2); s.closePath(); s.fill(); }
     else { s.fillStyle = vacht; s.beginPath(); s.arc(0, 0, 8, 0, 7); s.fill(); s.beginPath(); s.arc(0, -10, 5, 0, 7); s.fill(); }
     s.globalAlpha = 1;
     s.restore();
@@ -8054,6 +8400,11 @@
         if (das.worpen >= 3) T.das = null;
       }
     }
+
+    // Tammi stil? Voor de reiger telt hoe lang ze muisstil blijft staan.
+    if (t.vaart > 0.1) T.stil = 0; else T.stil = (T.stil || 0) + dt;
+    // De vijf dieren met een eigen leven (v4.5).
+    dierenStap(dt);
 
     // Natuur: bladeren dwarrelen, pluisjes zweven, kevers schieten weg, vogel vliegt.
     for (var bli = 0; bli < T.bladeren.length; bli++) {

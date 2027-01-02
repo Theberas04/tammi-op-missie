@@ -265,6 +265,24 @@
     return true;
   }
 
+  // ------------------------------------------------------------ het getik van de specht
+  // De specht tikt tegen een stam. Je hoort het voor je hem ziet, en het wordt harder
+  // als je dichterbij komt. Daarom krijgt deze klank een sterkte mee (0..1) in plaats
+  // van een vaste klank uit de tabel: het volume volgt de afstand.
+  function spechtKlop(sterkte) {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    var v = Math.max(0.02, Math.min(1, Number(sterkte) || 0));
+    var t0 = c.currentTime;
+    // een houten klop: een korte droge ruisstoot tegen de bast plus een lage toon
+    ruisStoot(c, t0, 0.045, 1500, "bandpass", 0.05 * v);
+    toon(c, 470, "square", 0.05 * v, t0, 0.05);
+    // de specht tikt vaak twee keer kort achter elkaar
+    toon(c, 340, "square", 0.04 * v, t0 + 0.085, 0.045);
+    return true;
+  }
+
   // ------------------------------------------------------------ baasmuziek
   // Elke baas heeft zijn eigen deuntje. Het is GEEN korte loop: de noten worden één
   // keer ingepland en bouwen op (van laag en traag naar hoog en snel), zodat het de
@@ -532,6 +550,8 @@
       // Voetstappen per ondergrond.
       stap: stap,
       stappen: function () { return Object.keys(STAPPEN); },
+      // Het getik van de specht, met een sterkte die de afstand volgt.
+      spechtKlop: spechtKlop,
       // Baasmuziek met een eigen deuntje per baas.
       startBaasMuziek: startBaasMuziek,
       stopBaasMuziek: stopBaasMuziek,

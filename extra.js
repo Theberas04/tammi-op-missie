@@ -2114,10 +2114,84 @@
   }
 
   // ---------------------------------------------------------------- alle dieren
+  // De vijf dieren met een eigen leven (haas, specht, vossenjong, reiger, eenden)
+  // houd je bij in de opslag: waar je ze tegenkwam en hoe vaak je ze zag. Dat leest
+  // het scherm 'Dieren' terug, zodat het zich vult met echte ontmoetingen.
+  var S_DIEREN = "tammi.dieren";
+  var S_VOS = "tammi.vos-stappen";
+  function dierenOntmoetingen() {
+    try {
+      var d = JSON.parse(localStorage.getItem(S_DIEREN) || "{}");
+      return (d && typeof d === "object") ? d : {};
+    } catch (e) { return {}; }
+  }
+  function dierOntmoeting(soort) {
+    var d = dierenOntmoetingen();
+    return d[soort] || null;
+  }
+  function markeerDier(soort, waar) {
+    try {
+      var d = dierenOntmoetingen();
+      var e = d[soort] || { keer: 0, waar: "" };
+      e.keer = (e.keer | 0) + 1;
+      if (waar) e.waar = String(waar);
+      d[soort] = e;
+      localStorage.setItem(S_DIEREN, JSON.stringify(d));
+      return true;
+    } catch (e) { return false; }
+  }
+  // Hoe vaak je het vossenjong al rustig liet volgen (0..4). Elke stap brengt hem
+  // dichterbij. Wordt in de opslag bewaard, zodat hij je blijft herkennen.
+  function vosStappen() {
+    try {
+      var n = parseInt(localStorage.getItem(S_VOS), 10);
+      return (isFinite(n) && n > 0) ? Math.min(4, n) : 0;
+    } catch (e) { return 0; }
+  }
+  function vosStapOmhoog() {
+    try {
+      var n = vosStappen();
+      if (n < 4) localStorage.setItem(S_VOS, String(n + 1));
+      return vosStappen();
+    } catch (e) { return 0; }
+  }
+
   // De dieren die echt in het spel voorkomen. Elke rij weet waar je hem tegenkwam
   // en hoe vaak je hem zag; dat leiden we af uit wat er al in de opslag staat
   // (missies, bazen, verhalen), nooit uit iets dat we verzinnen.
   var DIEREN = [
+    // --- de vijf dieren met een eigen leven (v4.5) ---
+    // Deze dieren houd je bij in de opslag: waar je ze tegenkwam en hoe vaak.
+    { naam: "De haas", soort: "haas",
+      woon: function () { var o = dierOntmoeting("haas"); return (o && o.waar) ? o.waar : "bij de zandhoop"; },
+      waar: function () { var o = dierOntmoeting("haas"); return (o && o.waar) ? o.waar : "bij de zandhoop"; },
+      weetje: "graaft geen hol; hij slaapt in een kuiltje in het gras, een 'leger'.",
+      ziet: function () { return !!dierOntmoeting("haas"); },
+      keer: function () { var o = dierOntmoeting("haas"); return o ? (o.keer | 0) : 0; } },
+    { naam: "De specht", soort: "specht",
+      woon: function () { var o = dierOntmoeting("specht"); return (o && o.waar) ? o.waar : "in een oude stam"; },
+      waar: function () { var o = dierOntmoeting("specht"); return (o && o.waar) ? o.waar : "in een oude stam"; },
+      weetje: "tikt wel tien keer per seconde tegen de bast en hoort de larve eronder bewegen.",
+      ziet: function () { return !!dierOntmoeting("specht"); },
+      keer: function () { var o = dierOntmoeting("specht"); return o ? (o.keer | 0) : 0; } },
+    { naam: "Het vossenjong", soort: "vossenjong",
+      woon: function () { var o = dierOntmoeting("vossenjong"); return (o && o.waar) ? o.waar : "in de burcht"; },
+      waar: function () { var o = dierOntmoeting("vossenjong"); return (o && o.waar) ? o.waar : "op het bospad"; },
+      weetje: "blijft het eerste jaar bij de burcht en leert jagen door zijn ouders na te doen.",
+      ziet: function () { return !!dierOntmoeting("vossenjong"); },
+      keer: function () { var o = dierOntmoeting("vossenjong"); return o ? (o.keer | 0) : 0; } },
+    { naam: "De reiger", soort: "reiger",
+      woon: function () { var o = dierOntmoeting("reiger"); return (o && o.waar) ? o.waar : "bij het water"; },
+      waar: function () { var o = dierOntmoeting("reiger"); return (o && o.waar) ? o.waar : "bij het water"; },
+      weetje: "staat soms een half uur roerloos in het water voor hij toeslaat.",
+      ziet: function () { return !!dierOntmoeting("reiger"); },
+      keer: function () { var o = dierOntmoeting("reiger"); return o ? (o.keer | 0) : 0; } },
+    { naam: "Het eendenfamilie", soort: "eend",
+      woon: function () { var o = dierOntmoeting("eenden"); return (o && o.waar) ? o.waar : "bij de plas"; },
+      waar: function () { var o = dierOntmoeting("eenden"); return (o && o.waar) ? o.waar : "op het pad"; },
+      weetje: "loopt in een rij omdat de moeder de weg weet en de kleintjes precies volgen.",
+      ziet: function () { return !!dierOntmoeting("eenden"); },
+      keer: function () { var o = dierOntmoeting("eenden"); return o ? (o.keer | 0) : 0; } },
     { naam: "Sven", soort: "eekhoorn", woon: "in de hoge eik",
       waar: "elke vijftiende missie",
       weetje: "verstopt duizenden eikels per jaar en vindt er maar een paar terug.",
@@ -2181,8 +2255,9 @@
       var gezien = false, keer = 0;
       try { gezien = !!d.ziet(st); } catch (e) { gezien = false; }
       try { keer = gezien ? (d.keer(st) | 0) : 0; } catch (e) { keer = 0; }
-      return { naam: d.naam, soort: d.soort, woon: d.woon, waar: d.waar, weetje: d.weetje,
-        gezien: gezien, keer: keer };
+      function veld(x) { try { return (typeof x === "function") ? x(st) : x; } catch (e) { return x; } }
+      return { naam: veld(d.naam), soort: veld(d.soort), woon: veld(d.woon), waar: veld(d.waar),
+        weetje: veld(d.weetje), gezien: gezien, keer: keer };
     });
   }
   function dierenGezien(s) {
@@ -2345,6 +2420,12 @@
     DIEREN: DIEREN,
     dieren: dieren,
     dierenGezien: dierenGezien,
+    // De vijf dieren met een eigen leven (v4.5): ontmoetingen in de opslag.
+    markeerDier: markeerDier,
+    dierOntmoeting: dierOntmoeting,
+    dierenOntmoetingen: dierenOntmoetingen,
+    vosStappen: vosStappen,
+    vosStapOmhoog: vosStapOmhoog,
     momenten: momenten,
     BRIEF_WACHT: BRIEF_WACHT,
     brieven: brieven,

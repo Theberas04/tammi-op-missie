@@ -2181,3 +2181,131 @@ test("de vijf overzichten zitten in spel.js en achter Meer", () => {
 
 
 
+
+
+// ---------------------------------------------------------------- ronde 12: vijf dieren met een eigen leven (v4.5)
+
+test("de haas blijft op zijn plek tot je te dichtbij komt en hupt dan weg", () => {
+  // Ver weg blijft hij rustig zitten.
+  assert.strictEqual(REGELS.haasHupt(300), false, "van ver hoort de haas te blijven zitten");
+  assert.strictEqual(REGELS.haasHupt(REGELS.HAAS_HUP + 1), false, "net buiten de hup-afstand blijft hij zitten");
+  // Kom je echt te dichtbij, dan hupt hij weg.
+  assert.strictEqual(REGELS.haasHupt(REGELS.HAAS_HUP - 1), true, "te dichtbij hoort een hup te geven");
+  assert.strictEqual(REGELS.haasHupt(0), true, "bovenop de haas hupt hij zeker weg");
+  // En het spel zet de haas echt op een vaste plek neer.
+  assert.ok(SPEL.includes("T.haas = {"), "spel.js hoort de haas neer te zetten");
+  assert.ok(SPEL.includes("function tekenHaas"), "spel.js hoort de haas te tekenen");
+  assert.ok(SPEL.includes("ha.x + ddx / ll * 130"), "de haas hupt een stukje weg van Tammi af");
+});
+
+test("het getik van de specht wordt harder als je dichterbij komt", () => {
+  const ver = REGELS.spechtVolume(600);
+  const midden = REGELS.spechtVolume(320);
+  const dichtbij = REGELS.spechtVolume(60);
+  assert.ok(ver < midden, `dichterbij hoort harder te klinken (${ver} < ${midden})`);
+  assert.ok(midden < dichtbij, `dichterbij hoort harder te klinken (${midden} < ${dichtbij})`);
+  assert.ok(dichtbij <= 1 && ver >= 0, "de sterkte hoort tussen 0 en 1 te blijven");
+  // Buiten de gehoorsafstand hoor je hem niet meer, er binnen wel.
+  assert.strictEqual(REGELS.spechtHoorbaar(REGELS.SPECHT_GEHOOR), false, "buiten de gehoorsafstand is het stil");
+  assert.strictEqual(REGELS.spechtHoorbaar(REGELS.SPECHT_GEHOOR - 1), true, "iets binnen de gehoorsafstand hoor je hem");
+  // En het spel vraagt de klank op met een sterkte die de afstand volgt.
+  const GELUID_BRON_2 = fs.readFileSync(path.join(WORTEL, "geluid.js"), "utf8");
+  assert.ok(GELUID_BRON_2.includes("function spechtKlop"), "geluid.js hoort het getik van de specht te kennen");
+  assert.ok(GELUID_BRON_2.includes("spechtKlop: spechtKlop"), "de klank hoort via de geluids-API beschikbaar te zijn");
+  assert.ok(SPEL.includes("spechtKlop(vols)"), "spel.js hoort het getik met de afstandssterkte af te spelen");
+  assert.ok(SPEL.includes("function tekenSpecht"), "spel.js hoort de specht te tekenen");
+});
+
+test("het vossenjong komt dichterbij als je hem vaker rustig laat volgen", () => {
+  // Elke stap brengt hem dichterbij, en nooit verder weg.
+  for (let n = 1; n <= REGELS.VOS_STAPPEN_MAX; n++) {
+    assert.ok(REGELS.vosAfstand(n) < REGELS.vosAfstand(n - 1),
+      `stap ${n} hoort dichterbij te zijn dan stap ${n - 1}`);
+  }
+  // Verder dan de laatste stap kan hij niet komen.
+  assert.strictEqual(REGELS.vosAfstand(99), REGELS.vosAfstand(REGELS.VOS_STAPPEN_MAX),
+    "er zit een maximum aan hoe dichtbij hij durft te komen");
+  assert.ok(REGELS.vosAfstand(REGELS.VOS_STAPPEN_MAX) < REGELS.vosAfstand(0) / 2 + 1,
+    "na alle stappen durft hij echt dichterbij te komen");
+  // Volgen gebeurt alleen als je rustig loopt en niet te dichtbij komt.
+  const durf = REGELS.vosAfstand(0);
+  assert.strictEqual(REGELS.vosVolgt(true, durf - 1, 0), true, "rustig op afstand: hij volgt");
+  assert.strictEqual(REGELS.vosVolgt(false, durf - 1, 0), false, "te snel of dichtbij: hij volgt niet");
+  assert.strictEqual(REGELS.vosVolgt(true, durf + 50, 0), false, "te ver weg volgt hij nog niet");
+  // De stappen worden bewaard in de opslag.
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  assert.strictEqual(api.vosStappen(), 0, "nog niets gevolgd: stap nul");
+  for (let k = 0; k < 3; k++) api.vosStapOmhoog();
+  assert.strictEqual(api.vosStappen(), 3, "elke keer rustig volgen telt een stap op");
+  for (let k = 0; k < 5; k++) api.vosStapOmhoog();
+  assert.strictEqual(api.vosStappen(), REGELS.VOS_STAPPEN_MAX, "meer dan het maximum kan niet");
+  assert.ok(winkel.has("tammi.vos-stappen"), "de stappen horen bewaard te worden");
+  assert.ok(SPEL.includes("function tekenVos"), "spel.js hoort het vossenjong te tekenen");
+});
+
+test("de reiger slaat toe nadat je een paar tellen stil bent blijven staan", () => {
+  assert.strictEqual(REGELS.reigerSlaatToe(0), false, "als je nog beweegt, slaat hij niet toe");
+  assert.strictEqual(REGELS.reigerSlaatToe(REGELS.REIGER_STIL - 1), false,
+    "net te kort stil horen nog geen toeslag te geven");
+  assert.strictEqual(REGELS.reigerSlaatToe(REGELS.REIGER_STIL), true,
+    "lang genoeg stil horen een toeslag te geven");
+  assert.strictEqual(REGELS.reigerSlaatToe(REGELS.REIGER_STIL + 5), true, "nog langer stil telt ook");
+  assert.ok(SPEL.includes("regelsReigerKlaar(T.stil)"), "spel.js hoort de stilte-teller te gebruiken");
+  assert.ok(SPEL.includes("T.stil = (T.stil || 0) + dt"), "spel.js hoort Tammi's stilte bij te houden");
+  assert.ok(SPEL.includes("function tekenReiger"), "spel.js hoort de reiger te tekenen");
+});
+
+test("de eenden wachten als je in de weg staat en steken anders het pad over", () => {
+  assert.strictEqual(REGELS.eendenWachten(0), true, "bovenop de eend wachten ze");
+  assert.strictEqual(REGELS.eendenWachten(REGELS.EEND_WACHT - 1), true, "in de weg wachten ze");
+  assert.strictEqual(REGELS.eendenWachten(REGELS.EEND_WACHT + 1), false, "opzij gelopen lopen ze door");
+  assert.strictEqual(REGELS.eendenWachten(500), false, "ver weg is er niets in de weg");
+  assert.ok(SPEL.includes("regelsEendenWachten(afstand(t.x, t.y, leid.x, leid.y))"),
+    "spel.js hoort de eenden te laten wachten als Tammi in de weg staat");
+  assert.ok(SPEL.includes("function tekenEenden"), "spel.js hoort het eendenfamilie te tekenen");
+  assert.ok(SPEL.includes("function tekenEendVorm"), "de eenden horen met paden getekend te worden, ook de kleintjes");
+});
+
+test("het scherm Dieren vult zich met de vijf nieuwe dieren en waar je ze zag", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  const soorten = api.DIEREN.map((d) => d.soort);
+  for (const soort of ["haas", "specht", "vossenjong", "reiger", "eend"]) {
+    assert.ok(soorten.includes(soort), `de dierenlijst hoort ${soort} te bevatten`);
+  }
+  // Nog niets gezien: ze staan er wel, maar grijs.
+  let lijst = api.dieren({});
+  assert.strictEqual(lijst.filter((d) => d.gezien).length, 0, "zonder ontmoeting is nog niets gezien");
+  // Na een ontmoeting weet het scherm waar en hoe vaak.
+  api.markeerDier("haas", "Het mosbos");
+  api.markeerDier("haas", "Het mosbos");
+  api.markeerDier("reiger", "De einder");
+  lijst = api.dieren({});
+  const haas = lijst.find((d) => d.soort === "haas");
+  assert.ok(haas.gezien, "de haas hoort gezien te zijn");
+  assert.strictEqual(haas.keer, 2, "de haas hoort twee keer gezien te zijn");
+  assert.strictEqual(haas.waar, "Het mosbos", "waar je de haas zag hoort bewaard te zijn");
+  const reiger = lijst.find((d) => d.soort === "reiger");
+  assert.ok(reiger.gezien && reiger.keer === 1, "de reiger hoort een keer gezien te zijn");
+  assert.strictEqual(reiger.waar, "De einder", "waar je de reiger zag hoort bewaard te zijn");
+  // De ontmoetingen worden bewaard in de opslag (niet verzonnen).
+  assert.ok(winkel.has("tammi.dieren"), "de ontmoetingen horen bewaard te worden");
+  // Elk nieuw dier heeft een portrettekening in het tekenblok.
+  for (const soort of ["haas", "specht", "vossenjong", "reiger", "eend"]) {
+    assert.ok(SPEL.includes('d.soort === "' + soort + '"'),
+      `spel.js mist het portret voor ${soort}`);
+  }
+});
+
+test("de vijf dieren leven mee in de wereld (opzet, gedrag en tekenen)", () => {
+  for (const veld of ["T.haas = {", "T.specht = {", "T.vos = {", "T.reiger = {", "T.eenden = {"]) {
+    assert.ok(SPEL.includes(veld), `spel.js hoort ${veld} in maakMissie te zetten`);
+  }
+  assert.ok(SPEL.includes("function dierenStap"), "spel.js hoort het gedrag in dierenStap te zetten");
+  assert.ok(SPEL.includes("function dierenTeken"), "spel.js hoort de dieren in de wereld te tekenen");
+  assert.ok(SPEL.includes("dierenStap(dt)"), "de dieren horen elke stap bijgewerkt te worden");
+  assert.ok(SPEL.includes("dierenTeken();"), "de dieren horen in de tekenlus te staan");
+  // Het scherm Dieren blijft werken en de nieuwe dieren komen er echt in voor.
+  assert.ok(SPEL.includes("tekenDierPortret"), "de dierenportretten horen te blijven bestaan");
+});

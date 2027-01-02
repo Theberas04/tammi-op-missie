@@ -119,6 +119,14 @@ SCHERMEN = [
     ("48-brief-leeg", "brief", "briefleeg"),
     ("49-brief-vol", "brief", "briefvol"),
     ("49b-brief-lezen", "brief", "brieflees"),
+    # Ronde 12: de vijf dieren met een eigen leven (v4.5).
+    ("50-haas", "spelen", "haaswereld"),
+    ("51-specht", "spelen", "spechtwereld"),
+    ("52-vossenjong", "spelen", "voswereld"),
+    ("53-reiger", "spelen", "reigerwereld"),
+    ("54-eenden", "spelen", "eendenwereld"),
+    ("55-dieren-vijf", "dieren", "dierenvijf"),
+    ("56-dieren-vijf2", "dieren", "dierenvijf2"),
     # Helemaal als laatste: het instellingenpaneel (dat blijft anders openstaan).
     ("22-instellingen", "start", "instellingen"),
     ("23-instellingen-onder", "start", "instellingenonder"),
@@ -320,6 +328,27 @@ ZET = {
     "brieflees": ("var E=window.TammiExtra; var D=86400000; var N=Date.now();"
                " E.schrijfBrief('Lieve ik van later, hoop dat je veel schatten vond en nog vaak lachte bij de grote eik.', 30, N-31*D);"
                " T.stand='brief'; T.briefLees=0;"),
+    # Ronde 12: de vijf dieren met een eigen leven (v4.5). Tammi wordt bij het dier
+    # gezet zodat het in beeld komt (de camera volgt Tammi).
+    "haaswereld": ("window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.tammi.x=T.haas.x-70; T.tammi.y=T.haas.y+95;"),
+    "spechtwereld": ("window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.specht.rust=99; T.tammi.x=T.specht.x-60; T.tammi.y=T.specht.y+120;"),
+    "voswereld": ("window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5;"
+               " T.vos.stap=3; T.vos.x=T.tammi.x+150; T.vos.y=T.tammi.y+30;"),
+    "reigerwereld": ("window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.reiger.toe=1.25; T.tammi.x=T.reiger.x-30; T.tammi.y=T.reiger.y+90;"),
+    "eendenwereld": ("window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false;"
+               " T.eenden.staat='steekt'; T.eenden.kop.x=(T.eenden.vanX+T.eenden.naarX)/2;"
+               " for (var i=0;i<T.eenden.jongen.length;i++) T.eenden.jongen[i].x=T.eenden.kop.x-(i+1)*15;"
+               " T.tammi.x=T.eenden.kop.x-130; T.tammi.y=T.eenden.pad;"),
+    "dierenvijf": ("T.briefLees=null; var E=window.TammiExtra;"
+               " E.markeerDier('haas','Het mosbos'); E.markeerDier('haas','Het mosbos');"
+               " E.markeerDier('specht','Het mosbos'); E.markeerDier('vossenjong','Het mosbos');"
+               " E.markeerDier('reiger','De beek'); E.markeerDier('eenden','Het mosbos');"
+               " T.stand='dieren'; T.dierenPagina=0;"),
+    "dierenvijf2": ("T.briefLees=null; T.stand='dieren'; T.dierenPagina=1;"),
     "instellingen": ("T.stand='start';"
                " try { var p=document.getElementById('inst-paneel'); if(p){ p.classList.remove('verborgen'); } } catch(e) {}"),
     "instellingenonder": ("T.stand='start';"

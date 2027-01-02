@@ -256,7 +256,74 @@
     return dubbel ? uit * 2 : uit;
   }
 
+  // ---------------------------------------------------------------- de dieren met een leven
+  // Vijf dieren met een eigen leven in het bos: de haas blijft op zijn plek, de specht
+  // tikt in de verte, het vossenjong volgt je voorzichtig, de reiger wacht bij het water
+  // op een vis en het eendenfamilie steekt het pad over. Hier staan alleen de regels
+  // (geen opslag), zodat een gewone proef ze kan natrekken zonder browser.
+
+  // Specht: hoe ver je zijn getik nog hoort en hoe hard het dan klinkt (0..1). Hoe
+  // dichterbij, hoe harder; buiten de gehoorsafstand is het stil.
+  var SPECHT_GEHOOR = 640;
+  function spechtVolume(afstand) {
+    var af = (typeof afstand === "number" && afstand >= 0) ? afstand : SPECHT_GEHOOR;
+    if (af >= SPECHT_GEHOOR) return 0;
+    var v = 1 - af / SPECHT_GEHOOR;
+    return Math.max(0.05, Math.round(v * 1000) / 1000);
+  }
+  function spechtHoorbaar(afstand) { return spechtVolume(afstand) > 0; }
+
+  // Haas: blijft zitten tot je echt te dichtbij komt; dan hupt hij een stukje weg en
+  // blijft vervolgens weer op zijn nieuwe plek zitten. HAAS_HUP is de hup-afstand.
+  var HAAS_HUP = 96;
+  function haasHupt(afstand) {
+    var af = (typeof afstand === "number") ? afstand : 1e9;
+    return af < HAAS_HUP;
+  }
+
+  // Vossenjong: hoe dichterbij hij durft te komen hangt af van hoe vaak je hem rustig
+  // liet volgen. Elke stap (0..4) brengt hem dichterbij.
+  var VOS_AFSTAND = [290, 245, 200, 160, 125];
+  function vosTrap(gevolgd) {
+    return Math.max(0, Math.min(VOS_AFSTAND.length - 1, gevolgd | 0));
+  }
+  function vosAfstand(gevolgd) { return VOS_AFSTAND[vosTrap(gevolgd)]; }
+  function vosVolgt(rustig, afstand, gevolgd) {
+    if (!rustig) return false;
+    var af = (typeof afstand === "number") ? afstand : 1e9;
+    return af <= vosAfstand(gevolgd);
+  }
+  var VOS_STAPPEN_MAX = VOS_AFSTAND.length - 1;
+
+  // Reiger: slaat toe als je een paar tellen muisstil bent blijven staan in de buurt.
+  var REIGER_STIL = 3;
+  function reigerSlaatToe(stilSeconden) {
+    var n = (typeof stilSeconden === "number" && stilSeconden >= 0) ? Math.floor(stilSeconden) : 0;
+    return n >= REIGER_STIL;
+  }
+
+  // Eenden: het eendenfamilie steekt het pad over. Sta je in de weg, dan wachten ze.
+  var EEND_WACHT = 92;
+  function eendenWachten(afstand) {
+    var af = (typeof afstand === "number") ? afstand : 1e9;
+    return af < EEND_WACHT;
+  }
+
   var regels = {
+    SPECHT_GEHOOR: SPECHT_GEHOOR,
+    spechtVolume: spechtVolume,
+    spechtHoorbaar: spechtHoorbaar,
+    HAAS_HUP: HAAS_HUP,
+    haasHupt: haasHupt,
+    VOS_AFSTAND: VOS_AFSTAND,
+    VOS_STAPPEN_MAX: VOS_STAPPEN_MAX,
+    vosTrap: vosTrap,
+    vosAfstand: vosAfstand,
+    vosVolgt: vosVolgt,
+    REIGER_STIL: REIGER_STIL,
+    reigerSlaatToe: reigerSlaatToe,
+    EEND_WACHT: EEND_WACHT,
+    eendenWachten: eendenWachten,
     open: open,
     haalOmhoog: haalOmhoog,
     gehaaldInHoofdstuk: gehaaldInHoofdstuk,
