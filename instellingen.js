@@ -36,6 +36,18 @@
   }
   function nachtAuto() { return leesB(S.NACHT_AUTO, true); }
 
+  // --------------------------------------------------- brillen (vier soorten)
+  // "geen" toont niets; de andere drie tekenen een andere bril en geven het beeld
+  // een eigen tintje. De keuze wordt als tekst bewaard.
+  var BRILLEN = ["geen", "zonnebril", "leesbril", "gekleurde"];
+  function brilSoort() {
+    var w = lees(S.BRIL, "geen");
+    if (BRILLEN.indexOf(w) >= 0) return w;
+    // Oude opslag: bril was een schakelaar ("1"/"0"/"true"/"false").
+    if (w === "1" || w === "true") return "leesbril";
+    return "geen";
+  }
+
   // --------------------------------------------------- verjaardagscontrole
   function isJaardag(opgeslagen) {
     if (!opgeslagen || opgeslagen.length !== 5) return false;
@@ -72,8 +84,19 @@
     zetLinks: function (b) { schrijf(S.LINKS, b ? "1" : "0"); },
     timer:    function ()  { return leesB(S.TIMER, true); },
     zetTimer: function (b) { schrijf(S.TIMER, b ? "1" : "0"); },
-    bril:    function ()  { return leesB(S.BRIL, false); },
-    zetBril: function (b) { schrijf(S.BRIL, b ? "1" : "0"); },
+    bril:       function ()  { return brilSoort() !== "geen"; },
+    brilSoort:  brilSoort,
+    brillen:    function ()  { return BRILLEN.slice(); },
+    zetBrilSoort: function (w) { schrijf(S.BRIL, BRILLEN.indexOf(w) >= 0 ? w : "geen"); },
+    zetBril:    function (b) { schrijf(S.BRIL, b ? "leesbril" : "geen"); },
+    // Tint van de gloed/het beeld per bril (rgba-string of null).
+    brilTint:   function ()  {
+      var w = brilSoort();
+      if (w === "zonnebril") return "rgba(255,214,120,0.10)";
+      if (w === "leesbril") return "rgba(180,220,255,0.06)";
+      if (w === "gekleurde") return "rgba(200,120,220,0.10)";
+      return null;
+    },
     spiegel:    function ()  { return leesB(S.SPIEGEL, false); },
     zetSpiegel: function (b) { schrijf(S.SPIEGEL, b ? "1" : "0"); },
     kompas:    function ()  { return leesB(S.KOMPAS, true); },

@@ -17,6 +17,9 @@
     { naam: "schaduw", titel: "Schaduw", prijs: 200, kleur: "70,80,92", sterkte: 0.45 },
     { naam: "bos", titel: "Bosgroen", prijs: 320, kleur: "108,190,110", sterkte: 0.40 },
     { naam: "zonsondergang", titel: "Zonsondergang", prijs: 500, kleur: "255,142,92", sterkte: 0.42 },
+    // De boswachterspet is een accessoire: geen kleurlaag over het bont, maar een
+    // groene pet die bovenop Tammi's kop wordt getekend (zie tekenTammi in spel.js).
+    { naam: "pet", titel: "Boswachterspet", prijs: 600, kleur: "60,110,50", sterkte: 0, hoed: true },
     { naam: "sterrenvacht", titel: "Sterrenvacht", prijs: -1, kleur: "150,205,255", sterkte: 0.62 },
     // De verjaardagsvacht heeft eigen sprites (met het feesthoedje) en is niet te
     // kopen: alleen via de actiecode TAMMI-JARIG te krijgen. verborgen:true zorgt
@@ -30,7 +33,13 @@
   var SPULLEN = [
     { naam: "bot", titel: "Bot", prijs: 30, uitleg: "+30 seconden" },
     { naam: "kaars", titel: "Geurkaars", prijs: 40, uitleg: "schatten lichten op" },
-    { naam: "schop", titel: "Schop", prijs: 25, uitleg: "graaft dubbel zo snel" }
+    { naam: "schop", titel: "Schop", prijs: 25, uitleg: "graaft dubbel zo snel" },
+    // Uitrusting die passief werkt zolang je hem in je zak hebt.
+    { naam: "regenpakje", titel: "Regenpakje", prijs: 350, uitleg: "20% sneller in de regen", passief: true },
+    { naam: "zwemvest", titel: "Zwemvest", prijs: 400, uitleg: "geen last van zwaar terrein", passief: true },
+    { naam: "sneeuwtasje", titel: "Sneeuwtasje", prijs: 300, uitleg: "meer sporen in de sneeuw", passief: true },
+    { naam: "spoorhond", titel: "Spoorhond", prijs: 800, uitleg: "de geur reikt 40% verder", passief: true },
+    { naam: "zaklamp", titel: "Zaklamp", prijs: 500, uitleg: "licht brandt langer", passief: true }
   ];
 
   // Zoveel spullen mag je tegelijk in je zak hebben.

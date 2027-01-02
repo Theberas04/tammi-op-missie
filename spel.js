@@ -165,6 +165,11 @@
     s.fillStyle = kleur; s.fillText(t, x, y);
   }
   function afstand(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
+  // Hoe ver de geur draagt als Tammi snuffelt. De spoorhond-vaardigheid rekt dat op
+  // met veertig procent (420 -> 590).
+  function geurReikwijdte() {
+    return (T.voorraad && (T.voorraad.spoorhond | 0) > 0) ? 590 : 420;
+  }
 
   // ---------------------------------------------------------------- missies
   // 2000 missies in 50 hoofdstukken van 40. Elk hoofdstuk begint rustig en wordt
@@ -301,6 +306,10 @@
   function themaNu() {
     return themaVan(MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0);
   }
+  // Zwaar terrein vertraagt Tammi, behalve met het zwemvest in haar zak.
+  function zwaarNu() {
+    return T.zwaarTerrein && !((T.voorraad && (T.voorraad.zwemvest | 0) > 0));
+  }
   // Sterren en beste score per missie komen van de schil.
   function sterrenVan(i) {
     if (!VOORTGANG || !VOORTGANG.sterrenVan) return 0;
@@ -361,6 +370,13 @@
     wind: { richting: 0, timer: 180 },  // wisselende wind (elke 3 minuten)
     grot: null,            // geheime grot tegel (elke 10e missie)
     grotOpen: false,       // grot al geopend deze missie
+    ruine: null,           // vergeten ruïne (elke 30e missie)
+    ruineOpen: false,      // ruïne al geopend deze missie
+    munt: null,            // geheime munt (zeldzaam, ~1 op 12 missies)
+    eikel: null,           // mysterieuze eikel (zeldzaam, ~1 op 15 missies)
+    vlinders: [],          // vlinders in deze missie (~1 op 8 missies)
+    kaartOpen: false,      // de vergrote kaart staat open tijdens het spelen
+    eikelSterBonus: 0,     // +1 ster als je de eikel opraapte
     dialoogActief: false,  // dialoogkeuze bij elke 50e missie (missies 50, 100, ...)
     dialoogKeuze: null,    // 'snel' of 'verken'
     dialoogSterBonus: 0,   // extra ster door dialoogkeuze 'verken'
@@ -423,6 +439,12 @@
     if (T.stand === "schattenboek") {
       if (k === "escape" || k === "backspace") { T.stand = "stats"; return; }
     }
+    if (T.stand === "kaart" || T.stand === "sterrenkaart" || T.stand === "agenda" || T.stand === "bieb") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+    }
+    if (T.stand === "fossielen" || T.stand === "vlinders") {
+      if (k === "escape" || k === "backspace") { T.stand = "stats"; return; }
+    }
     if (T.stand === "intro") {
       if (k === "escape" || k === "backspace" || k === "enter" || e.key === " ") { T.stand = "missies"; return; }
     }
@@ -432,6 +454,7 @@
       var nummer = parseInt(k, 10) - 1;
       if (knopjes[nummer]) { gebruikSpul(knopjes[nummer].naam); return; }
     }
+    if (T.stand === "spelen" && k === "m") { T.kaartOpen = !T.kaartOpen; return; }
     if (e.key === " " || e.key === "Enter") {
       if (T.stand === "start") { openHoofdstuk(T.cursor); return; }
       if (T.stand === "missies") { kiesMissie(T.cursor); return; }
@@ -644,6 +667,70 @@
       if (T.grot) T.lagen.push({ y: T.grot.y, grot: T.grot });
     }
 
+    // Vergeten ruïne: in elke 30e missie staat er een omgevallen stenen muur.
+    T.ruine = null;
+    T.ruineOpen = false;
+    if (i > 0 && (i % 30) === 29) {
+      var rr3 = rnd(1000 + i * 4242);
+      var pog3 = 0;
+      while (pog3 < 2000) {
+        pog3++;
+        var rx3 = tussen(rr3, 160, m.b - 160), ry3 = tussen(rr3, 160, m.h - 160);
+        if (afstand(rx3, ry3, m.b / 2, m.h / 2) < 220) continue;
+        var rb3 = false;
+        for (var rk3 = 0; rk3 < T.schatten.length; rk3++) {
+          if (afstand(rx3, ry3, T.schatten[rk3].x, T.schatten[rk3].y) < 160) { rb3 = true; break; }
+        }
+        if (T.grot && afstand(rx3, ry3, T.grot.x, T.grot.y) < 160) rb3 = true;
+        if (!rb3) { T.ruine = { x: rx3, y: ry3 }; break; }
+      }
+      if (T.ruine) T.lagen.push({ y: T.ruine.y, ruine: T.ruine });
+    }
+
+    // Geheime munt: zeldzaam (~1 op 12 missies) glimt er een munt in het bos.
+    T.munt = null;
+    var rm4 = rnd(1000 + i * 707);
+    if (i > 0 && rm4() < 1 / 12) {
+      var pog4 = 0;
+      while (pog4 < 800) {
+        pog4++;
+        var mx4 = tussen(rm4, 120, m.b - 120), my4 = tussen(rm4, 120, m.h - 120);
+        if (afstand(mx4, my4, m.b / 2, m.h / 2) < 200) continue;
+        T.munt = { x: mx4, y: my4, op: false }; break;
+      }
+      if (T.munt) T.lagen.push({ y: T.munt.y, munt: T.munt });
+    }
+
+    // Mysterieuze eikel: zeldzaam (~1 op 15 missies). Oprapen geeft een weetje +1 ster.
+    T.eikel = null;
+    var re5 = rnd(1000 + i * 909);
+    if (i > 0 && re5() < 1 / 15) {
+      var pog5 = 0;
+      while (pog5 < 800) {
+        pog5++;
+        var ex5 = tussen(re5, 120, m.b - 120), ey5 = tussen(re5, 120, m.h - 120);
+        if (afstand(ex5, ey5, m.b / 2, m.h / 2) < 200) continue;
+        T.eikel = { x: ex5, y: ey5, op: false }; break;
+      }
+      if (T.eikel) T.lagen.push({ y: T.eikel.y, eikel: T.eikel });
+    }
+
+    // Vlinders: zeldzaam (~1 op 8 missies) fladderen er een of twee rond.
+    T.vlinders = [];
+    var rv6 = rnd(1000 + i * 313);
+    var vlLijst = (window.TammiExtra && window.TammiExtra.VLINDERS) ? window.TammiExtra.VLINDERS : [];
+    if (i > 0 && rv6() < 1 / 8 && vlLijst.length > 0) {
+      var aantalVl = 1 + (rv6() < 0.35 ? 1 : 0);
+      for (var vv6 = 0; vv6 < aantalVl; vv6++) {
+        var soort6 = Math.floor(rv6() * vlLijst.length) % vlLijst.length;
+        T.vlinders.push({ x0: tussen(rv6, 160, m.b - 160), y0: tussen(rv6, 160, m.h - 160),
+          soort: soort6, fase: tussen(rv6, 0, 6.28), gevangen: false });
+      }
+    }
+
+    T.kaartOpen = false;
+    T.eikelSterBonus = 0;
+
     // Dialoogkeuze: bij elke 50e missie (index 49, 99, 149, ...)
     T.dialoogActief = ((i % 50) === 49);
     T.dialoogKeuze = null;
@@ -820,16 +907,37 @@
       var keer = (t.snuffel ? -1 : 1) * kijk;
       if (keer < 0) s.scale(-1, 1);
       s.drawImage(beeld, -b / 2, -h + 2, b, h);
-      // Bril: kleine ronde brillenglazen over het hoofd, als de instelling aan staat.
-      if (window.TammiInst && window.TammiInst.bril && window.TammiInst.bril()) {
+      // Bril: kleine brillenglazen over het hoofd. Vier soorten (instellingen).
+      var brilSoort = (window.TammiInst && window.TammiInst.brilSoort) ? window.TammiInst.brilSoort() : "geen";
+      if (brilSoort && brilSoort !== "geen") {
         var brillex = (t.snuffel ? -1 : 1) * kijk < 0 ? -b * 0.14 : b * 0.14;
         var brilley = -h * 0.72;
         s.save();
-        s.strokeStyle = "rgba(20,60,120,0.85)"; s.lineWidth = 1.4;
-        s.beginPath(); s.arc(brillex - 5 * (hoog / 80), brilley - 4 * (hoog / 80), 5 * (hoog / 80), 0, 7); s.stroke();
-        s.beginPath(); s.arc(brillex + 5 * (hoog / 80), brilley - 4 * (hoog / 80), 5 * (hoog / 80), 0, 7); s.stroke();
-        s.beginPath(); s.moveTo(brillex, brilley - 4 * (hoog / 80)); s.lineTo(brillex, brilley - 2 * (hoog / 80)); s.stroke();
+        if (brilSoort === "zonnebril") {
+          // Donkere glazen
+          s.fillStyle = "rgba(30,30,40,0.82)";
+          s.beginPath(); s.ellipse(brillex - 5 * (hoog / 80), brilley - 4 * (hoog / 80), 6.5 * (hoog / 80), 5 * (hoog / 80), 0, 0, 7); s.fill();
+          s.beginPath(); s.ellipse(brillex + 5 * (hoog / 80), brilley - 4 * (hoog / 80), 6.5 * (hoog / 80), 5 * (hoog / 80), 0, 0, 7); s.fill();
+          s.strokeStyle = "rgba(20,20,28,0.9)"; s.lineWidth = 1.4;
+          s.beginPath(); s.moveTo(brillex, brilley - 4 * (hoog / 80)); s.lineTo(brillex, brilley - 2 * (hoog / 80)); s.stroke();
+        } else {
+          s.strokeStyle = brilSoort === "gekleurde" ? "rgba(150,70,180,0.85)" : "rgba(20,60,120,0.85)";
+          s.lineWidth = 1.4;
+          s.beginPath(); s.arc(brillex - 5 * (hoog / 80), brilley - 4 * (hoog / 80), 5 * (hoog / 80), 0, 7); s.stroke();
+          s.beginPath(); s.arc(brillex + 5 * (hoog / 80), brilley - 4 * (hoog / 80), 5 * (hoog / 80), 0, 7); s.stroke();
+          s.beginPath(); s.moveTo(brillex, brilley - 4 * (hoog / 80)); s.lineTo(brillex, brilley - 2 * (hoog / 80)); s.stroke();
+        }
         s.restore();
+      }
+      // Boswachterspet: een groene pet bovenop de kop (accessoire-vacht).
+      var vachtObj = WINKEL ? WINKEL.vindVacht(vachtNaam()) : null;
+      if (vachtObj && vachtObj.hoed) {
+        var kapy = -h + 4;
+        s.fillStyle = "#3f7a34";
+        s.beginPath(); s.ellipse(0, kapy - 4, b * 0.24, b * 0.16, 0, Math.PI, 0); s.fill();
+        s.beginPath(); s.ellipse(0, kapy, b * 0.30, b * 0.06, 0, 0, Math.PI * 2); s.fill();
+        s.fillStyle = "#2e6b2a";
+        s.beginPath(); s.ellipse((t.snuffel ? -1 : 1) * kijk < 0 ? -b * 0.12 : b * 0.12, kapy, b * 0.16, b * 0.05, 0, 0, Math.PI * 2); s.fill();
       }
     }
     s.restore();
@@ -923,6 +1031,98 @@
     s.restore();
   }
 
+  // ---------------------------------------------------------------- verzamelplekken
+  // De geheime munt, de mysterieuze eikel en de vergeten ruïne liggen tussen het
+  // decor. Ze worden met paden getekend (geen emoji) en gloeien zacht.
+  function tekenMunt(m) {
+    if (m.op) return;
+    schaduw(m.x, m.y + 1, 10, 4, 0.2);
+    var puls = 0.7 + 0.3 * Math.sin(T.tammi.loop * 2.5);
+    var gl = s.createRadialGradient(m.x, m.y - 6, 0, m.x, m.y - 6, 26);
+    gl.addColorStop(0, "rgba(255,226,140," + (0.5 * puls).toFixed(3) + ")");
+    gl.addColorStop(1, "rgba(255,206,90,0)");
+    s.fillStyle = gl;
+    s.beginPath(); s.arc(m.x, m.y - 6, 26, 0, 7); s.fill();
+    s.save(); s.translate(m.x, m.y - 8);
+    s.fillStyle = "#e9c04c";
+    s.beginPath(); s.ellipse(0, 0, 9, 9, 0, 0, 7); s.fill();
+    s.strokeStyle = "#a8761a"; s.lineWidth = 1.5;
+    s.beginPath(); s.ellipse(0, 0, 9, 9, 0, 0, 7); s.stroke();
+    s.fillStyle = "#f6e2a0";
+    s.beginPath(); s.ellipse(-2, -2, 4, 4, 0, 0, 7); s.fill();
+    s.restore();
+  }
+  function tekenEikel(e) {
+    if (e.op) return;
+    schaduw(e.x, e.y + 1, 8, 3, 0.2);
+    s.save(); s.translate(e.x, e.y - 8);
+    // eikeldop
+    s.fillStyle = "#7a5230";
+    s.beginPath(); s.ellipse(0, -4, 7, 5, 0, 0, 7); s.fill();
+    // noot
+    s.fillStyle = "#c8923f";
+    s.beginPath(); s.ellipse(0, 3, 6.5, 8, 0, 0, 7); s.fill();
+    // puntje onderaan
+    s.fillStyle = "#8a5a20";
+    s.beginPath(); s.moveTo(-2, 10); s.lineTo(0, 13); s.lineTo(2, 10); s.closePath(); s.fill();
+    s.restore();
+  }
+  function tekenRuine(r) {
+    s.save(); s.translate(r.x, r.y);
+    if (!T.ruineOpen) {
+      var gl = s.createRadialGradient(0, -4, 2, 0, -4, 46);
+      gl.addColorStop(0, "rgba(180,170,150,0.30)");
+      gl.addColorStop(1, "rgba(160,150,130,0)");
+      s.fillStyle = gl;
+      s.beginPath(); s.ellipse(0, -4, 46, 26, 0, 0, Math.PI * 2); s.fill();
+    }
+    // Omgevallen stenen muur: een rij blokken, deels verzakt.
+    var blokken = [
+      { x: -34, y: -6, w: 15, h: 12, a: -0.10 },
+      { x: -18, y: -10, w: 14, h: 13, a: 0.05 },
+      { x: -2, y: -6, w: 15, h: 12, a: -0.06 },
+      { x: 14, y: -2, w: 16, h: 11, a: 0.12 },
+      { x: 30, y: 2, w: 13, h: 10, a: 0.20 }
+    ];
+    for (var bi = 0; bi < blokken.length; bi++) {
+      var bk = blokken[bi];
+      s.save(); s.translate(bk.x, bk.y); s.rotate(bk.a);
+      s.fillStyle = "#8d8a82";
+      s.fillRect(-bk.w / 2, -bk.h / 2, bk.w, bk.h);
+      s.fillStyle = "rgba(60,66,58,0.45)";
+      s.fillRect(-bk.w / 2, bk.h / 2 - 3, bk.w, 3);
+      // mosplekje
+      s.fillStyle = "rgba(96,140,58,0.55)";
+      s.beginPath(); s.ellipse(-bk.w * 0.2, -bk.h * 0.28, bk.w * 0.22, 2.2, 0, 0, Math.PI * 2); s.fill();
+      s.restore();
+    }
+    s.restore();
+  }
+
+  // Vlinders fladderen rond een vast punt heen en weer.
+  function vlinderPlek(vl) {
+    var t = (performance.now ? performance.now() : 0) / 1000;
+    return { x: vl.x0 + Math.sin(t * 1.6 + vl.fase) * 34,
+             y: vl.y0 + Math.cos(t * 2.1 + vl.fase) * 22 };
+  }
+  function tekenVlinderInWereld(vl) {
+    var p = vlinderPlek(vl);
+    var kleur = KLEUR_VLINDER[vl.soort % KLEUR_VLINDER.length];
+    var slag = Math.abs(Math.sin((performance.now ? performance.now() : 0) / 90 + vl.fase));
+    var wend = Math.sin((performance.now ? performance.now() : 0) / 300 + vl.fase);
+    s.save(); s.translate(p.x, p.y);
+    s.rotate(wend * 0.3);
+    var vw = 5 + slag * 4;
+    s.fillStyle = kleur;
+    s.beginPath(); s.ellipse(-vw, -1.5, vw * 0.55, 5, -0.5, 0, Math.PI * 2); s.fill();
+    s.beginPath(); s.ellipse(vw, -1.5, vw * 0.55, 5, 0.5, 0, Math.PI * 2); s.fill();
+    s.fillStyle = "rgba(40,30,20,0.85)";
+    s.beginPath(); s.ellipse(0, 0, 1.4, 4.2, 0, 0, Math.PI * 2); s.fill();
+    s.restore();
+  }
+  var KLEUR_VLINDER = ["#f4d03f", "#c0392b", "#e67e22", "#d35400",
+                       "#f5f5dc", "#e8b04b", "#7d5a2a", "#ff8c42"];
+
   // ---------------------------------------------------------------- tekenen
   function teken() {
     s.setTransform(DPR, 0, 0, DPR, 0, 0);
@@ -935,6 +1135,12 @@
     if (T.stand === "stats") { tekenStats(); return; }
     if (T.stand === "dagboek") { tekenDagboek(); return; }
     if (T.stand === "schattenboek") { tekenSchattenboek(); return; }
+    if (T.stand === "kaart") { tekenKaart(); return; }
+    if (T.stand === "sterrenkaart") { tekenSterrenkaart(); return; }
+    if (T.stand === "agenda") { tekenAgenda(); return; }
+    if (T.stand === "bieb") { tekenBieb(); return; }
+    if (T.stand === "fossielen") { tekenFossielen(); return; }
+    if (T.stand === "vlinders") { tekenVlinders(); return; }
     if (T.stand === "intro") { tekenIntro(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
@@ -958,8 +1164,8 @@
         var af = afstand(T.tammi.x, T.tammi.y, T.schatten[k].x, T.schatten[k].y);
         if (af < dd) { dd = af; dichtst = T.schatten[k]; }
       }
-      if (dichtst && dd < 420) {
-        var sterkte = 1 - dd / 420;
+      if (dichtst && dd < geurReikwijdte()) {
+        var sterkte = 1 - dd / geurReikwijdte();
         var gl = s.createRadialGradient(dichtst.x, dichtst.y, 0, dichtst.x, dichtst.y, 60 + sterkte * 40);
         gl.addColorStop(0, "rgba(255,214,120," + (0.16 + sterkte * 0.44).toFixed(3) + ")");
         gl.addColorStop(0.6, "rgba(255,190,90," + (0.06 + sterkte * 0.2).toFixed(3) + ")");
@@ -1032,6 +1238,18 @@
         s.restore();
         continue;
       }
+      if (it.ruine) {
+        tekenRuine(it.ruine);
+        continue;
+      }
+      if (it.munt) {
+        tekenMunt(it.munt);
+        continue;
+      }
+      if (it.eikel) {
+        tekenEikel(it.eikel);
+        continue;
+      }
       if (it.d) {
         var D = it.d;
         var gr = Math.max(260, D.spr.height * D.g);
@@ -1067,6 +1285,9 @@
 
     // Gastpersonage naast of boven Tammi
     if (T.bezoeker && T.bezoeker.tijd > 0) tekenBezoeker();
+
+    // vlinders fladderen rond
+    for (var vfl = 0; vfl < T.vlinders.length; vfl++) tekenVlinderInWereld(T.vlinders[vfl]);
 
     // vonken bij een vondst
     for (var vk = 0; vk < T.vonken.length; vk++) {
@@ -1133,6 +1354,12 @@
     s.fillStyle = "rgba(255,198,110,0.055)";
     s.fillRect(0, 0, DB, DH);
 
+    // Briltint: de gekozen bril geeft het beeld een eigen zweem.
+    if (window.TammiInst && window.TammiInst.brilTint) {
+      var btint = window.TammiInst.brilTint();
+      if (btint) { s.fillStyle = btint; s.fillRect(0, 0, DB, DH); }
+    }
+
     // Nacht-modus: donkerblauw waas over het bos als het na 21u of voor 7u is.
     if (window.TammiInst && window.TammiInst.nachtActief && window.TammiInst.nachtActief()) {
       s.fillStyle = "rgba(8,16,52,0.42)";
@@ -1192,6 +1419,9 @@
     if (T.stand === "gehaald") tekenGehaald();
     if (T.stand === "afgelopen") tekenAfgelopen();
     if (T.gepauzeerd && T.stand === "spelen") tekenPauze();
+    // De vergrote kaart ligt als een doorschijnend venster over het speelveld.
+    if (T.stand === "spelen" || T.stand === "gehaald") kaartTekenKnop();
+    if (T.stand === "spelen" && T.kaartOpen) tekenKaartOverlay();
   }
 
   function tekenHud() {
@@ -1261,11 +1491,16 @@
       }
     }
 
-    // Zwaar terrein melding (onder de tijdsbalk, gecentreerd)
-    if (T.zwaarTerrein) {
+    // Zwaar terrein melding (onder de tijdsbalk, gecentreerd). Met het zwemvest
+    // aan is er geen vertraging, en dat zeggen we er dan bij.
+    if (zwaarNu()) {
       s.fillStyle = "rgba(18,24,16,0.55)";
       rond(DB / 2, 112, 56, 10, 8); s.fill();
       tekst("Zwaar terrein", DB / 2, 116, 11, "#f2c94c", 700, "center");
+    } else if (T.zwaarTerrein && T.voorraad && (T.voorraad.zwemvest | 0) > 0) {
+      s.fillStyle = "rgba(18,24,16,0.55)";
+      rond(DB / 2, 112, 56, 10, 8); s.fill();
+      tekst("Zwemvest aan", DB / 2, 116, 11, "#9fe0ff", 700, "center");
     }
 
     // Windwijzer: kleine pijl linksboven als wind actief is
@@ -1388,6 +1623,57 @@
     }
   }
 
+  // ---------------------------------------------------------------- kaartvergroting
+  // Tijdens een missie kun je rechtsboven een vergrote kaart van de wereld openen:
+  // alle schatten als stipjes, Tammi als pijltje, en de rand van de wereld.
+  function kaartKnopRect() { return { x: DB - 28 - 16, y: 88 - 16, b: 32, h: 32 }; }
+  function kaartKnopGeraakt(p) { return inTegel(kaartKnopRect(), p); }
+  function kaartTekenKnop() {
+    var k = kaartKnopRect();
+    var cx = k.x + k.b / 2, cy = k.y + k.h / 2;
+    s.fillStyle = T.kaartOpen ? "rgba(46,107,42,0.92)" : "rgba(18,24,16,0.62)";
+    rond(cx, cy, k.b / 2, k.h / 2, 8); s.fill();
+    s.strokeStyle = "rgba(240,246,232,0.8)"; s.lineWidth = 1.6;
+    rond(cx, cy, k.b / 2, k.h / 2, 8); s.stroke();
+    s.strokeStyle = "#fff"; s.lineWidth = 1.3; s.lineJoin = "round";
+    s.beginPath();
+    s.moveTo(cx - 8, cy + 5); s.lineTo(cx - 8, cy - 5); s.lineTo(cx - 1, cy - 2);
+    s.lineTo(cx + 6, cy - 5); s.lineTo(cx + 6, cy + 5); s.lineTo(cx - 1, cy + 2); s.closePath();
+    s.stroke();
+    tekst("Kaart", cx, k.y + k.h + 11, 9, "#f2f6ea", 600, "center");
+  }
+  function tekenKaartOverlay() {
+    var marge = 24;
+    var pw = DB - 2 * marge, ph = Math.min(DH - 170, DB * 0.78);
+    var px = marge, py = 118;
+    s.fillStyle = "rgba(14,26,14,0.82)";
+    rond(px + pw / 2, py + ph / 2, pw / 2, ph / 2, 14); s.fill();
+    s.strokeStyle = "rgba(233,169,60,0.85)"; s.lineWidth = 2;
+    rond(px + pw / 2, py + ph / 2, pw / 2, ph / 2, 14); s.stroke();
+    var ipx = px + 12, ipy = py + 12, ipw = pw - 24, iph = ph - 24;
+    var sch = Math.min(ipw / T.wereld.b, iph / T.wereld.h);
+    var kw = T.wereld.b * sch, kh = T.wereld.h * sch;
+    var ox = ipx + (ipw - kw) / 2, oy = ipy + (iph - kh) / 2;
+    s.fillStyle = "#efe4c2"; s.fillRect(ox, oy, kw, kh);
+    s.strokeStyle = "rgba(120,90,50,0.9)"; s.lineWidth = 2; s.strokeRect(ox, oy, kw, kh);
+    for (var i = 0; i < T.schatten.length; i++) {
+      var S = T.schatten[i];
+      s.fillStyle = S.op ? "rgba(120,100,60,0.35)" : "#b8860b";
+      s.beginPath(); s.arc(ox + S.x * sch, oy + S.y * sch, S.op ? 2 : 3.4, 0, 7); s.fill();
+    }
+    if (T.grot) { s.fillStyle = "#6b3fa0"; s.beginPath(); s.arc(ox + T.grot.x * sch, oy + T.grot.y * sch, 4, 0, 7); s.fill(); }
+    if (T.ruine) { s.fillStyle = "#7a7a72"; s.fillRect(ox + T.ruine.x * sch - 3, oy + T.ruine.y * sch - 2, 6, 4); }
+    if (T.munt && !T.munt.op) { s.fillStyle = "#e9c04c"; s.beginPath(); s.arc(ox + T.munt.x * sch, oy + T.munt.y * sch, 3, 0, 7); s.fill(); }
+    if (T.eikel && !T.eikel.op) { s.fillStyle = "#c8923f"; s.beginPath(); s.arc(ox + T.eikel.x * sch, oy + T.eikel.y * sch, 3, 0, 7); s.fill(); }
+    var tx = ox + T.tammi.x * sch, ty = oy + T.tammi.y * sch;
+    s.save(); s.translate(tx, ty);
+    s.fillStyle = "#d33a2a";
+    s.beginPath(); s.moveTo(0, -7); s.lineTo(-5, 6); s.lineTo(0, 3); s.lineTo(5, 6); s.closePath(); s.fill();
+    s.restore();
+    tekstPassend("Dit is het bos. Stipjes zijn schatten.", DB / 2, py + ph + 18, 12, "#f2f6ea", 600, DB - 40);
+    tekstPassend("Tik nogmaals op de kaart-knop om te sluiten.", DB / 2, py + ph + 34, 11, "#cfe0bd", 500, DB - 40);
+  }
+
   // ---------------------------------------------------------------- spullen
   // De spullen die je in je zak hebt, staan als ronde knoppen linksonder.
   function spulKnoppen() {
@@ -1404,12 +1690,24 @@
     return uit;
   }
   function meldKort(tekst) { T.melding = tekst; T.meldingTijd = 2.6; }
+  // Uitrusting die passief werkt zolang je hem in je zak hebt: niet verbruiken.
+  var PASSIEVE_SPULLEN = { regenpakje: 1, zwemvest: 1, sneeuwtasje: 1, spoorhond: 1, zaklamp: 1 };
   function gebruikSpul(soort) {
     if ((T.voorraad[soort] | 0) <= 0) return false;
+    if (PASSIEVE_SPULLEN[soort]) {
+      var sp = WINKEL ? WINKEL.vindSpul(soort) : null;
+      meldKort(sp ? (sp.titel + " werkt vanzelf") : "Dit werkt vanzelf");
+      klinkt("tik");
+      return true;
+    }
     if (VOORTGANG && VOORTGANG.gebruikSpul && !VOORTGANG.gebruikSpul(soort)) return false;
     T.voorraad[soort] = (T.voorraad[soort] | 0) - 1;
     if (soort === "bot") { T.tijd += 30; meldKort("+30 seconden"); }
-    else if (soort === "kaars") { T.kaars = 12; meldKort("Alle schatten lichten op"); }
+    else if (soort === "kaars") {
+      // Met de zaklamp in je zak brandt het licht langer (12 -> 20 seconden).
+      T.kaars = (T.voorraad.zaklamp | 0) > 0 ? 20 : 12;
+      meldKort(T.kaars > 12 ? "Alle schatten lichten extra lang op" : "Alle schatten lichten op");
+    }
     else if (soort === "schop") { T.schop = 20; meldKort("De schop graaft dubbel zo snel"); }
     klinkt("vondst");
     return true;
@@ -1688,13 +1986,12 @@
     s.moveTo(0, menuRijBoven() - 0.5); s.lineTo(DB, menuRijBoven() - 0.5); s.stroke();
 
     if (VOORTGANG) {
-      var sk = statsKnop();
-      tekst("Stats", sk.x + sk.b / 2, sk.y + sk.h / 2 + 5, Math.min(13, sk.h * 0.40),
-        "#20401f", 700, "center");
-
-      var dk = dagboekKnop();
-      tekst("Dagboek", dk.x + dk.b / 2, dk.y + dk.h / 2 + 5, Math.min(13, dk.h * 0.40),
-        "#20401f", 700, "center");
+      var skn = secundairKnoppen();
+      for (var sbi = 0; sbi < skn.length; sbi++) {
+        var sb = skn[sbi];
+        tekstPassend(sb.label, sb.x + sb.b / 2, sb.y + sb.h / 2 + 4, Math.min(12, sb.h * 0.42),
+          "#20401f", 700, sb.b - 3);
+      }
 
       // Medailleteller rechts in de secundaire balk
       if (VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0) {
@@ -2070,14 +2367,47 @@
     var sk = statsKnop();
     return { x: sk.x + sk.b + 6, y: sk.y, b: 86, h: sk.h };
   }
+  // De secundaire balk: de tekstknoppen onder de actieknoppen. Zes stuks, gelijk
+  // verdeeld over de breedte.
+  function secundairKnoppen() {
+    var namen = [
+      { label: "Stats", stand: "stats" },
+      { label: "Dagboek", stand: "dagboek" },
+      { label: "Kaart", stand: "kaart" },
+      { label: "Sterren", stand: "sterrenkaart" },
+      { label: "Agenda", stand: "agenda" },
+      { label: "Bieb", stand: "bieb" }
+    ];
+    var boven = rasterBoven();
+    var hoog = menuRijBoven() - boven;
+    var marge = 6, n = namen.length, tussen = 4;
+    var b = (DB - 2 * marge - (n - 1) * tussen) / n;
+    return namen.map(function (item, i) {
+      return { label: item.label, stand: item.stand,
+        x: marge + i * (b + tussen), y: boven + 3, b: b, h: hoog - 6 };
+    });
+  }
   function schattenboekKnop() {
     // Kleine knop rechtsonder in het statistiekenscherm
     return { x: DB - 14 - 130, y: rasterBoven() - 38, b: 130, h: 32 };
   }
+  // De drie verzamelknoppen in het statistiekenscherm, op één rij onder de terug-knop.
+  function statsKnoppen() {
+    var y = rasterBoven() - 2, h = 26;
+    var marge = Math.max(12, Math.round(DB * 0.05));
+    var gat = 6, n = 3;
+    var b = (DB - 2 * marge - (n - 1) * gat) / n;
+    return [
+      { naam: "schattenboek", label: "Schattenboek", x: marge, y: y, b: b, h: h },
+      { naam: "fossielen", label: "Fossielen", x: marge + (b + gat), y: y, b: b, h: h },
+      { naam: "vlinders", label: "Vlinders", x: marge + 2 * (b + gat), y: y, b: b, h: h }
+    ];
+  }
   function dagboekTabKnop(tab) {
     var boven = rasterBoven();
-    var breedte = Math.round((DB - 40) / 2);
-    return { x: 14 + tab * (breedte + 12), y: boven, b: breedte, h: 30 };
+    var marge = 14, gat = 8, n = 4;
+    var breedte = Math.round((DB - 2 * marge - (n - 1) * gat) / n);
+    return { x: marge + tab * (breedte + gat), y: boven, b: breedte, h: 30 };
   }
   function dialoogKnopSnel() {
     return { x: DB / 2, y: DH / 2 + 78, b: 130, h: 30 };
@@ -2109,6 +2439,12 @@
     if (window.TammiExtra && window.TammiExtra.boscijfer) {
       regels.push(["Boscijfer", String(window.TammiExtra.boscijfer())]);
     }
+    if (window.TammiExtra && window.TammiExtra.geheimeMunten) {
+      regels.push(["Geheime munten", String(window.TammiExtra.geheimeMunten())]);
+    }
+    if (window.TammiExtra && window.TammiExtra.eikels) {
+      regels.push(["Mysterie-eikels", String(window.TammiExtra.eikels())]);
+    }
     var beginy = Math.round(DH * 0.25);
     var gapY = Math.min(38, Math.round((DH * 0.70) / (regels.length || 1)));
     var linksX = Math.round(DB * 0.10);
@@ -2122,11 +2458,14 @@
     }
     tekstPassend(AANRAAK ? "tik Terug om verder te spelen" : "Escape gaat terug",
       DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
-    // Schattenboek-knop rechts naast de terug-knop
-    var sbk = schattenboekKnop();
-    s.fillStyle = "rgba(52,90,44,0.12)";
-    rond(sbk.x + sbk.b / 2, sbk.y + sbk.h / 2, sbk.b / 2, sbk.h / 2, 10); s.fill();
-    tekstPassend("Schattenboek", sbk.x + sbk.b / 2, sbk.y + sbk.h / 2 + 4, 12, "#2e6b2a", 600, sbk.b - 8);
+    // Drie verzamelknoppen onder de terug-knop: Schattenboek, Fossielen, Vlinders.
+    var skn = statsKnoppen();
+    for (var skk = 0; skk < skn.length; skk++) {
+      var kb = skn[skk];
+      s.fillStyle = "rgba(52,90,44,0.12)";
+      rond(kb.x + kb.b / 2, kb.y + kb.h / 2, kb.b / 2, kb.h / 2, 10); s.fill();
+      tekstPassend(kb.label, kb.x + kb.b / 2, kb.y + kb.h / 2 + 4, 12, "#2e6b2a", 600, kb.b - 6);
+    }
   }
   function kiesOfKoopVacht(vacht) {
     if (!vacht || !VOORTGANG) { klinkt("tik"); return; }
@@ -2202,6 +2541,17 @@
     tekstPassend("Code invoeren", codeKnop.x + codeKnop.b / 2, codeKnop.y + codeKnop.h / 2 + 4, 12, "#2e6b2a", 600, codeKnop.b - 8);
   }
 
+  // ---------------------------------------------------------------- vergeten ruïne
+  // Korte verhaaltjes die bij het openen van de vergeten ruïne tevoorschijn komen.
+  var RUINE_VERHALEN = [
+    "Op een steen staat een teken: een pootafdruk van heel lang geleden.",
+    "Wie hier woonde, liet een klein bordje achter met een naam die vervaagd is.",
+    "Tussen de stenen ligt een oude munt. Iemand verloor hem haastig.",
+    "Een kind heeft hier ooit een hartje in de steen gekrast.",
+    "De muur viel, maar het mos houdt de stenen nog bij elkaar.",
+    "Eronder lag een schat, vergeten door iedereen behalve het bos."
+  ];
+
   // ---------------------------------------------------------------- intro-zinnen (30 stuks, één per hoofdstuk)
   var INTRO_ZINNEN = [
     "Het bos ruikt naar aarde en mos. Tammi's eerste stappen, haar neus al op zoek.",
@@ -2241,14 +2591,14 @@
     menuKop("Tammi's dagboek", "", T.kiesHoofdstuk);
     knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
 
-    // Tabbladen
-    var tabA = dagboekTabKnop(0), tabB = dagboekTabKnop(1);
-    s.fillStyle = T.dagboekTab === 0 ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.55)";
-    rond(tabA.x + tabA.b / 2, tabA.y + tabA.h / 2, tabA.b / 2, tabA.h / 2, 8); s.fill();
-    tekstPassend("Dagboek", tabA.x + tabA.b / 2, tabA.y + tabA.h / 2 + 4, 12, "#2e6b2a", T.dagboekTab === 0 ? 700 : 500, tabA.b - 8);
-    s.fillStyle = T.dagboekTab === 1 ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.55)";
-    rond(tabB.x + tabB.b / 2, tabB.y + tabB.h / 2, tabB.b / 2, tabB.h / 2, 8); s.fill();
-    tekstPassend("Avontuurlogboek", tabB.x + tabB.b / 2, tabB.y + tabB.h / 2 + 4, 12, "#2e6b2a", T.dagboekTab === 1 ? 700 : 500, tabB.b - 8);
+    // Tabbladen (vier stuks)
+    var tabNamen = ["Dagboek", "Logboek", "Woorden", "Notities"];
+    for (var tb = 0; tb < 4; tb++) {
+      var tt = dagboekTabKnop(tb);
+      s.fillStyle = T.dagboekTab === tb ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.55)";
+      rond(tt.x + tt.b / 2, tt.y + tt.h / 2, tt.b / 2, tt.h / 2, 8); s.fill();
+      tekstPassend(tabNamen[tb], tt.x + tt.b / 2, tt.y + tt.h / 2 + 4, 12, "#2e6b2a", T.dagboekTab === tb ? 700 : 500, tt.b - 6);
+    }
 
     var inhoudBoven = rasterBoven() + 42;
 
@@ -2283,7 +2633,7 @@
         tekst(gegevens[gi][0], Math.round(DB * 0.10), rijY + gi * gapY + 5, 13, "#20401f", 600);
         tekst(gegevens[gi][1], Math.round(DB * 0.90), rijY + gi * gapY + 5, 14, "#2e6b2a", 700, "right");
       }
-    } else {
+    } else if (T.dagboekTab === 1) {
       // Avontuurlogboek: laatste 10 vermeldingen
       var logboek = (window.TammiExtra && window.TammiExtra.avontuurlogboek)
         ? window.TammiExtra.avontuurlogboek() : [];
@@ -2301,9 +2651,70 @@
           if (toon[li].datum) tekst(toon[li].datum, Math.round(DB * 0.92), logY + li * logGap + 5, 11, "#5a7755", 500, "right");
         }
       }
+    } else if (T.dagboekTab === 2) {
+      tekenWoordstempels(inhoudBoven);
+    } else {
+      tekenNotities(inhoudBoven);
     }
     tekstPassend(AANRAAK ? "tik Terug om verder te spelen" : "Escape gaat terug",
       DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
+  }
+
+  // Tammi's woordstempels: een raster van boswoorden; gevonden of nog '?????'.
+  function tekenWoordstempels(boven) {
+    var X = window.TammiExtra;
+    var woorden = (X && X.WOORDSTEMPELS) ? X.WOORDSTEMPELS : [];
+    var heb = (X && X.woordstempels) ? X.woordstempels() : [];
+    if (woorden.length === 0) return;
+    tekstPassend(heb.length + " van " + woorden.length + " woorden gestempeld", DB / 2, boven - 4, 11, "#5a7755", 500, DB - 24);
+    var kol = 5;
+    var marge = 16, gat = 6;
+    var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var top = boven + 8;
+    var rijen = Math.ceil(woorden.length / kol);
+    var ch = Math.min(cel * 0.72, (DH * 0.80 - top - (rijen - 1) * gat) / Math.max(1, rijen));
+    for (var i = 0; i < woorden.length; i++) {
+      var cx = marge + (i % kol) * (cel + gat);
+      var cy = top + Math.floor(i / kol) * (ch + gat);
+      var heeft = heb.indexOf(i) >= 0;
+      s.fillStyle = heeft ? "rgba(255,255,255,0.95)" : "rgba(210,214,206,0.6)";
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.fill();
+      s.strokeStyle = heeft ? "rgba(52,90,44,0.5)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.3;
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.stroke();
+      tekstPassend(heeft ? woorden[i] : "?????", cx + cel / 2, cy + ch / 2 + 4,
+        Math.min(13, cel * 0.34), heeft ? "#20401f" : "#8a908a", heeft ? 700 : 500, cel - 6);
+    }
+  }
+
+  // Tammi's handgetekende notities op ruitjespapier, na elke tachtig missies één.
+  function tekenNotities(boven) {
+    var X = window.TammiExtra;
+    var notities = (X && X.NOTITIES) ? X.NOTITIES : [];
+    var vrij = Math.min(notities.length, Math.floor((hoogsteGehaald() + 1) / 80));
+    tekstPassend(vrij + " van " + notities.length + " briefjes vrijgespeeld", DB / 2, boven - 4, 11, "#5a7755", 500, DB - 24);
+    var kaartB = DB / 2 - 16, kaartH = DH * 0.60;
+    var ky = boven + kaartH / 2 + 8;
+    s.fillStyle = "#fdfbf3";
+    rond(DB / 2, ky, kaartB, kaartH / 2, 10); s.fill();
+    s.strokeStyle = "rgba(150,180,210,0.28)"; s.lineWidth = 1;
+    for (var gx = DB / 2 - kaartB + 12; gx < DB / 2 + kaartB; gx += 16) {
+      s.beginPath(); s.moveTo(gx, ky - kaartH / 2 + 6); s.lineTo(gx, ky + kaartH / 2 - 6); s.stroke();
+    }
+    for (var gy = ky - kaartH / 2 + 14; gy < ky + kaartH / 2; gy += 16) {
+      s.beginPath(); s.moveTo(DB / 2 - kaartB + 6, gy); s.lineTo(DB / 2 + kaartB - 6, gy); s.stroke();
+    }
+    if (vrij === 0) {
+      tekstPassend("Nog geen notities. Haal tachtig missies voor Tammi's eerste briefje.",
+        DB / 2, ky, 13, "#5a7755", 500, kaartB * 2 - 30);
+    } else {
+      var toon = Math.min(3, vrij);
+      var begin = Math.max(0, vrij - toon);
+      var regelY = ky - kaartH / 2 + 40;
+      for (var ni = begin; ni < vrij; ni++) {
+        tekstPassend("\u201c" + notities[ni] + "\u201d", DB / 2, regelY, 12, "#2c3a24", 600, kaartB * 2 - 40);
+        regelY += 58;
+      }
+    }
   }
 
   // ---------------------------------------------------------------- tekenSchattenboek
@@ -2339,6 +2750,222 @@
     tekstPassend("Totaal: " + totaal + " schatten gevonden", DB / 2, DH - 36, 14, "#20401f", 700, DB - 32);
     tekstPassend(AANRAAK ? "tik Terug om terug te gaan" : "Escape gaat terug",
       DB / 2, DH - 16, 11, "#3c5a37", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- tekenKaart (kaartfragmenten)
+  function tekenKaart() {
+    var X = window.TammiExtra;
+    var gevonden = (X && X.kaartfragmenten) ? X.kaartfragmenten() : [];
+    menuKop("De kaart van het bos", gevonden.length + " van 50 fragmenten", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+
+    var kol = 10, rij = 5;
+    var marge = Math.max(12, Math.round(DB * 0.05));
+    var gat = Math.max(4, Math.round(DB * 0.012));
+    var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var top = Math.round(DH * 0.24);
+    var ch = Math.min(cel * 1.15, (DH * 0.86 - top - (rij - 1) * gat) / rij);
+    for (var i = 0; i < 50; i++) {
+      var cx = marge + (i % kol) * (cel + gat);
+      var cy = top + Math.floor(i / kol) * (ch + gat);
+      var heeft = gevonden.indexOf(i) >= 0;
+      s.fillStyle = heeft ? "#e9dcb4" : "rgba(180,186,176,0.55)";
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.fill();
+      s.strokeStyle = heeft ? "rgba(150,120,60,0.85)" : "rgba(120,128,116,0.5)"; s.lineWidth = 1.5;
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.stroke();
+      tekst(heeft ? String(i + 1) : "?", cx + cel / 2, cy + ch / 2 + 5, Math.min(15, cel * 0.5),
+        heeft ? "#6a4a12" : "#7a827a", 700, "center");
+    }
+    tekstPassend("Elke twintigste missie laat een perkamentstuk achter.", DB / 2, DH - 28, 12, "#3c5a37", 500, DB - 24);
+    tekstPassend(AANRAAK ? "tik Terug om terug te gaan" : "Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- tekenSterrenkaart
+  function tekenSterrenkaart() {
+    var maxSter = MISSIES.length * 3;
+    menuKop("Sterrenkaart", sterrenTotaal() + " van " + maxSter + " sterren", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+
+    var kol = 10, rij = 5;
+    var marge = Math.max(12, Math.round(DB * 0.05));
+    var gat = Math.max(4, Math.round(DB * 0.012));
+    var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var top = Math.round(DH * 0.24);
+    var ch = Math.min(cel * 1.15, (DH * 0.86 - top - (rij - 1) * gat) / rij);
+    for (var i = 0; i < HOOFDSTUKKEN.length; i++) {
+      var cx = marge + (i % kol) * (cel + gat);
+      var cy = top + Math.floor(i / kol) * (ch + gat);
+      var st = sterrenInHoofdstuk(i);
+      var vol = st / (PER_HOOFDSTUK * 3);
+      var kleur = st <= 0 ? "rgba(180,186,176,0.55)"
+        : vol < 1 / 3 ? "#cfe8b8"
+        : vol < 2 / 3 ? "#7fd14f"
+        : "#2e6b2a";
+      s.fillStyle = kleur;
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.fill();
+      s.strokeStyle = "rgba(40,74,36,0.4)"; s.lineWidth = 1.5;
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 6); s.stroke();
+      var tekstKleur = vol >= 2 / 3 ? "#fff" : (st <= 0 ? "#7a827a" : "#20401f");
+      tekst(String(i + 1), cx + cel / 2, cy + ch / 2 + 5, Math.min(15, cel * 0.5), tekstKleur, 700, "center");
+      if (vol >= 2 / 3) {
+        sterVorm(cx + cel / 2, cy + ch * 0.26, Math.min(5, cel * 0.16));
+        s.fillStyle = "rgba(255,248,222,0.95)"; s.fill();
+      }
+    }
+    tekstPassend("Hoe voller een vakje, hoe meer sterren.", DB / 2, DH - 28, 12, "#3c5a37", 500, DB - 24);
+    tekstPassend(AANRAAK ? "tik Terug om terug te gaan" : "Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- tekenAgenda (kaart-agenda)
+  function tekenAgenda() {
+    menuKop("Kaart-agenda", "Welke dagmissie er per dag is", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+
+    var dagen = ["maandag", "dinsdag", "woensdag", "donderdag", "vrijdag", "zaterdag", "zondag"];
+    var hoogste = hoogsteGehaald();
+    var vandaag = (REGELS && REGELS.dagNummer) ? REGELS.dagNummer(Date.now()) : 0;
+    var jsDag = new Date().getDay();                 // 0=zondag .. 6=zaterdag
+    var naarMaandag = (jsDag + 6) % 7;               // maandag = 0
+    var maandag = vandaag - naarMaandag;
+
+    var top = Math.round(DH * 0.25);
+    var gap = Math.min(40, Math.round((DH * 0.68) / 7));
+    for (var d = 0; d < 7; d++) {
+      var dag = maandag + d;
+      var mi = (REGELS && REGELS.dagMissie) ? REGELS.dagMissie(dag, hoogste, MISSIES.length) : -1;
+      var isVandaag = (dag === vandaag);
+      var ry = top + d * gap;
+      s.fillStyle = isVandaag ? "rgba(233,169,60,0.85)" : "rgba(255,255,255,0.72)";
+      rond(DB / 2, ry, DB / 2 - 16, gap / 2 - 2, 8); s.fill();
+      var tekstKleur = isVandaag ? "#2a2119" : "#20401f";
+      tekst(dagen[d], Math.round(DB * 0.10), ry + 5, isVandaag ? 15 : 13, tekstKleur, isVandaag ? 800 : 600);
+      var rechts = mi >= 0 ? ("missie " + (mi + 1)) : "nog geen dagmissie";
+      tekst(rechts, Math.round(DB * 0.90), ry + 5, 13, isVandaag ? "#2a2119" : "#2e6b2a", 700, "right");
+    }
+    tekstPassend("Vandaag is goud gekleurd.", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- tekenBieb (bosboek-bibliotheek)
+  function tekenBieb() {
+    var X = window.TammiExtra;
+    var lijst = (X && X.WEETJES) ? X.WEETJES : [];
+    var heb = (X && X.bieb) ? X.bieb() : [];
+    menuKop("Bosboek-bibliotheek", heb.length + " van " + lijst.length + " boeken", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+
+    // Boeken op een plank: elke gevonden weetje is een kleurige rug.
+    var kol = 6;
+    var marge = Math.max(14, Math.round(DB * 0.06));
+    var gat = Math.max(6, Math.round(DB * 0.02));
+    var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var top = Math.round(DH * 0.26);
+    var rijen = Math.ceil(lijst.length / kol);
+    var bh = Math.min(cel * 2.0, (DH * 0.62 - (rijen - 1) * gat) / Math.max(1, rijen));
+    var kleuren = ["#8b5a2b", "#a0522d", "#6b7a3a", "#4a6e8a", "#8a4a6a", "#7a6a2a"];
+    for (var i = 0; i < lijst.length; i++) {
+      var cx = marge + (i % kol) * (cel + gat);
+      var cy = top + Math.floor(i / kol) * (bh + gat);
+      var heeft = heb.indexOf(i) >= 0;
+      s.fillStyle = heeft ? kleuren[i % kleuren.length] : "rgba(150,156,146,0.45)";
+      rond(cx + cel / 2, cy + bh / 2, cel / 2, bh / 2, 4); s.fill();
+      s.strokeStyle = heeft ? "rgba(40,30,15,0.5)" : "rgba(110,116,106,0.4)"; s.lineWidth = 1.5;
+      rond(cx + cel / 2, cy + bh / 2, cel / 2, bh / 2, 4); s.stroke();
+      if (heeft) {
+        tekst("W" + (i + 1), cx + cel / 2, cy + bh * 0.34, Math.min(12, cel * 0.5), "#fff6dc", 700, "center");
+        // een paar gouden bandjes op de rug
+        s.strokeStyle = "rgba(233,169,60,0.8)"; s.lineWidth = 1.5;
+        s.beginPath(); s.moveTo(cx + 4, cy + bh * 0.6); s.lineTo(cx + cel - 4, cy + bh * 0.6); s.stroke();
+        s.beginPath(); s.moveTo(cx + 4, cy + bh * 0.75); s.lineTo(cx + cel - 4, cy + bh * 0.75); s.stroke();
+      } else {
+        tekst("?", cx + cel / 2, cy + bh / 2 + 5, Math.min(15, cel * 0.5), "#7a827a", 700, "center");
+      }
+    }
+    // De laatst gevonden boeken als leesbare zinnen eronder
+    var laatsteTekst = "";
+    if (heb.length > 0) laatsteTekst = lijst[heb[heb.length - 1]];
+    if (laatsteTekst) tekstPassend("Laatst gelezen: " + laatsteTekst, DB / 2, DH - 24, 11, "#3c5a37", 500, DB - 24);
+    tekstPassend(AANRAAK ? "Lees een missie uit om boeken te winnen" : "Escape gaat terug", DB / 2, DH - 10, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- tekenFossielen (fossielenalbum)
+  function tekenFossielen() {
+    var X = window.TammiExtra;
+    var soorten = (X && X.FOSSIELEN) ? X.FOSSIELEN : [];
+    var data = (X && X.fossielen) ? X.fossielen() : {};
+    var totaal = 0;
+    for (var k in data) if (Object.prototype.hasOwnProperty.call(data, k)) totaal += data[k] | 0;
+    menuKop("Fossielenalbum", totaal + " fossielen gevonden", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+
+    var kol = 4, rijen = 2;
+    var marge = Math.max(14, Math.round(DB * 0.05));
+    var gat = Math.max(8, Math.round(DB * 0.03));
+    var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var top = Math.round(DH * 0.27);
+    var ch = Math.min(cel * 1.25, (DH * 0.60 - (rijen - 1) * gat) / rijen);
+    for (var i = 0; i < soorten.length; i++) {
+      var naam = soorten[i];
+      var aantal = data[naam] | 0;
+      var cx = marge + (i % kol) * (cel + gat);
+      var cy = top + Math.floor(i / kol) * (ch + gat);
+      s.fillStyle = aantal > 0 ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.fill();
+      s.strokeStyle = aantal > 0 ? "rgba(150,120,60,0.7)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.stroke();
+      // Fossieltekening: een spiraal (ammoniet-achtig) of een schelpvorm.
+      s.strokeStyle = aantal > 0 ? "#8a6a30" : "rgba(120,128,116,0.5)"; s.lineWidth = 1.6;
+      s.beginPath();
+      for (var a = 0; a < 12; a++) {
+        var rr = cel * 0.03 + a * cel * 0.015;
+        var px = cx + cel / 2 + Math.cos(a) * rr;
+        var py = cy + ch * 0.34 + Math.sin(a) * rr;
+        if (a === 0) s.moveTo(px, py); else s.lineTo(px, py);
+      }
+      s.stroke();
+      tekstPassend(naam, cx + cel / 2, cy + ch * 0.66, Math.min(11, cel * 0.24), aantal > 0 ? "#20401f" : "#7a827a", 600, cel - 6);
+      tekst(String(aantal), cx + cel / 2, cy + ch - 6, Math.min(16, cel * 0.34), aantal > 0 ? "#2e6b2a" : "#8a908a", 800, "center");
+    }
+    tekstPassend("Bij het graven vind je soms een fossiel.", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- tekenVlinders (vlindercollectie)
+  function tekenVlinders() {
+    var X = window.TammiExtra;
+    var soorten = (X && X.VLINDERS) ? X.VLINDERS : [];
+    var heb = (X && X.vlinders) ? X.vlinders() : [];
+    menuKop("Vlindercollectie", heb.length + " van " + soorten.length + " vlinders", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+
+    var kol = 4, rijen = 2;
+    var marge = Math.max(14, Math.round(DB * 0.05));
+    var gat = Math.max(8, Math.round(DB * 0.03));
+    var cel = (DB - 2 * marge - (kol - 1) * gat) / kol;
+    var top = Math.round(DH * 0.27);
+    var ch = Math.min(cel * 1.25, (DH * 0.60 - (rijen - 1) * gat) / rijen);
+    for (var i = 0; i < soorten.length; i++) {
+      var naam = soorten[i];
+      var heeft = heb.indexOf(naam) >= 0;
+      var cx = marge + (i % kol) * (cel + gat);
+      var cy = top + Math.floor(i / kol) * (ch + gat);
+      s.fillStyle = heeft ? "rgba(255,255,255,0.92)" : "rgba(210,214,206,0.6)";
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.fill();
+      s.strokeStyle = heeft ? "rgba(150,120,60,0.7)" : "rgba(120,128,116,0.4)"; s.lineWidth = 1.5;
+      rond(cx + cel / 2, cy + ch / 2, cel / 2, ch / 2, 10); s.stroke();
+      if (heeft) {
+        var kleur = KLEUR_VLINDER[i % KLEUR_VLINDER.length];
+        var bxc = cx + cel / 2, byc = cy + ch * 0.34;
+        s.fillStyle = kleur;
+        s.beginPath(); s.ellipse(bxc - cel * 0.14, byc, cel * 0.13, cel * 0.20, -0.5, 0, Math.PI * 2); s.fill();
+        s.beginPath(); s.ellipse(bxc + cel * 0.14, byc, cel * 0.13, cel * 0.20, 0.5, 0, Math.PI * 2); s.fill();
+        s.fillStyle = "rgba(40,30,20,0.85)";
+        s.beginPath(); s.ellipse(bxc, byc, 1.6, cel * 0.16, 0, 0, Math.PI * 2); s.fill();
+      } else {
+        tekst("?", cx + cel / 2, cy + ch * 0.40, Math.min(15, cel * 0.5), "#7a827a", 700, "center");
+      }
+      tekstPassend(heeft ? naam : "?????", cx + cel / 2, cy + ch - 8, Math.min(10, cel * 0.22),
+        heeft ? "#20401f" : "#8a908a", 600, cel - 4);
+    }
+    tekstPassend("Vlinders fladderen zeldzaam rond in een missie.", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
   }
 
   // ---------------------------------------------------------------- tekenIntro (tussenfilmpje)
@@ -2566,7 +3193,9 @@
     if (len > 0.1) {
       dx /= len; dy /= len;
       var windFactor = T.wind ? (T.wind.richting === 1 ? 1.10 : (T.wind.richting === -1 ? 0.85 : 1.0)) : 1.0;
-      var vaart = (T.zwaarTerrein ? Math.round(232 * 0.7) : 232) * windFactor;
+      var vaart = (zwaarNu() ? Math.round(232 * 0.7) : 232) * windFactor;
+      // Regenpakje: in de regen loopt Tammi twintig procent sneller.
+      if (themaNu().weer === "regen" && T.voorraad && (T.voorraad.regenpakje | 0) > 0) vaart *= 1.2;
       t.x += dx * vaart * dt;
       t.y += dy * vaart * dt;
       t.hoek = Math.atan2(dy, dx) + Math.PI / 2;
@@ -2585,6 +3214,58 @@
     T.cam.x += (t.x - DB / 2 - T.cam.x) * Math.min(1, dt * 6);
     T.cam.y += (t.y - DH / 2 - T.cam.y) * Math.min(1, dt * 6);
 
+    // Geheime munt oppakken (loop erover of tik erop).
+    if (T.munt && !T.munt.op && afstand(t.x, t.y, T.munt.x, T.munt.y) < 36) {
+      T.munt.op = true;
+      if (window.TammiExtra && window.TammiExtra.voegGeheimeMuntToe) window.TammiExtra.voegGeheimeMuntToe();
+      if (VOORTGANG && VOORTGANG.zetMunten) VOORTGANG.zetMunten(25);
+      T.score += 50;
+      meldKort("Geheime munt! +25 munten");
+      klinkt("munt");
+      for (var mvo = 0; mvo < 12; mvo++) {
+        var mva = mvo / 12 * Math.PI * 2;
+        T.vonken.push({ x: T.munt.x, y: T.munt.y - 6,
+          vx: Math.cos(mva) * tussen(Math.random, 40, 120),
+          vy: Math.sin(mva) * tussen(Math.random, 40, 120) - 30,
+          r: tussen(Math.random, 1.4, 2.6), kleur: "#ffd166", leven: 1 });
+      }
+    }
+
+    // Mysterieuze eikel oppakken: een weetje te zien plus één ster voor deze missie.
+    if (T.eikel && !T.eikel.op && afstand(t.x, t.y, T.eikel.x, T.eikel.y) < 36) {
+      T.eikel.op = true;
+      if (window.TammiExtra && window.TammiExtra.voegEikelToe) window.TammiExtra.voegEikelToe();
+      T.eikelSterBonus = 1;
+      T.dialoogSterBonus = (T.dialoogSterBonus | 0) + 1;
+      var ekWeetje = (window.TammiExtra && window.TammiExtra.weetje) ? window.TammiExtra.weetje(T.mi) : "Een geheim van het bos.";
+      meldKort("Mysterieuze eikel! " + ekWeetje);
+      klinkt("vondst");
+      for (var evo = 0; evo < 12; evo++) {
+        var eva = evo / 12 * Math.PI * 2;
+        T.vonken.push({ x: T.eikel.x, y: T.eikel.y - 6,
+          vx: Math.cos(eva) * tussen(Math.random, 40, 120),
+          vy: Math.sin(eva) * tussen(Math.random, 40, 120) - 30,
+          r: tussen(Math.random, 1.4, 2.6), kleur: "#cfe0a0", leven: 1 });
+      }
+    }
+
+    // Vlinders vangen: raak ze aan (loop erdoorheen of tik erop).
+    if (T.vlinders.length > 0) {
+      var vlLijst3 = (window.TammiExtra && window.TammiExtra.VLINDERS) ? window.TammiExtra.VLINDERS : [];
+      for (var vi = T.vlinders.length - 1; vi >= 0; vi--) {
+        var vl = T.vlinders[vi];
+        var vp = vlinderPlek(vl);
+        if (afstand(t.x, t.y, vp.x, vp.y) < 42) {
+          var vnaam = vlLijst3[vl.soort % (vlLijst3.length || 1)] || "vlinder";
+          if (window.TammiExtra && window.TammiExtra.voegVlinderToe) window.TammiExtra.voegVlinderToe(vnaam);
+          meldKort("Vlinder gevangen: " + vnaam);
+          klinkt("vondst");
+          T.score += 60;
+          T.vlinders.splice(vi, 1);
+        }
+      }
+    }
+
     // tijd
     T.tijd -= dt;
     if (T.tijd <= 0) {
@@ -2598,12 +3279,15 @@
 
     // graven
     if (graag && t.vaart === 0) {
+      // In de sneeuw met het sneeuwtasje vindt Tammi schatten een stukje eerder.
+      var graafBereik = 52;
+      if (themaNu().weer === "sneeuw" && T.voorraad && (T.voorraad.sneeuwtasje | 0) > 0) graafBereik = 72;
       var doel = null, dd = 1e9;
       for (var i = 0; i < T.schatten.length; i++) {
         var S = T.schatten[i];
         if (S.op) continue;
         var af = afstand(t.x, t.y, S.x, S.y);
-        if (af < 52 && af < dd) { dd = af; doel = S; }
+        if (af < graafBereik && af < dd) { dd = af; doel = S; }
       }
       if (doel) {
         // Een grote schat graaft bijna twee keer zo lang; met de schop erbij juist snel.
@@ -2622,6 +3306,14 @@
           T.gedaan++;
           // Bijhouden in schattenboek
           if (window.TammiExtra && window.TammiExtra.schatGevonden) window.TammiExtra.schatGevonden(doel.soort | 0);
+          // Fossielen: bij het graven van een schat is er een kans van één op tien
+          // op een fossiel. Welk type is willekeurig maar eerlijk verdeeld.
+          if (window.TammiExtra && window.TammiExtra.FOSSIELEN && window.TammiExtra.voegFossielToe && Math.random() < 1 / 10) {
+            var fLijst = window.TammiExtra.FOSSIELEN;
+            var fNaam = fLijst[Math.floor(Math.random() * fLijst.length)];
+            window.TammiExtra.voegFossielToe(fNaam);
+            meldKort("Fossiel gevonden: " + fNaam + "!");
+          }
           // Combinatieketen: schatten snel achter elkaar vinden geeft een ketenbonus.
           // De keten loopt mee zolang je binnen vier seconden graaft; anders begint hij opnieuw.
           var nu2 = performance.now ? performance.now() : Date.now();
@@ -2694,6 +3386,18 @@
                 window.TammiExtra.markeerBriefGezien(brief.na);
               }
             }
+            // Verzamelingen bijwerken: kaartfragment (elke 20e missie), woordstempel
+            // (elke 25e missie) en het bosboek (elk weetje dat je een keer gezien hebt).
+            var X = window.TammiExtra;
+            if (X) {
+              if (((T.mi + 1) % 20) === 0 && X.voegKaartfragmentToe) {
+                X.voegKaartfragmentToe(Math.floor(T.mi / PER_HOOFDSTUK));
+              }
+              if (((T.mi + 1) % 25) === 0 && X.voegWoordstempelToe && X.WOORDSTEMPELS) {
+                X.voegWoordstempelToe(Math.floor(T.mi / 25) % X.WOORDSTEMPELS.length);
+              }
+              if (X.WEETJES && X.voegBiebToe) X.voegBiebToe(T.mi % X.WEETJES.length);
+            }
             // Elk hoogtepunt heeft zijn eigen klank en zijn eigen trilling.
             if (T.verdient > 0) klinkt("munt");
             if (besteVoor > 0 && T.score > besteVoor) { T.record = true; klinkt("record"); }
@@ -2741,8 +3445,29 @@
       }
     }
 
-    // snuffelsporen
-    if (t.snuffel && stappen % 4 === 0) {
+    // Vergeten ruïne: graaf naast de omgevallen muur voor een extra schat en een
+    // stukje verhaal.
+    if (T.ruine && !T.ruineOpen && graag && afstand(t.x, t.y, T.ruine.x, T.ruine.y) < 76) {
+      T.ruineOpen = true;
+      T.gedaan++;
+      T.score += 350;
+      klinkt("vondst");
+      meldKort("Vergeten ruïne! " + RUINE_VERHALEN[T.mi % RUINE_VERHALEN.length]);
+      if (window.TammiExtra && window.TammiExtra.schatGevonden) window.TammiExtra.schatGevonden(0);
+      for (var rvo = 0; rvo < 16; rvo++) {
+        var rva = rvo / 16 * Math.PI * 2;
+        T.vonken.push({ x: T.ruine.x, y: T.ruine.y,
+          vx: Math.cos(rva) * tussen(Math.random, 50, 150),
+          vy: Math.sin(rva) * tussen(Math.random, 50, 150) - 30,
+          r: tussen(Math.random, 1.4, 2.8),
+          kleur: "#d8d2c0", leven: 1 });
+      }
+    }
+
+    // snuffelsporen. In de sneeuw met het sneeuwtasje laat Tammi er twee keer zo
+    // veel achter.
+    var sneeuwTas = themaNu().weer === "sneeuw" && T.voorraad && (T.voorraad.sneeuwtasje | 0) > 0;
+    if (t.snuffel && stappen % (sneeuwTas ? 2 : 4) === 0) {
       var dichtst = null, d3 = 1e9;
       for (var k = 0; k < T.schatten.length; k++) {
         if (T.schatten[k].op) continue;
@@ -2751,7 +3476,7 @@
       }
       if (dichtst) {
         var hoek = Math.atan2(dichtst.y - t.y, dichtst.x - t.x);
-        var wijd = Math.min(1, d3 / 420);
+        var wijd = Math.min(1, d3 / geurReikwijdte());
         T.sporen.push({ x: t.x + Math.cos(hoek) * 30, y: t.y + Math.sin(hoek) * 30,
           vx: Math.cos(hoek) * (40 + (1 - wijd) * 90), vy: Math.sin(hoek) * (40 + (1 - wijd) * 90),
           r: 2 + (1 - wijd) * 2.4, leven: 1,
@@ -2865,8 +3590,12 @@
       if (inTegel(knoppen.verder, p)) { startVolgende(); return; }
       if (knoppen.dag && inTegel(knoppen.dag, p)) { startDag(); return; }
       if (VOORTGANG && knoppen.kast && inTegel(knoppen.kast, p)) { klinkt("tik"); T.stand = "kast"; return; }
-      if (VOORTGANG && inTegel(statsKnop(), p)) { klinkt("tik"); T.stand = "stats"; return; }
-      if (VOORTGANG && inTegel(dagboekKnop(), p)) { klinkt("tik"); T.stand = "dagboek"; return; }
+      if (VOORTGANG) {
+        var sk2 = secundairKnoppen();
+        for (var si2 = 0; si2 < sk2.length; si2++) {
+          if (inTegel(sk2[si2], p)) { klinkt("tik"); T.stand = sk2[si2].stand; return; }
+        }
+      }
       if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0 &&
           inTegel(medailleKnop(), p)) { klinkt("tik"); T.stand = "medailles"; return; }
       // Scroll registreren als de aanraak in het scrollvenster valt
@@ -2889,16 +3618,28 @@
     }
     if (T.stand === "stats") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
-      if (inTegel(schattenboekKnop(), p)) { klinkt("tik"); T.stand = "schattenboek"; return; }
+      var stk = statsKnoppen();
+      for (var sti = 0; sti < stk.length; sti++) {
+        if (inTegel(stk[sti], p)) { klinkt("tik"); T.stand = stk[sti].naam; return; }
+      }
       return;
     }
     if (T.stand === "dagboek") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
-      if (inTegel(dagboekTabKnop(0), p)) { klinkt("tik"); T.dagboekTab = 0; return; }
-      if (inTegel(dagboekTabKnop(1), p)) { klinkt("tik"); T.dagboekTab = 1; return; }
+      for (var dtb = 0; dtb < 4; dtb++) {
+        if (inTegel(dagboekTabKnop(dtb), p)) { klinkt("tik"); T.dagboekTab = dtb; return; }
+      }
       return;
     }
     if (T.stand === "schattenboek") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "stats"; return; }
+      return;
+    }
+    if (T.stand === "kaart" || T.stand === "sterrenkaart" || T.stand === "agenda" || T.stand === "bieb") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      return;
+    }
+    if (T.stand === "fossielen" || T.stand === "vlinders") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "stats"; return; }
       return;
     }
@@ -2952,6 +3693,29 @@
       volgende(); return;
     }
     if (T.stand === "afgelopen") { window.spelOpnieuw(); return; }
+    // De vergrote kaart: tik op de knop opent, nog een tik (of ergens anders)
+    // sluit hem weer.
+    if (T.stand === "spelen" && T.kaartOpen) {
+      if (kaartKnopGeraakt(p)) { T.kaartOpen = false; klinkt("tik"); return; }
+      T.kaartOpen = false; klinkt("tik"); return;
+    }
+    if (T.stand === "spelen" && kaartKnopGeraakt(p)) { T.kaartOpen = true; klinkt("tik"); return; }
+    // Tik op een vlinder om hem te vangen.
+    if (T.vlinders.length > 0) {
+      var cxv = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
+      var cyv = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
+      for (var vbi = T.vlinders.length - 1; vbi >= 0; vbi--) {
+        var vp2 = vlinderPlek(T.vlinders[vbi]);
+        if (afstand(vp2.x - cxv, vp2.y - cyv, p.x, p.y) < 30) {
+          var vn2 = (window.TammiExtra && window.TammiExtra.VLINDERS) ? window.TammiExtra.VLINDERS[T.vlinders[vbi].soort] : "vlinder";
+          if (window.TammiExtra && window.TammiExtra.voegVlinderToe) window.TammiExtra.voegVlinderToe(vn2);
+          meldKort("Vlinder gevangen: " + vn2);
+          klinkt("vondst");
+          T.vlinders.splice(vbi, 1);
+          return;
+        }
+      }
+    }
     var spulK = spulKnoppen();
     for (var sk = 0; sk < spulK.length; sk++) {
       if (knopGeraakt(spulK[sk], p)) { gebruikSpul(spulK[sk].naam); return; }

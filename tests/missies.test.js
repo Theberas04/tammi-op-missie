@@ -16,6 +16,7 @@ const SCHIL = fs.readFileSync(path.join(WORTEL, "tammi-schil.js"), "utf8");
 const REGELS = require(path.join(WORTEL, "voortgang.js"));
 const GELUID = require(path.join(WORTEL, "geluid.js"));
 const WINKEL = require(path.join(WORTEL, "winkel.js"));
+const EXTRA_BRON = fs.readFileSync(path.join(WORTEL, "extra.js"), "utf8");
 
 const HOOGTE = {
   "boom-loof": 232, "boom-den": 252, "strunk": 64, "rots": 52,
@@ -511,6 +512,7 @@ test("de kast heeft vachten en spullen met eerlijke prijzen", () => {
   for (const v of WINKEL.VACHTEN) {
     if (v.prijs === 0) continue;
     if (v.sprites) continue;  // eigen-sprite-vachten (verjaardag) hoeven geen tint te hebben
+    if (v.hoed) continue;     // accessoire-vachten (boswachterspet) zijn geen kleurlaag
     assert.ok(/^\d+,\d+,\d+$/.test(v.kleur), `vacht ${v.naam} heeft geen geldige kleur`);
     assert.ok(v.sterkte > 0 && v.sterkte <= 0.7, `vacht ${v.naam}: sterkte ${v.sterkte} valt buiten de band`);
   }
@@ -613,4 +615,125 @@ test("de mastercode TAMMI-ALLES blijft altijd werken", () => {
   // En hij hoort ook de verjaardagsvacht mee te geven.
   assert.ok(/\[.*"verjaardag"\s*\]/.test(SCHIL),
     "TAMMI-ALLES hoort ook de verjaardagsvacht te geven");
+});
+
+// ---------------------------------------------------------------- ronde 1: verzamelen, kaarten, uitrusting
+
+function laadExtra() {
+  const winkel = new Map();
+  const opslag = {
+    getItem: (k) => (winkel.has(k) ? winkel.get(k) : null),
+    setItem: (k, v) => winkel.set(k, String(v)),
+    removeItem: (k) => winkel.delete(k)
+  };
+  const fn = new Function("window", "localStorage", EXTRA_BRON + "\nreturn window.TammiExtra;");
+  return fn({}, opslag);
+}
+
+test("extra.js levert de verzamellijsten en de bijbehorende hulpjes", () => {
+  const api = laadExtra();
+  assert.ok(Array.isArray(api.WOORDSTEMPELS) && api.WOORDSTEMPELS.length === 40, "veertig boswoorden");
+  assert.strictEqual(new Set(api.WOORDSTEMPELS).size, 40, "de boswoorden zijn uniek");
+  assert.ok(Array.isArray(api.FOSSIELEN) && api.FOSSIELEN.length === 8, "acht fossieltypes");
+  assert.strictEqual(new Set(api.FOSSIELEN).size, 8, "de fossieltypes zijn uniek");
+  assert.ok(Array.isArray(api.VLINDERS) && api.VLINDERS.length === 8, "acht vlindersoorten");
+  assert.strictEqual(new Set(api.VLINDERS).size, 8, "de vlindersoorten zijn uniek");
+  assert.ok(Array.isArray(api.NOTITIES) && api.NOTITIES.length === 25, "vijfentwintig notities");
+  for (const fn of ["kaartfragmenten", "voegKaartfragmentToe", "geheimeMunten", "voegGeheimeMuntToe",
+    "eikels", "voegEikelToe", "woordstempels", "voegWoordstempelToe", "fossielen", "voegFossielToe",
+    "vlinders", "voegVlinderToe", "bieb", "voegBiebToe"]) {
+    assert.strictEqual(typeof api[fn], "function", `extra.js mist ${fn}`);
+  }
+});
+
+test("de verzamelingen gebruiken de juiste opslagsleutels", () => {
+  for (const sleutel of ["tammi.kaartfragmenten", "tammi.geheimeMunten", "tammi.eikels",
+    "tammi.woordstempels", "tammi.fossielen", "tammi.vlinders", "tammi.bieb"]) {
+    assert.ok(EXTRA_BRON.includes(sleutel), `extra.js hoort ${sleutel} te gebruiken`);
+  }
+});
+
+test("de verzamelingen worden bewaard en verhogen nooit vals", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.voegKaartfragmentToe(3), true);
+  assert.strictEqual(api.voegKaartfragmentToe(3), false, "hetzelfde fragment maar één keer");
+  assert.deepStrictEqual(api.kaartfragmenten(), [3]);
+  assert.strictEqual(api.voegKaartfragmentToe(99), false, "hoofdstuk 99 bestaat niet");
+  assert.strictEqual(api.geheimeMunten(), 0);
+  api.voegGeheimeMuntToe(); api.voegGeheimeMuntToe();
+  assert.strictEqual(api.geheimeMunten(), 2);
+  api.voegEikelToe();
+  assert.strictEqual(api.eikels(), 1);
+  assert.strictEqual(api.voegWoordstempelToe(5), true);
+  assert.deepStrictEqual(api.woordstempels(), [5]);
+  assert.strictEqual(api.voegFossielToe("ammoniet"), true);
+  assert.strictEqual(api.voegFossielToe("bestaat-niet"), false);
+  assert.strictEqual(api.fossielen()["ammoniet"], 1);
+  assert.strictEqual(api.voegVlinderToe("dagpauwoog"), true);
+  assert.deepStrictEqual(api.vlinders(), ["dagpauwoog"]);
+  assert.strictEqual(api.voegBiebToe(2), true);
+  assert.deepStrictEqual(api.bieb(), [2]);
+});
+
+test("het spel bouwt de nieuwe schermen, de kaart en de verzamelplekken", () => {
+  for (const fn of ["tekenKaart", "tekenSterrenkaart", "tekenAgenda", "tekenBieb", "tekenFossielen", "tekenVlinders"]) {
+    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+  }
+  for (const stand of ["kaart", "sterrenkaart", "agenda", "bieb", "fossielen", "vlinders"]) {
+    assert.ok(SPEL.includes('T.stand === "' + stand + '"'), `de stand ${stand} ontbreekt in spel.js`);
+  }
+  assert.ok(SPEL.includes("T.munt"), "de geheime munt hoort in het spel te zitten");
+  assert.ok(SPEL.includes("T.eikel"), "de mysterieuze eikel hoort in het spel te zitten");
+  assert.ok(SPEL.includes("T.vlinders"), "de vlinders horen in het spel te zitten");
+  assert.ok(SPEL.includes("T.ruine"), "de vergeten ruïne hoort in het spel te zitten");
+  assert.ok(SPEL.includes("voegKaartfragmentToe"), "een gehaalde missie hoort kaartfragmenten bij te houden");
+  assert.ok(SPEL.includes("voegWoordstempelToe"), "missies horen woordstempels bij te houden");
+  assert.ok(SPEL.includes("voegFossielToe"), "graven hoort fossielen op te leveren");
+  assert.ok(SPEL.includes("voegBiebToe"), "weetjes horen in de bibliotheek te komen");
+  assert.ok(SPEL.includes("tekenKaartOverlay"), "de kaartvergroting hoort er te zijn");
+  assert.ok(SPEL.includes("kaartKnopGeraakt"), "de kaart-knop hoort te werken");
+  assert.ok(SPEL.includes("T.kaartOpen"), "de kaartvergroting hoort open en dicht te kunnen");
+  assert.ok(SPEL.includes("500") || SPEL.includes("? 20 : 12"), "de zaklamp hoort de kaars langer te laten branden");
+});
+
+test("de kaartfragmenten komen elke twintigste missie, de woorden elke vijfentwintigste", () => {
+  assert.ok(SPEL.includes("(T.mi + 1) % 20"), "kaartfragmenten horen bij elke twintigste missie");
+  assert.ok(SPEL.includes("(T.mi + 1) % 25"), "woordstempels horen bij elke vijfentwintigste missie");
+  assert.ok(SPEL.includes("% 30"), "de vergeten ruïne hoort bij elke dertigste missie");
+  assert.ok(SPEL.includes("1 / 12"), "de geheime munt hoort zeldzaam te zijn");
+  assert.ok(SPEL.includes("1 / 15"), "de mysterieuze eikel hoort zeldzaam te zijn");
+  assert.ok(SPEL.includes("1 / 8"), "de vlinders horen zeldzaam te zijn");
+  assert.ok(SPEL.includes("1 / 10"), "fossielen horen bij het graven zeldzaam te zijn");
+});
+
+test("de uitrusting zit in de winkel en werkt passief", () => {
+  const pet = WINKEL.VACHTEN.find((v) => v.naam === "pet");
+  assert.ok(pet, "de boswachterspet hoort in de kast te staan");
+  assert.strictEqual(pet.prijs, 600, "de boswachterspet hoort 600 munten te kosten");
+  assert.strictEqual(pet.hoed, true, "de boswachterspet hoort als hoed gemarkeerd te zijn");
+  const nodig = { regenpakje: 350, zwemvest: 400, sneeuwtasje: 300, spoorhond: 800, zaklamp: 500 };
+  for (const naam of Object.keys(nodig)) {
+    const sp = WINKEL.vindSpul(naam);
+    assert.ok(sp, `spul ${naam} hoort in de winkel te staan`);
+    assert.strictEqual(sp.prijs, nodig[naam], `spul ${naam} hoort ${nodig[naam]} munten te kosten`);
+    assert.strictEqual(sp.passief, true, `spul ${naam} hoort passief te zijn`);
+  }
+  assert.ok(SPEL.includes("T.voorraad.spoorhond"), "de spoorhond hoort de geur te rekken");
+  assert.ok(SPEL.includes("?: 590 : 420") || SPEL.includes("590 : 420"), "de spoorhond hoort de reikwijdte naar 590 te brengen");
+  assert.ok(SPEL.includes("T.voorraad.zwemvest"), "het zwemvest hoort zwaar terrein op te heffen");
+  assert.ok(SPEL.includes("T.voorraad.regenpakje"), "het regenpakje hoort sneller te maken in de regen");
+  assert.ok(SPEL.includes("T.voorraad.sneeuwtasje"), "het sneeuwtasje hoort in de sneeuw te werken");
+  assert.ok(SPEL.includes("T.voorraad.zaklamp"), "de zaklamp hoort de kaars langer te laten branden");
+  assert.ok(SPEL.includes("vachtObj.hoed"), "spel.js hoort de pet op Tammi te tekenen");
+});
+
+test("de bril is een keuzelijst met vier soorten", () => {
+  const INST = fs.readFileSync(path.join(WORTEL, "instellingen.js"), "utf8");
+  for (const b of ["geen", "zonnebril", "leesbril", "gekleurde"]) {
+    assert.ok(INST.includes(b), `instellingen.js mist de bril "${b}"`);
+  }
+  assert.ok(INST.includes("brilSoort"), "instellingen.js hoort brilSoort te kennen");
+  assert.ok(SPEL.includes("brilSoort"), "spel.js hoort de brilsoort te gebruiken");
+  assert.ok(PAGINA.includes('id="inst-bril"'), "de pagina hoort een bril-keuze te hebben");
+  assert.ok(/<select id="inst-bril">/.test(PAGINA), "de bril hoort een keuzelijst te zijn");
 });

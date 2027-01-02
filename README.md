@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-2.0.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-3.1.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -18,7 +18,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-1.8.0.apk` van de
+Download `Tammi-op-missie-Android-3.1.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -115,11 +115,45 @@ de kast staat dan ook "reeks van 7 dagen" in plaats van een prijs.
 | Bot | 30 | +30 seconden |
 | Geurkaars | 40 | alle schatten lichten op, twaalf seconden lang |
 | Schop | 25 | graven gaat dubbel zo snel |
+| Regenpakje | 350 | in de regen loopt Tammi 20% sneller |
+| Zwemvest | 400 | geen last van zwaar terrein |
+| Sneeuwtasje | 300 | in de sneeuw meer sporen en schatten eerder gevonden |
+| Spoorhond | 800 | de geur reikt 40% verder |
+| Zaklamp | 500 | de geurkaars brandt langer (twintig seconden) |
+
+De eerste drie gebruik je met een tik; de uitrusting onderaan werkt vanzelf zolang
+je hem in je zak hebt.
 
 Wat je in je zak hebt verschijnt tijdens een missie als ronde knoppen linksonder
 (met 1, 2 en 3 op een toetsenbord). Tik ze aan als je ze nodig hebt.
 
 ![Spullen in een missie](docs/spullen.png)
+
+**De boswachterspet.** Voor 600 munten krijgt Tammi een groene pet op haar kop,
+naast de vachten in de kast.
+
+## Verzamelen en kaarten
+
+Negen verzamelingen om naar te speuren. Ze staan op het startscherm in de
+secundaire balk (Kaart, Sterren, Agenda, Bieb) en in het statistiekenscherm
+(Schattenboek, Fossielen, Vlinders).
+
+| verzameling | waar vind je het | wat je ziet |
+|---|---|---|
+| Kaartfragmenten | elke 20e missie | 50 perkamentstukjes op de kaart van het bos |
+| Geheime munten | zeldzaam in de wereld (~1 op 12) | +25 munten en een teller in de statistieken |
+| Mysterieuze eikels | zeldzaam in de wereld (~1 op 15) | een bosfeitje plus één ster |
+| Woordstempels | elke 25e missie | 40 boswoorden op het derde dagboekblad |
+| Fossielen | bij het graven van een schat (~1 op 10) | acht soorten in het fossielenalbum |
+| Vlinders | zeldzaam in een missie (~1 op 8) | acht soorten om te vangen |
+| Notities | na elke 80 gehaalde missies | briefjes op ruitjespapier in het dagboek |
+| Bosboeken | elk weetje dat je een keer zag | boeken op een plank in de bibliotheek |
+| Sterrenkaart | je sterren per hoofdstuk | 50 vakjes in een kleurverloop |
+
+De **Sterrenkaart** toont je sterren per hoofdstuk. Tijdens een missie opent de
+**kaart**-knop rechtsboven een vergrote kaart van de wereld met alle schatten als
+stipjes en Tammi als pijltje. Op de **kaart-agenda** zie je per dag van de week
+welke dagmissie er is.
 
 ## Pauzeren, bewaren en de dagelijkse missie
 

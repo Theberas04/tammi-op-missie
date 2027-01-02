@@ -449,7 +449,7 @@
     }
     if (gevonden.soort === "vacht" || gevonden.soort === "alles") {
       var teGevenVachten = gevonden.soort === "alles"
-        ? ["goud", "sneeuw", "schaduw", "bos", "zonsondergang", "sterrenvacht", "verjaardag"]
+        ? ["goud", "sneeuw", "schaduw", "bos", "zonsondergang", "pet", "sterrenvacht", "verjaardag"]
         : [gevonden.waarde];
       for (var v = 0; v < teGevenVachten.length; v++) {
         var vn = teGevenVachten[v];
@@ -788,7 +788,7 @@
       if (n) n.value = INST.naamBos();
       if (v) v.value = INST.verjaardag();
       if (m) { m.value = INST.tammiMaat(); if (ml) ml.textContent = Math.round(INST.tammiMaat() * 100) + "%"; }
-      if (br) br.checked = INST.bril();
+      if (br) br.value = INST.brilSoort ? INST.brilSoort() : "geen";
       if (li) li.checked = INST.links();
       if (ti) ti.checked = !INST.timer();
       if (sp) sp.checked = INST.spiegel();
@@ -816,7 +816,7 @@
       if (n) INST.zetNaamBos(n.value);
       if (v) INST.zetVerjaardag(v.value);
       if (m) INST.zetTammiMaat(parseFloat(m.value));
-      if (br) INST.zetBril(br.checked);
+      if (br) { if (INST.zetBrilSoort) INST.zetBrilSoort(br.value); else INST.zetBril(br.checked); }
       if (li) INST.zetLinks(li.checked);
       if (ti) INST.zetTimer(!ti.checked);
       if (sp) INST.zetSpiegel(sp.checked);

@@ -181,6 +181,189 @@
     } catch (e) { /* niets */ }
   }
 
+  // ---------------------------------------------------------------- boswoorden (woordstempels)
+  // Veertig Nederlandse boswoorden. In elke 25e missie vind je er één als stempel.
+  var WOORDSTEMPELS = [
+    "eik", "mos", "beek", "dauw", "varen", "den", "blad", "das", "spoor", "nevel",
+    "wolf", "eikel", "holte", "struik", "kluit", "rijs", "veen", "heide", "kim", "lot",
+    "vacht", "tak", "noot", "burcht", "adder", "vlinder", "humus", "loo", "geruis", "wortel",
+    "knoest", "zode", "dop", "twijg", "vlier", "braam", "sluier", "ruis", "zoom", "groen"
+  ];
+
+  // ---------------------------------------------------------------- fossielen (acht soorten)
+  var FOSSIELEN = [
+    "ammoniet", "belemniet", "haaientand", "zeelilie",
+    "trilobiet", "voetspoor", "dennenappel", "barnsteen"
+  ];
+
+  // ---------------------------------------------------------------- vlinders (acht soorten)
+  var VLINDERS = [
+    "citroenvlinder", "dagpauwoog", "atalanta", "kleine vos",
+    "koolwitje", "gehakkelde aurelia", "bont zandoogje", "oranjetipje"
+  ];
+
+  // ---------------------------------------------------------------- Tammi's notities (vijfentwintig)
+  // Korte briefjes die vrijkomen na elke tachtig gehaalde missies (80, 160, ...).
+  var NOTITIES = [
+    "Vandaag voor het eerst een spoor gevonden dat niet van mij was. Van wie wel?",
+    "De oude eik ruikt naar honing als de zon erop staat. Ik ga daar vaker langs.",
+    "Mayra zei dat ik te snel graaf. Maar de schat wou eruit!",
+    "Ik heb een veer gevonden. Van een uil, denk ik. Bewaard tussen mijn bladeren.",
+    "Het mos is zachter na de regen. Mijn poten zakken er bijna in weg.",
+    "Vandaag geen haast. Gewoon gelopen en geluisterd naar de vogels.",
+    "Er lag ijs op de plas. Ik heb mijn neus erop gedrukt en het kraakte.",
+    "Een vlinder bleef op mijn snuit zitten. Ik durfde niet te niezen.",
+    "Het bos is 's nachts niet stil. Er is altijd wel iets dat ritselt.",
+    "Ik heb geleerd: graaf nooit waar mieren wonen. Ze zijn snel boos.",
+    "De beek stond hoog vandaag. Ik heb er met mijn poten in gestaan, lekker koel.",
+    "Een dennenappel op mijn kop viel. Ik schrok, toen lachte ik.",
+    "Sven vertelde dat hij noten verstopt. Ik heb niets gevraagd, maar wel geroken.",
+    "Vandaag een fossiel gevonden. Zo oud! Ouder dan de oudste boom hier.",
+    "Mijn beste truc: snuffel laag, graaf hoog. Werkt bijna altijd.",
+    "Het regende de hele dag. Ik rook de schatten door het water heen.",
+    "Ik heb een gat gegraven en er weer dichtgemaakt. Soms is graven leuk op zich.",
+    "Boris was in de buurt. Ik deed alsof ik hem niet zag. Hij deed hetzelfde.",
+    "Als ik moe ben leg ik mijn snuit op de koele aarde. Dan gaat het weer.",
+    "Vandaag alle schatten gevonden op één dag. Dat was een goede dag.",
+    "Ik hou van de geur van net gevallen bladeren. Bruin en knapperig.",
+    "Er groeit een paddenstoel op mijn lievelingssteen. Ik loop eromheen nu.",
+    "De sterren boven het bos zijn mooier dan overdag de zon.",
+    "Ik heb een kaartfragment gevonden. Een klein stukje perkament, ruikt oud.",
+    "Morgen ga ik weer. Het bos wacht altijd op mij.",
+  ];
+
+  // ---------------------------------------------------------------- verzamelingen (localStorage)
+  // Kaartfragmenten: een lijst met hoofdstuknummers (0-49).
+  var S_KAART = "tammi.kaartfragmenten";
+  function kaartfragmenten() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_KAART) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return typeof n === "number" && n >= 0 && n < 50; });
+    } catch (e) { return []; }
+  }
+  function voegKaartfragmentToe(hs) {
+    var hs2 = hs | 0;
+    if (hs2 < 0 || hs2 >= 50) return false;
+    try {
+      var lijst = kaartfragmenten();
+      if (lijst.indexOf(hs2) >= 0) return false;
+      lijst.push(hs2);
+      localStorage.setItem(S_KAART, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Geheime munten: hoeveel je er gevonden hebt.
+  var S_MUNTEN = "tammi.geheimeMunten";
+  function geheimeMunten() {
+    try { var n = parseInt(localStorage.getItem(S_MUNTEN), 10); return isFinite(n) && n >= 0 ? n : 0; }
+    catch (e) { return 0; }
+  }
+  function voegGeheimeMuntToe() {
+    var n = geheimeMunten() + 1;
+    try { localStorage.setItem(S_MUNTEN, String(n)); } catch (e) { /* niets */ }
+    return n;
+  }
+
+  // Mysterieuze eikels.
+  var S_EIKELS = "tammi.eikels";
+  function eikels() {
+    try { var n = parseInt(localStorage.getItem(S_EIKELS), 10); return isFinite(n) && n >= 0 ? n : 0; }
+    catch (e) { return 0; }
+  }
+  function voegEikelToe() {
+    var n = eikels() + 1;
+    try { localStorage.setItem(S_EIKELS, String(n)); } catch (e) { /* niets */ }
+    return n;
+  }
+
+  // Woordstempels: een lijst met woordindices.
+  var S_WOORDEN = "tammi.woordstempels";
+  function woordstempels() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_WOORDEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return typeof n === "number" && n >= 0 && n < WOORDSTEMPELS.length; });
+    } catch (e) { return []; }
+  }
+  function voegWoordstempelToe(idx) {
+    var i2 = idx | 0;
+    if (i2 < 0 || i2 >= WOORDSTEMPELS.length) return false;
+    try {
+      var lijst = woordstempels();
+      if (lijst.indexOf(i2) >= 0) return false;
+      lijst.push(i2);
+      localStorage.setItem(S_WOORDEN, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Fossielen: per soort een aantal.
+  var S_FOSSIELEN = "tammi.fossielen";
+  function fossielen() {
+    var uit = {};
+    try {
+      var data = JSON.parse(localStorage.getItem(S_FOSSIELEN) || "{}");
+      if (!data || typeof data !== "object") data = {};
+      for (var i = 0; i < FOSSIELEN.length; i++) uit[FOSSIELEN[i]] = data[FOSSIELEN[i]] | 0;
+    } catch (e) {
+      for (var j = 0; j < FOSSIELEN.length; j++) uit[FOSSIELEN[j]] = 0;
+    }
+    return uit;
+  }
+  function voegFossielToe(naam) {
+    if (FOSSIELEN.indexOf(naam) < 0) return false;
+    try {
+      var data = JSON.parse(localStorage.getItem(S_FOSSIELEN) || "{}");
+      if (!data || typeof data !== "object") data = {};
+      data[naam] = (data[naam] | 0) + 1;
+      localStorage.setItem(S_FOSSIELEN, JSON.stringify(data));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Vlinders: een lijst met soortnamen.
+  var S_VLINDERS = "tammi.vlinders";
+  function vlinders() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_VLINDERS) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return VLINDERS.indexOf(n) >= 0; });
+    } catch (e) { return []; }
+  }
+  function voegVlinderToe(naam) {
+    if (VLINDERS.indexOf(naam) < 0) return false;
+    try {
+      var lijst = vlinders();
+      if (lijst.indexOf(naam) >= 0) return false;
+      lijst.push(naam);
+      localStorage.setItem(S_VLINDERS, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
+  // Bosboek-bibliotheek: welke weetjes (op index) je al gezien hebt.
+  var S_BIEB = "tammi.bieb";
+  function bieb() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_BIEB) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return typeof n === "number" && n >= 0 && n < WEETJES.length; });
+    } catch (e) { return []; }
+  }
+  function voegBiebToe(idx) {
+    var i2 = idx | 0;
+    if (i2 < 0 || i2 >= WEETJES.length) return false;
+    try {
+      var lijst = bieb();
+      if (lijst.indexOf(i2) >= 0) return false;
+      lijst.push(i2);
+      localStorage.setItem(S_BIEB, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+
   // ---------------------------------------------------------------- combinatie-teller
   // De combobonus loopt in het spel; hier alleen de label-teruggave.
   function comboLabel(n) {
@@ -257,5 +440,24 @@
     markeerIntro: markeerIntro,
     schatGevonden: schatGevonden,
     schattenboek: schattenboek,
+    // Verzamelingen (ronde 1: verzamelen, kaarten, uitrusting)
+    WOORDSTEMPELS: WOORDSTEMPELS,
+    FOSSIELEN: FOSSIELEN,
+    VLINDERS: VLINDERS,
+    NOTITIES: NOTITIES,
+    kaartfragmenten: kaartfragmenten,
+    voegKaartfragmentToe: voegKaartfragmentToe,
+    geheimeMunten: geheimeMunten,
+    voegGeheimeMuntToe: voegGeheimeMuntToe,
+    eikels: eikels,
+    voegEikelToe: voegEikelToe,
+    woordstempels: woordstempels,
+    voegWoordstempelToe: voegWoordstempelToe,
+    fossielen: fossielen,
+    voegFossielToe: voegFossielToe,
+    vlinders: vlinders,
+    voegVlinderToe: voegVlinderToe,
+    bieb: bieb,
+    voegBiebToe: voegBiebToe,
   };
 })();
