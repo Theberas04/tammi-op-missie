@@ -836,6 +836,16 @@ test("het trainingsschema kent zeven dagen en wordt bewaard", () => {
   assert.ok(SPEL.includes('T.stand === "training"'), "het trainingsscherm hoort een eigen stand te hebben");
 });
 
+test("de indeling van elk scherm klopt op elk schermformaat", () => {
+  // Deze proef tekent alle eenentwintig schermen op zes schermformaten en kijkt of
+  // er tekst over tekst valt, of tekst van het scherm loopt, en of de knoppen van
+  // het startscherm de balk of de onderregel van de kop raken.
+  const { execFileSync } = require("node:child_process");
+  const uit = execFileSync(process.execPath,
+    [path.join(WORTEL, "tools", "controleer-indeling.js")], { encoding: "utf8" });
+  assert.ok(uit.includes("Alles in orde"), "de indelingcontrole meldt een probleem:\n" + uit);
+});
+
 test("de mini-spelletjes zijn eruit gehaald, de natuur is er nog", () => {
   // Op verzoek van Tom zijn de vier mini-spelletjes verwijderd. Ze mogen nergens
   // meer opduiken: geen scherm, geen functie, geen ingang in het menu.
@@ -1109,7 +1119,9 @@ test("de verjaardagsmodus viert feest op drie februari en op je eigen dag", () =
   assert.strictEqual(api.verjaardagsmodus(new Date(2027, 5, 1).getTime(), "01-06"), true, "je eigen datum telt ook");
   assert.ok(SPEL.includes("function feestNu"), "spel.js hoort de feestmodus te kennen");
   assert.ok(SPEL.includes("T.feest"), "een missie hoort de feestmodus te zetten");
-  assert.ok(SPEL.includes("Er is iets te vieren!"), "het menu hoort de feestregel te tonen");
+  // De feestregel staat sinds de opruiming in de onderregel van de kop, niet meer
+  // als losse tekst over de knoppen heen.
+  assert.ok(SPEL.includes("er is iets te vieren!"), "het menu hoort de feestregel te tonen");
   assert.ok(SPEL.includes("tekenMenuSeizoen"), "het menu hoort versierd te worden");
   assert.ok(SCHIL.includes("tammi.feestGift"), "de schil hoort het feestcadeau één keer per dag te geven");
 });

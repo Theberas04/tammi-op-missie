@@ -165,6 +165,43 @@
     s.fillStyle = kleur; s.fillText(t, x, y);
   }
   function afstand(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
+  // Zelfde als tekstPassend, maar links uitgelijnd: nodig voor rijen waar de
+  // tekst ergens links begint en niet over het einde van de rij mag lopen.
+  function tekstLinksPassend(t, x, y, maat, kleur, dik, maxBreedte) {
+    var mt = maat;
+    s.font = (dik || 600) + " " + mt + "px system-ui, Segoe UI, Roboto, sans-serif";
+    while (mt > 9 && s.measureText(t).width > maxBreedte) {
+      mt -= 1;
+      s.font = (dik || 600) + " " + mt + "px system-ui, Segoe UI, Roboto, sans-serif";
+    }
+    s.textAlign = "left"; s.textBaseline = "alphabetic";
+    s.fillStyle = kleur; s.fillText(t, x, y);
+  }
+  // Lange teksten netjes over meerdere regels, gecentreerd. tekstPassend krimpt
+  // maar tot 9 punten; een heel lange zin loopt daarna alsnog van het scherm.
+  function tekstGewikkeld(t, x, y, maat, kleur, dik, maxBreedte, regelHoogte) {
+    var mt = maat;
+    var lh = regelHoogte || Math.round(maat * 1.35);
+    function zetFont() { s.font = (dik || 600) + " " + mt + "px system-ui, Segoe UI, Roboto, sans-serif"; }
+    function breedte(v) { zetFont(); return s.measureText(v).width; }
+    // Krimp zolang de tekst nog niet in een paar regels te persen is.
+    zetFont();
+    while (mt > 10 && s.measureText(String(t)).width > maxBreedte * 3) { mt -= 1; zetFont(); }
+    var woorden = String(t).split(" ");
+    var regels = [], huidig = "";
+    for (var i = 0; i < woorden.length; i++) {
+      var proef = huidig ? huidig + " " + woorden[i] : woorden[i];
+      if (breedte(proef) > maxBreedte && huidig) { regels.push(huidig); huidig = woorden[i]; }
+      else huidig = proef;
+    }
+    if (huidig) regels.push(huidig);
+    s.textAlign = "center"; s.textBaseline = "alphabetic";
+    for (var r = 0; r < regels.length; r++) {
+      s.fillStyle = kleur;
+      s.fillText(regels[r], x, y + r * lh);
+    }
+    return regels.length;
+  }
   // Hoe ver de geur draagt als Tammi snuffelt. De spoorhond-vaardigheid rekt dat op
   // met veertig procent (420 -> 590).
   function geurReikwijdte() {
@@ -2522,7 +2559,10 @@
   // bewaarde missie), de dagelijkse missie en de kast.
   function startKnoppen() {
     var marge = Math.max(10, Math.round(DB * 0.035));
-    var y = rasterBoven() - 48;
+    // De knoppenrij hangt onder de onderregel van de kop, niet aan een vaste
+    // afstand vanaf de bovenkant: anders schuift hij op een kort scherm over de
+    // onderregel heen.
+    var y = Math.max(menuKopOnder() + 10, rasterBoven() - 48);
     var binnen = DB - 2 * marge;
     if (!VOORTGANG) {
       return { verder: { x: marge, y: y, b: binnen, h: 34 }, dag: null, kast: null };
@@ -2553,8 +2593,18 @@
   }
   function menuKop(titel, onder, hs) {
     menuAchtergrond(hs);
-    tekstPassend(titel, DB / 2, Math.round(DH * 0.085), Math.min(28, DH * 0.042), "#20401f", 800, DB - 20);
-    if (onder) tekstPassend(onder, DB / 2, Math.round(DH * 0.085) + 21, 13, "#3c5a37", 600, DB - 24);
+    tekstPassend(titel, DB / 2, Math.round(DH * 0.075), Math.min(26, DH * 0.038), "#20401f", 800, DB - 20);
+    if (onder) tekstPassend(onder, DB / 2, menuKopOnder(), 13, "#3c5a37", 600, DB - 24);
+  }
+  // De onderregel van de kop. De afstand schaalt mee met de schermhoogte, anders
+  // schuift de regel op een kort scherm onder de knoppen.
+  // De bovenkant van de secundaire balk. Schuift mee als de knoppenrij lager
+  // uitkomt, zodat balk en knoppen elkaar nooit raken.
+  function menuBalkBoven() {
+    return Math.max(rasterBoven(), startKnoppen().verder.y + 34 + 6);
+  }
+  function menuKopOnder() {
+    return Math.round(DH * 0.075) + Math.max(24, Math.round(DH * 0.038));
   }
   function tekenKroon(x, y, maat, kleur) {
     s.fillStyle = kleur;
@@ -2716,7 +2766,14 @@
     if (reeks > 0) onder += "  \u00b7  reeks " + reeks + (reeks >= nodig ? " \u2713" : "/" + nodig);
     // Het weer van vandaag staat ook in het menu.
     onder += "  \u00b7  weer " + dagWeerNu();
+    // Is er iets te vieren? Dan staat dat in de onderregel, niet los over de
+    // knoppen heen.
+    if (feestNu()) onder += "  \u00b7  er is iets te vieren!";
     menuKop("Tammi op missie", onder, T.cursor);
+
+    // Seizoensversiering (slinger, sneeuw, tent). Die hoort achter de knoppen en
+    // de rijen te vallen, dus tekenen we hem hier — vóór de knoppen.
+    tekenMenuSeizoen();
 
     // Actieknoppen: Verder, Dag, Kast
     var knoppen = startKnoppen();
@@ -2734,9 +2791,9 @@
       knopVlak(knoppen.kast, "rgba(255,255,255,0.9)", "#2e6b2a", "\uD83D\uDCB0 " + muntenVan());
     }
 
-    // Secundaire balk: Stats | Dagboek | medailleteller
+    // Secundaire balk met de schermknoppen en de medailleteller.
     s.fillStyle = "rgba(52,90,44,0.10)";
-    s.fillRect(0, rasterBoven(), DB, menuRijBoven() - rasterBoven());
+    s.fillRect(0, menuBalkBoven(), DB, Math.max(0, menuRijBoven() - menuBalkBoven()));
     s.strokeStyle = "rgba(52,90,44,0.18)"; s.lineWidth = 1;
     s.beginPath();
     s.moveTo(0, menuRijBoven() - 0.5); s.lineTo(DB, menuRijBoven() - 0.5); s.stroke();
@@ -2753,7 +2810,7 @@
       if (VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0) {
         var gehad = VOORTGANG.medaillesGehaald ? VOORTGANG.medaillesGehaald() : 0;
         var mk = medailleKnop();
-        var myc = rasterBoven() + (menuRijBoven() - rasterBoven()) / 2;
+        var myc = mk.y + mk.h / 2;
         tekenMedaille(mk.x + mk.b / 2, myc, Math.min(mk.b * 0.38, 12), true);
         tekst(gehad + "/" + VOORTGANG.medaillesTotaal(),
           mk.x + mk.b / 2, myc + 15, 10, "#20401f", 600, "center");
@@ -2780,31 +2837,31 @@
       s.fillRect(DB - 5.5, barY, 3, barH);
     }
 
-    // Seizoensversiering van het menu (slingers, sneeuw, tent) en de feestmelding.
-    tekenMenuSeizoen();
-
     tekstPassend(AANRAAK ? "tik een hoofdstuk aan" : "pijltjes kiezen, Enter openen",
       DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
   }
   // Versiering van het startscherm per seizoen en per feestdag. Alles met paden.
+  // De versiering staat in de bovenrand en wordt vóór de knoppen getekend, zodat
+  // ze nooit over de knoppen of de tekst heen valt.
   function tekenMenuSeizoen() {
-    // Verjaardagsmodus: slingers bovenin en een feestelijke regel.
+    // Verjaardagsmodus: een slinger langs de bovenrand.
     if (feestNu()) {
       var kleuren = ["#ff5d8f", "#ffd166", "#7fd14f", "#5fa8e0"];
-      for (var vlag = 0; vlag < 12; vlag++) {
-        var vx = (vlag + 0.5) / 12 * DB;
+      var slingerH = Math.max(10, Math.round(DH * 0.020));
+      var slingerTop = Math.round(DH * 0.004);
+      for (var vlag = 0; vlag < 14; vlag++) {
+        var vx = (vlag + 0.5) / 14 * DB;
         s.fillStyle = kleuren[vlag % kleuren.length];
         s.beginPath();
-        s.moveTo(vx - 10, Math.round(DH * 0.115));
-        s.lineTo(vx + 10, Math.round(DH * 0.115));
-        s.lineTo(vx, Math.round(DH * 0.115) + 16);
+        s.moveTo(vx - 9, slingerTop);
+        s.lineTo(vx + 9, slingerTop);
+        s.lineTo(vx, slingerTop + slingerH);
         s.closePath(); s.fill();
       }
       s.strokeStyle = "rgba(120,80,60,0.5)"; s.lineWidth = 1.5;
-      s.beginPath(); s.moveTo(0, Math.round(DH * 0.115)); s.lineTo(DB, Math.round(DH * 0.115)); s.stroke();
-      tekstPassend("Er is iets te vieren!", DB / 2, Math.round(DH * 0.155), 15, "#e2564a", 800, DB - 20);
+      s.beginPath(); s.moveTo(0, slingerTop); s.lineTo(DB, slingerTop); s.stroke();
     }
-    // Winter: een zachte sneeuwval over het menu.
+    // Winter: een zachte sneeuwval over het menu en een klein boompje in de hoek.
     if (winterNu()) {
       for (var ws = 0; ws < 46; ws++) {
         var wsy = (ws * 61 + T.tammi.loop * 24) % DH;
@@ -2813,12 +2870,19 @@
         stip(wsx, wsy, 1.7, "#ffffff");
       }
       s.globalAlpha = 1;
-      // kerstboomtje rechtsonder
-      tekenKerstboom(DB - 40, DH - 54);
+      // Klein boompje in de linkeronderhoek, binnen de voetband zodat het geen
+      // hoofdstukrij dekt.
+      s.save();
+      s.translate(32, DH - 6); s.scale(0.5, 0.5); s.translate(-32, -(DH - 6));
+      tekenKerstboom(32, DH - 6);
+      s.restore();
     }
-    // Zomerkamp: een tent linksonder en een korte regel.
+    // Zomerkamp: een kleine tent in de rechteronderhoek.
     if (zomerkampNu()) {
-      tekenTent(44, DH - 46);
+      s.save();
+      s.translate(DB - 34, DH - 6); s.scale(0.5, 0.5); s.translate(-(DB - 34), -(DH - 6));
+      tekenTent(DB - 34, DH - 6);
+      s.restore();
     }
   }
 
@@ -2960,10 +3024,14 @@
   // ---------------------------------------------------------------- de medaillemuur
   // De knop zit in de hoek van het startscherm: daar is op elk scherm ruimte voor,
   // ook op een klein toestel, zonder dat het rooster moet wijken.
+  // De medailleknop staat in de secundaire balk, rechts. Zijn plek moet gelijk
+  // zijn aan waar hij getekend wordt, anders klopt de tikplek niet.
   function medailleKnop() {
     var maat = Math.max(30, Math.round(Math.min(DB, DH) * 0.085));
+    var boven = menuBalkBoven();
+    var hoog = Math.max(26, menuRijBoven() - boven);
     return { x: DB - Math.max(10, Math.round(DB * 0.035)) - maat,
-      y: Math.round(DH * 0.085) - maat / 2, b: maat, h: maat };
+      y: boven + (hoog - maat) / 2, b: maat, h: maat };
   }
   function medailleTegels() {
     var aantal = (VOORTGANG && VOORTGANG.medaillesTotaal) ? VOORTGANG.medaillesTotaal() : 0;
@@ -3069,9 +3137,9 @@
     return raster(vachtenLijst().length, 3, Math.round(DH * 0.235), Math.round(DH * 0.60));
   }
   function kastSpulTegels() {
-    return raster(spullenLijst().length, 3, Math.round(DH * 0.655), Math.round(DH * 0.925));
+    return raster(spullenLijst().length, 3, Math.round(DH * 0.655), Math.round(DH * 0.90));
   }
-  function kastCodeKnop() { return { x: DB / 2 - 72, y: DH - 20, b: 144, h: 18 }; }
+  function kastCodeKnop() { return { x: DB / 2 - 72, y: DH - 18, b: 144, h: 16 }; }
 
   // ---------------------------------------------------------------- gastpersonages
   // Sven de eekhoorn, Boris de wasbeer en de Oude Uil verschijnen kort bij Tammi.
@@ -3173,8 +3241,8 @@
       { label: "Kaart", stand: "kaart" },
       { label: "Meer", stand: "meer" }
     ];
-    var boven = rasterBoven();
-    var hoog = menuRijBoven() - boven;
+    var boven = menuBalkBoven();
+    var hoog = Math.max(26, menuRijBoven() - boven);
     // Rechts ruimte vrijhouden voor de medailleteller.
     var reserve = Math.max(34, Math.round(Math.min(DB, DH) * 0.085)) + 12;
     var marge = 6, tussen = 4;
@@ -3257,8 +3325,10 @@
     for (var i = 0; i < rijen.length; i++) {
       var r = rijen[i];
       tegelVlak(r, "rgba(255,255,255,0.92)", T.meerCursor === i ? "#e9a93c" : "rgba(52,90,44,0.35)");
-      tekstPassend(r.label, r.x + 14, r.y + r.h * 0.42, 14, "#20401f", 700, r.b - 28);
-      tekstPassend(r.uitleg, r.x + 14, r.y + r.h * 0.70, 11, "#5a7755", 500, r.b - 28);
+      tekstPassend(r.label, r.x + r.b / 2, r.y + r.h * 0.38, Math.min(14, Math.max(10, r.h * 0.30)),
+        "#20401f", 700, r.b - 28);
+      tekstPassend(r.uitleg, r.x + r.b / 2, r.y + r.h * 0.74, Math.min(11, Math.max(9, r.h * 0.22)),
+        "#5a7755", 500, r.b - 28);
     }
     tekstPassend(AANRAAK ? "tik een scherm aan" : "pijltjes kiezen, Enter openen",
       DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
@@ -3377,8 +3447,11 @@
       // Een vacht die je niet kunt kopen vertelt hoe je hem verdient.
       var prijsTekst = isGekozen ? "gedragen"
         : (bezit ? "kies deze" : (teKoop ? v.prijs + " munten" : "reeks van 7 dagen"));
-      tekstPassend(prijsTekst, mx, t.y + t.h * 0.90, Math.min(11, Math.max(8, t.h * 0.14)),
-        isGekozen ? "#8a6a12" : (bezit ? "#2e6b2a" : (teKoop ? "#4c6a47" : "#8a6a12")), 600, t.b - 8);
+      s.font = "600 9px system-ui, Segoe UI, Roboto, sans-serif";
+      if (s.measureText(prijsTekst).width <= t.b - 10) {
+        tekstPassend(prijsTekst, mx, t.y + t.h * 0.90, Math.min(11, Math.max(8, t.h * 0.14)),
+          isGekozen ? "#8a6a12" : (bezit ? "#2e6b2a" : (teKoop ? "#4c6a47" : "#8a6a12")), 600, t.b - 8);
+      }
     }
 
     var spullen = spullenLijst();
@@ -3396,14 +3469,19 @@
       var mkUitleg = Math.min(10, Math.max(8, st.h * 0.13));
       var mkPrijs = Math.min(12, Math.max(9, st.h * 0.155));
       tekstPassend(sp.titel, sx, st.y + st.h * 0.28, mkTitel, "#20401f", 700, st.b - 8);
-      tekstPassend(sp.uitleg, sx, st.y + st.h * 0.55, mkUitleg, "#5a7755", 500, st.b - 8);
+      // De uitleg alleen tekenen als hij nog leesbaar past; anders zou hij in de
+      // buurtegel lopen (op een smal scherm past zo'n lange regel niet meer).
+      s.font = "500 9px system-ui, Segoe UI, Roboto, sans-serif";
+      if (s.measureText(sp.uitleg).width <= st.b - 10) {
+        tekstPassend(sp.uitleg, sx, st.y + st.h * 0.55, mkUitleg, "#5a7755", 500, st.b - 8);
+      }
       var aantal = voorraad[sp.naam] | 0;
       var prijsRegel = sp.prijs + " munten" + (aantal > 0 ? "  .  in je zak: " + aantal : "");
       tekstPassend(prijsRegel, sx, st.y + st.h * 0.82, mkPrijs, betaalbaar ? "#2e6b2a" : "#8a6a12", 700, st.b - 8);
     }
 
     tekstPassend(AANRAAK ? "tik een vacht of een spul aan" : "tik aan om te kopen; Escape gaat terug",
-      DB / 2, DH - 36, 13, "#3c5a37", 500, DB - 16);
+      DB / 2, DH - 30, 13, "#3c5a37", 500, DB - 16);
     // Code invoeren: kleine knop onderaan
     var codeKnop = kastCodeKnop();
     s.fillStyle = "rgba(52,90,44,0.12)";
@@ -3484,7 +3562,7 @@
       s.fillStyle = "rgba(255,255,255,0.88)";
       rond(DB / 2, inhoudBoven + 56, DB / 2 - 16, 54, 14); s.fill();
       tekstPassend("Tammi schrijft vandaag:", DB / 2, inhoudBoven + 16, 11, "#5a7755", 500, DB - 36);
-      tekstPassend("\u201c" + dagZin + "\u201d", DB / 2, inhoudBoven + 48, 13, "#20401f", 600, DB - 48);
+      tekstGewikkeld("\u201c" + dagZin + "\u201d", DB / 2, inhoudBoven + 44, 12, "#20401f", 600, DB - 64, 17);
 
       // Boscijfer en bostijd
       var bostijd = (VOORTGANG && VOORTGANG.bostijd) ? VOORTGANG.bostijd() : 0;
@@ -4147,7 +4225,8 @@
       DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
   }
   function certificaatOpslaanKnop() {
-    return { x: DB / 2, y: DH - 52, b: Math.min(240, DB - 40), h: 34 };
+    var b = Math.min(240, DB - 40);
+    return { x: (DB - b) / 2, y: DH - 52, b: b, h: 34 };
   }
   function tekenCertificaat() {
     menuAchtergrond(T.kiesHoofdstuk);
@@ -4197,7 +4276,8 @@
 
   // ---------------------------------------------------------------- Tammi's huis
   function thuisUitrustenKnop() {
-    return { x: DB / 2, y: DH - 52, b: Math.min(240, DB - 40), h: 34 };
+    var b = Math.min(240, DB - 40);
+    return { x: (DB - b) / 2, y: DH - 52, b: b, h: 34 };
   }
   function tekenThuis() {
     menuKop("Thuis", "Tammi's plekje in het bos", T.kiesHoofdstuk);
@@ -4228,7 +4308,7 @@
     tekst(vachtObj ? vachtObj.titel : "Wild", kx, ky + 46, 11, "#3c5a37", 600, "center");
     // plank met de mooiste vondsten
     var px = mx, py = DH * 0.80;
-    tekst("Mooiste vondsten", px, py - 40, 12, "#20401f", 700, "center");
+    tekst("Mooiste vondsten", px, py - 58, 12, "#20401f", 700, "center");
     s.fillStyle = "#c69a63"; s.fillRect(px - Math.min(DB / 2 - 20, 160), py, Math.min(DB - 40, 320), 6);
     var EX = window.TammiExtra || {};
     var vondsten = [
@@ -4354,7 +4434,8 @@
     return uit;
   }
   function kleurOpslaanKnop() {
-    return { x: DB / 2, y: DH - 50, b: Math.min(240, DB - 40), h: 34 };
+    var b = Math.min(240, DB - 40);
+    return { x: (DB - b) / 2, y: DH - 50, b: b, h: 34 };
   }
   function tekenKleurplaten() {
     menuKop("Kleurplaten", "zes platen om in te kleuren", T.kiesHoofdstuk);
@@ -4465,14 +4546,15 @@
       s.fillRect(24, ry + rijH / 2 - 4, DB - 48, 5);
       // trofee-tekening links
       tekenTrofeeIcoon(tr.naam, 46, ry - 4, 16, tr.gehaald);
-      // titel + uitleg
+      // titel + uitleg, gecentreerd in het tekstvak rechts van het icoon
       var kleur = tr.gehaald ? "#20401f" : "#8a8a86";
-      tekstPassend(tr.titel, 74, ry - 6, 15, kleur, 700, DB - 90);
-      tekstPassend(tr.uitleg, 74, ry + 12, 11, tr.gehaald ? "#3c5a37" : "#9a9a96", 500, DB - 90);
+      var tekstMidden = (74 + DB - 16) / 2;
+      tekstPassend(tr.titel, tekstMidden, ry - 6, 15, kleur, 700, DB - 90);
+      tekstPassend(tr.uitleg, tekstMidden, ry + 12, 11, tr.gehaald ? "#3c5a37" : "#9a9a96", 500, DB - 90);
     }
     if (lijst.length === 0) tekstPassend("Nog geen trofeeen.", DB / 2, boven + 30, 14, "#3c5a37", 600, DB - 30);
-    tekstPassend("Verdien ze met records, reeksen, perfecte hoofdstukken en de eindbaas.",
-      DB / 2, DH - 14, 11, "#3c5a37", 500, DB - 16);
+    tekstGewikkeld("Verdien ze met records, reeksen, perfecte hoofdstukken en de eindbaas.",
+      DB / 2, DH - 26, 11, "#3c5a37", 500, DB - 24, 15);
   }
   function tekenTrofeeIcoon(naam, x, y, maat, gehaald) {
     s.save(); s.translate(x, y);
@@ -5544,10 +5626,14 @@
       tegelVlak(t, gedaan ? "rgba(214,236,205,0.96)" : (isVandaag ? "rgba(255,247,225,0.96)" : "rgba(255,255,255,0.88)"),
         isVandaag ? "#e9a93c" : "rgba(52,90,44,0.28)");
       var d = lijst[i] || { dag: "dag " + (i + 1), oefening: "" };
-      tekst(d.dag, t.x + 14, t.y + t.h / 2 + 5, Math.min(15, t.h * 0.42), "#20401f", 800, "left");
-      tekst(d.oefening, t.x + 118, t.y + t.h / 2 + 5, Math.min(13, t.h * 0.36), "#3c5a37", 500, "left");
+      // De oefening krijgt een eigen breedte, zodat hij nooit over het vinkje of
+      // het woord 'vandaag' heen loopt.
+      var ruimteEinde = (isVandaag ? 76 : 34);
+      tekstLinksPassend(d.dag, t.x + 14, t.y + t.h / 2 + 5, Math.min(15, t.h * 0.42), "#20401f", 800, 96);
+      tekstLinksPassend(d.oefening, t.x + 118, t.y + t.h / 2 + 5, Math.min(13, t.h * 0.36), "#3c5a37", 500,
+        t.b - 118 - ruimteEinde);
       if (gedaan) tekenVink(t.x + t.b - 24, t.y + t.h / 2, t.h * 0.34, "#2e6b2a");
-      if (isVandaag) tekst("vandaag", t.x + t.b - 70, t.y + t.h / 2 + 5, 11, "#b07a1c", 700, "center");
+      if (isVandaag) tekst("vandaag", t.x + t.b - 52, t.y + t.h / 2 + 5, 11, "#b07a1c", 700, "center");
     }
     tekstPassend(AANRAAK ? "tik een dag aan om een vinkje te zetten" : "toets 1-7 zet een vinkje, Escape gaat terug",
       DB / 2, DH - 12, 12, "#3c5a37", 500, DB - 16);
@@ -5566,6 +5652,19 @@
   // hiermee kan een script de stand uitlezen. Het spel zelf gebruikt dit niet.
   window.TammiOpname = {
     stand: function () { return T; },
+    // De plekken van de bediening op het startscherm, zodat een proef kan
+    // controleren dat knoppen, balk en teller elkaar niet raken.
+    indeling: function () {
+      return {
+        kopOnder: menuKopOnder(),
+        balkBoven: menuBalkBoven(),
+        rijenBoven: menuRijBoven(),
+        actie: startKnoppen(),
+        secundair: secundairKnoppen(),
+        medaille: medailleKnop(),
+        breedte: DB, hoogte: DH
+      };
+    },
     schatten: function () { return T.schatten; },
     missie: function () { return MISSIES[T.mi]; },
     missies: function () { return MISSIES.length; },

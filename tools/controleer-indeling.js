@@ -1,0 +1,232 @@
+// Controle van de indeling van Tammi op missie.
+//
+// Tekent elk scherm met een nagebootst doek en kijkt of er tekst over andere
+// tekst valt, of tekst van het scherm loopt, en of de knoppen op het startscherm
+// elkaar of de balk raken. Draait over meerdere schermformaten, want juist op een
+// kort of smal scherm gaat het mis.
+//
+// Gebruik: node tools/controleer-indeling.js [map] [breedte hoogte ...]
+// Uitkomst: 0 als alles klopt, 1 als er iets mis is.
+
+const fs = require("fs");
+const vm = require("vm");
+const path = require("path");
+
+const map = process.argv[2] || path.join(__dirname, "..");
+const maten = [];
+const rest = process.argv.slice(3);
+if (rest.length >= 2) {
+  for (let i = 0; i + 1 < rest.length; i += 2) maten.push([parseInt(rest[i], 10), parseInt(rest[i + 1], 10)]);
+} else {
+  maten.push([420, 700], [360, 600], [400, 560], [320, 560], [480, 1040], [412, 915]);
+}
+
+const STANDS = ["start", "missies", "kast", "stats", "dagboek", "medailles", "schattenboek",
+  "kaart", "sterrenkaart", "agenda", "bieb", "fossielen", "vlinders", "training",
+  "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records", "certificaat"];
+
+let teksten = [];
+
+function maatVan(font) {
+  const m = /(\d+(?:\.\d+)?)px/.exec(font || "12px");
+  return m ? parseFloat(m[1]) : 12;
+}
+
+function maakContext(DB, DH) {
+  let clipStack = [null];
+  let laatsteRect = null;
+  const ctx = {
+    font: "600 12px x", textAlign: "left", textBaseline: "alphabetic",
+    fillStyle: "#000", strokeStyle: "#000", lineWidth: 1, globalAlpha: 1,
+    globalCompositeOperation: "source-over",
+    save() { clipStack.push(clipStack[clipStack.length - 1]); },
+    restore() { if (clipStack.length > 1) clipStack.pop(); },
+    beginPath() {}, closePath() {}, moveTo() {}, lineTo() {}, arc() {}, arcTo() {},
+    ellipse() {}, quadraticCurveTo() {}, bezierCurveTo() {}, fill() {}, stroke() {},
+    rect(x, y, w, h) { laatsteRect = { x0: x, y0: y, x1: x + w, y1: y + h }; },
+    clip() { clipStack[clipStack.length - 1] = laatsteRect; },
+    translate() {}, rotate() {}, scale() {}, setTransform() {}, resetTransform() {},
+    clearRect() {}, fillRect() {}, strokeRect() {}, drawImage() {},
+    createLinearGradient: () => ({ addColorStop() {} }),
+    createRadialGradient: () => ({ addColorStop() {} }),
+    measureText: (t) => ({ width: maatVan(ctx.font) * 0.55 * String(t).length }),
+    getImageData: () => ({ data: new Uint8ClampedArray(4) }),
+    putImageData() {}, canvas: { width: DB, height: DH },
+    fillText(tekst, x, y) {
+      const m = maatVan(ctx.font);
+      const w = m * 0.55 * String(tekst).length;
+      let x0 = x;
+      if (ctx.textAlign === "center") x0 = x - w / 2;
+      else if (ctx.textAlign === "right") x0 = x - w;
+      const box = { tekst: String(tekst), x0, x1: x0 + w, yTop: y - m, yBot: y + m * 0.25, maat: m };
+      const k = clipStack[clipStack.length - 1];
+      if (k && (box.x1 < k.x0 || box.x0 > k.x1 || box.yBot < k.y0 || box.yTop > k.y1)) return;
+      teksten.push(box);
+    },
+    strokeText() {}
+  };
+  return ctx;
+}
+
+function maakElement(DB, DH) {
+  const e = { tagName: "div", style: {}, children: [], textContent: "", innerHTML: "", value: "",
+    classList: { add() {}, remove() {}, toggle() {}, contains: () => false }, dataset: {},
+    appendChild(c) { this.children.push(c); return c; }, removeChild() {},
+    setAttribute() {}, getAttribute: () => null, removeAttribute() {},
+    addEventListener() {}, removeEventListener() {}, remove() {}, focus() {}, blur() {},
+    clientWidth: DB, clientHeight: DH,
+    getContext: () => maakContext(DB, DH), querySelector: () => maakElement(DB, DH), querySelectorAll: () => [],
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: DB, height: DH }) };
+  return new Proxy(e, {
+    get(t, prop) {
+      if (prop in t) return t[prop];
+      if (prop === "clientWidth" || prop === "scrollWidth") return DB;
+      if (prop === "clientHeight" || prop === "scrollHeight") return DH;
+      return undefined;
+    }, set(t, p, v) { t[p] = v; return true; }
+  });
+}
+
+// Laadt het spel in een schone zandbak met een doek van de opgegeven maat.
+function laadSpel(DB, DH) {
+  let rAF = null;
+  const opslag = {};
+  const canvas = { width: DB, height: DH, style: {}, dataset: {},
+    getContext: () => maakContext(DB, DH), addEventListener() {}, setPointerCapture() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: DB, height: DH }), toDataURL: () => "" };
+  const doc = {
+    createElement: (tag) => tag === "canvas" ? canvas : maakElement(DB, DH),
+    createElementNS: (ns, tag) => maakElement(DB, DH),
+    getElementById: () => maakElement(DB, DH), querySelector: () => maakElement(DB, DH),
+    querySelectorAll: () => [], addEventListener() {}, removeEventListener() {},
+    body: maakElement(DB, DH), documentElement: maakElement(DB, DH), head: maakElement(DB, DH),
+    title: "", readyState: "complete"
+  };
+  const z = {
+    console: { log() {}, warn() {}, error() {} }, document: doc,
+    localStorage: { getItem: (k) => (k in opslag ? opslag[k] : null),
+      setItem: (k, v) => { opslag[k] = String(v); }, removeItem: (k) => { delete opslag[k]; } },
+    navigator: { userAgent: "proef", vibrate() {}, language: "nl", maxTouchPoints: 1 },
+    performance: { now: () => Date.now() },
+    requestAnimationFrame: (f) => { rAF = f; return 0; }, cancelAnimationFrame() {},
+    setTimeout: () => 0, clearTimeout: () => {}, setInterval: () => 0, clearInterval() {},
+    matchMedia: () => ({ matches: false, addListener() {}, addEventListener() {}, removeEventListener() {} }),
+    devicePixelRatio: 2, innerWidth: DB, innerHeight: DH,
+    Image: function () {
+      this.width = 0; this.height = 0; this.naturalWidth = 0; this.complete = false;
+      let _src = "";
+      Object.defineProperty(this, "src", { get: () => _src, set: (v) => {
+        _src = v; this.width = 420; this.height = 556; this.naturalWidth = 420; this.complete = true;
+        if (v && this.onload) this.onload();
+      }});
+    },
+    Blob: function () {}, URL: { createObjectURL: () => "blob:x", revokeObjectURL() {} },
+    atob: (s) => Buffer.from(s, "base64").toString("binary"),
+    btoa: (s) => Buffer.from(s, "binary").toString("base64"),
+    Audio: function () { return { play() {}, pause() {}, addEventListener() {}, currentTime: 0, loop: false, volume: 1 }; },
+    AudioContext: function () { return {
+      createOscillator: () => ({ connect() {}, start() {}, stop() {}, frequency: { value: 0 }, type: "", detune: { value: 0 } }),
+      createGain: () => ({ connect() {}, gain: { value: 0, setValueAtTime() {}, exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {} } }),
+      createBiquadFilter: () => ({ connect() {}, frequency: {}, Q: {}, type: "" }),
+      destination: {}, currentTime: 0, state: "running", resume() {}, sampleRate: 44100 }; },
+    alert() {}, confirm: () => true, prompt: () => null,
+    location: { href: "https://x/assets/index.html", pathname: "/assets/index.html", search: "",
+      hash: "", protocol: "https:", origin: "https://x" },
+    screen: { width: DB, height: DH },
+    JSON, Math, Date, Object, Array, String, Number, Boolean, Error, TypeError, isFinite, isNaN,
+    parseInt, parseFloat, encodeURIComponent, decodeURIComponent,
+    Uint8ClampedArray, Uint8Array, Int32Array, Float32Array, Uint16Array,
+    Map, Set, WeakMap, Promise, Symbol, RegExp, Function, Buffer
+  };
+  z.window = z; z.globalThis = z; z.self = z;
+  const ctx = vm.createContext(z);
+  for (const b of ["beelden.js", "winkel.js", "voortgang.js", "instellingen.js", "extra.js", "geluid.js", "spel.js"]) {
+    vm.runInContext(fs.readFileSync(path.join(map, b), "utf8"), ctx, { filename: b });
+  }
+  return { op: z.TammiOpname, teken: (stand) => { teksten = []; z.TammiOpname.stand().stand = stand;
+    if (rAF) rAF(Date.now()); return teksten.slice(); } };
+}
+
+function overlapt(a, b, marge) {
+  const m = marge || 0;
+  return (a.x0 < b.x1 - m) && (a.x1 > b.x0 + m) && (a.y0 < b.y1 - m) && (a.y1 > b.y0 + m);
+}
+function tekstOverlap(a, b) {
+  const dx = Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0);
+  const dy = Math.min(a.yBot, b.yBot) - Math.max(a.yTop, b.yTop);
+  return dx > 2 && dy > 2;
+}
+function vak(k) { return { x0: k.x, y0: k.y, x1: k.x + k.b, y1: k.y + k.h }; }
+
+let fouten = 0;
+console.log("Controle van de indeling van Tammi op missie\n");
+for (const [DB, DH] of maten) {
+  const spel = laadSpel(DB, DH);
+  const problemen = [];
+  for (const stand of STANDS) {
+    const t = spel.teken(stand).filter((x) => x.tekst.trim().length);
+    for (let i = 0; i < t.length; i++) {
+      for (let j = i + 1; j < t.length; j++) {
+        if (tekstOverlap(t[i], t[j])) {
+          problemen.push(`${stand}: tekst over tekst: ${JSON.stringify(t[i].tekst)} <-> ${JSON.stringify(t[j].tekst)}`);
+        }
+      }
+    }
+    for (const b of t) {
+      if (b.x0 < -2 || b.x1 > DB + 2 || b.yTop < 0 || b.yBot > DH + 2) {
+        problemen.push(`${stand}: tekst buiten het scherm: ${JSON.stringify(b.tekst)}`);
+      }
+    }
+  }
+  // De titel en de onderregel van de kop mogen elkaar niet raken.
+  {
+    const t = spel.teken("start").filter((x) => x.tekst.trim().length);
+    if (t.length >= 2) {
+      const gat = t[1].yTop - t[0].yBot;
+      if (gat < 3) problemen.push(`start: de onderregel van de kop zit te dicht op de titel (${gat.toFixed(1)} punten)`);
+    }
+  }
+  // De bediening op het startscherm.
+  const ind = spel.op.indeling();
+  const rond = (k, naam) => {
+    const v = vak(k);
+    if (v.x0 < 0 || v.x1 > DB || v.y0 < 0 || v.y1 > DH) {
+      problemen.push(`start: ${naam} valt buiten het scherm (${Math.round(v.x0)}..${Math.round(v.x1)})`);
+    }
+    return v;
+  };
+  const actieLijst = (Array.isArray(ind.actie) ? ind.actie
+    : Object.keys(ind.actie).map((k) => ind.actie[k])).filter(Boolean);
+  const actie = actieLijst.map((k, i) => rond(k, `knop ${k.label || k.naam || i}`));
+  ind.secundair.forEach((k) => rond(k, `balkknop ${k.label}`));
+  rond(ind.medaille, "medailleteller");
+  // De knoppenrij mag de onderregel van de kop niet raken, en niet over de balk vallen.
+  for (const a of actie) {
+    if (a.y0 < ind.kopOnder + 2) problemen.push("start: knoppenrij raakt de onderregel van de kop");
+    if (a.y1 > ind.balkBoven + 1) problemen.push("start: knoppenrij loopt over de secundaire balk");
+  }
+  // Balkknoppen onderling en tegen de teller.
+  const balkvakken = ind.secundair.map((k) => ({ naam: k.label, v: vak(k) }));
+  balkvakken.push({ naam: "medailleteller", v: vak(ind.medaille) });
+  for (let i = 0; i < balkvakken.length; i++) {
+    for (let j = i + 1; j < balkvakken.length; j++) {
+      if (overlapt(balkvakken[i].v, balkvakken[j].v, 1)) {
+        problemen.push(`start: ${balkvakken[i].naam} en ${balkvakken[j].naam} in de balk raken elkaar`);
+      }
+    }
+    const v = balkvakken[i].v;
+    if (v.y0 < ind.balkBoven - 1 || v.y1 > ind.rijenBoven + 1) {
+      problemen.push(`start: ${balkvakken[i].naam} valt buiten de balk`);
+    }
+  }
+  if (problemen.length) {
+    fouten += problemen.length;
+    console.log(`${DB}x${DH}: ${problemen.length} probleem(en)`);
+    for (const p of [...new Set(problemen)].slice(0, 10)) console.log("    " + p);
+  } else {
+    console.log(`${DB}x${DH}: in orde (${STANDS.length} schermen)`);
+  }
+}
+console.log("");
+if (fouten) { console.log(`${fouten} probleem(en) gevonden.`); process.exit(1); }
+console.log("Alles in orde.");
