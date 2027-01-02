@@ -530,6 +530,10 @@
     eikel: null,           // mysterieuze eikel (zeldzaam, ~1 op 15 missies)
     vlinders: [],          // vlinders in deze missie (~1 op 8 missies)
     kaartOpen: false,      // de vergrote kaart staat open tijdens het spelen
+    // De vijf overzichten (v4.4): bladzijden en de brief die je leest.
+    momentPagina: 0,
+    dierenPagina: 0,
+    briefLees: null,
     eikelSterBonus: 0,     // +1 ster als je de eikel opraapte
     dialoogActief: false,  // dialoogkeuze bij elke 50e missie (missies 50, 100, ...)
     dialoogKeuze: null,    // 'snel' of 'verken'
@@ -722,6 +726,21 @@
     }
     if (T.stand === "herinneringen") {
       if (k === "escape" || k === "backspace") { T.stand = "meer"; return; }
+    }
+    if (T.stand === "tijdlijn" || T.stand === "momenten" || T.stand === "dieren" || T.stand === "watmist" || T.stand === "brief") {
+      if (T.stand === "brief" && T.briefLees !== null && T.briefLees !== undefined) {
+        if (k === "escape" || k === "backspace" || k === "enter" || e.key === " ") { T.briefLees = null; return; }
+        return;
+      }
+      if (k === "escape" || k === "backspace") { T.stand = "meer"; return; }
+      if (T.stand === "momenten") {
+        if (k === "arrowleft" || k === "a") { T.momentPagina = Math.max(0, (T.momentPagina | 0) - 1); return; }
+        if (k === "arrowright" || k === "d") { T.momentPagina = Math.min(momentPaginas() - 1, (T.momentPagina | 0) + 1); return; }
+      }
+      if (T.stand === "dieren") {
+        if (k === "arrowleft" || k === "a") { T.dierenPagina = Math.max(0, (T.dierenPagina | 0) - 1); return; }
+        if (k === "arrowright" || k === "d") { T.dierenPagina = Math.min(dierenPaginas() - 1, (T.dierenPagina | 0) + 1); return; }
+      }
     }
     if (T.stand === "spelen" && T.gastenboekOpen) {
       if (k === "escape" || k === "backspace") { T.gastenboekOpen = false; return; }
@@ -2521,6 +2540,11 @@
     if (T.stand === "bewoners") { tekenBewoners(); return; }
     if (T.stand === "boswacht") { tekenBoswacht(); return; }
     if (T.stand === "herinneringen") { tekenHerinneringen(); return; }
+    if (T.stand === "tijdlijn") { tekenTijdlijn(); return; }
+    if (T.stand === "momenten") { tekenMomenten(); return; }
+    if (T.stand === "dieren") { tekenDieren(); return; }
+    if (T.stand === "watmist") { tekenWatMist(); return; }
+    if (T.stand === "brief") { tekenBrief(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
     var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
@@ -4315,7 +4339,12 @@
       { label: "Stenenkast", stand: "stenen", uitleg: "tien stenen en hun krasproef" },
       { label: "Oude kaart", stand: "oudekaart", uitleg: "de vijftig fragmenten bij elkaar" },
       { label: "Boswinkel", stand: "boswinkel", uitleg: "seizoensaanbod en dagaanbieding" },
-      { label: "Herinneringen", stand: "herinneringen", uitleg: "je bomen, plankjes en het gastenboek" }
+      { label: "Herinneringen", stand: "herinneringen", uitleg: "je bomen, plankjes en het gastenboek" },
+      { label: "Tijdlijn", stand: "tijdlijn", uitleg: "alles wat je deed, nieuwste bovenaan" },
+      { label: "Mijn momenten", stand: "momenten", uitleg: "je mooiste gebeurtenissen als boekje" },
+      { label: "Dieren", stand: "dieren", uitleg: "iedere dier dat je tegenkwam" },
+      { label: "Wat mist er nog", stand: "watmist", uitleg: "wat je al hebt en nog moet vinden" },
+      { label: "Brief aan jezelf", stand: "brief", uitleg: "schrijf naar je toekomstige zelf" }
     ];
     var marge = 12, tussen = 6;
     var boven = rasterBoven(), onder = rasterOnder();
@@ -6471,6 +6500,326 @@
       y += stap2;
     }
   }
+  // ================================================================ ronde 12 (v4.4)
+  // Vijf overzichten die je verhaal vertellen: je tijdlijn, je mooiste momenten,
+  // alle dieren, wat je nog mist en een brief aan je toekomstige zelf.
+
+  // ---------------------------------------------------------------- de tijdlijn
+  // Een klein teken per soort, helemaal met paden (geen emoji).
+  function tekenTijdlijnIcoon(soort, x, y) {
+    s.save(); s.translate(x, y);
+    if (soort === "medaille") { s.fillStyle = "#d9b23c"; s.beginPath(); s.arc(0, 0, 5, 0, 7); s.fill(); s.fillStyle = "#b8891f"; s.beginPath(); s.arc(0, 0, 2.4, 0, 7); s.fill(); }
+    else if (soort === "mijlpaal") { s.fillStyle = "#e0a83c"; sterVorm(0, 0, 5); s.fill(); }
+    else if (soort === "plankje") { s.fillStyle = "#a9793f"; rond(0, 0, 5, 3, 1); s.fill(); }
+    else if (soort === "boom") { s.fillStyle = "#5a4630"; s.fillRect(-0.8, -1, 1.6, 5); s.fillStyle = "#3f7a3a"; s.beginPath(); s.moveTo(0, -7); s.lineTo(5.5, 1); s.lineTo(-5.5, 1); s.closePath(); s.fill(); }
+    else if (soort === "standbeeld") { s.fillStyle = "#9a9a9a"; s.fillRect(-2, -5, 4, 8); s.beginPath(); s.arc(0, -7, 2.6, 0, 7); s.fill(); }
+    else if (soort === "gastenboek") { s.strokeStyle = "#7a6a4a"; s.lineWidth = 1.4; s.strokeRect(-5, -5, 10, 10); s.beginPath(); s.moveTo(-3, -1); s.lineTo(3, -1); s.moveTo(-3, 2); s.lineTo(3, 2); s.stroke(); }
+    else if (soort === "tuin") { s.strokeStyle = "#3f7a3a"; s.lineWidth = 1.6; s.beginPath(); s.moveTo(0, 5); s.lineTo(0, -2); s.stroke(); s.beginPath(); s.moveTo(0, 0); s.quadraticCurveTo(5, -4, 6, -7); s.stroke(); s.beginPath(); s.moveTo(0, 2); s.quadraticCurveTo(-5, -1, -6, -4); s.stroke(); }
+    else if (soort === "verzoek") { s.fillStyle = "#a9793f"; s.beginPath(); s.arc(-3, 0, 2, 0, 7); s.fill(); s.beginPath(); s.arc(3, 0, 2, 0, 7); s.fill(); s.beginPath(); s.arc(0, -3, 2, 0, 7); s.fill(); }
+    else if (soort === "brief") { s.fillStyle = "#f4ecd2"; s.fillRect(-5, -4, 10, 8); s.strokeStyle = "#9a8a5a"; s.lineWidth = 1; s.strokeRect(-5, -4, 10, 8); s.beginPath(); s.moveTo(-5, -4); s.lineTo(0, 1); s.lineTo(5, -4); s.stroke(); }
+    else { s.fillStyle = "#5a7755"; s.beginPath(); s.arc(0, 0, 4, 0, 7); s.fill(); }
+    s.restore();
+  }
+  function tekenTijdlijn() {
+    var X = window.TammiExtra || {};
+    var med = (window.TammiVoortgang && window.TammiVoortgang.medailleLijst) ? window.TammiVoortgang.medailleLijst() : [];
+    var lijst = X.tijdlijn ? X.tijdlijn({ medailles: med }) : [];
+    menuKop("Tijdlijn", lijst.length ? (lijst.length + (lijst.length === 1 ? " gebeurtenis" : " gebeurtenissen")) : "nog niets gebeurd", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var x = 16, b = DB - 32;
+    var top = Math.max(rasterBoven(), terugKnop().y + terugKnop().h + 10, menuKopOnder() + 10);
+    if (lijst.length === 0) {
+      tekstGewikkeld("Nog niets gebeurd. Ga op missie en haal je eerste schat; dan begint hier je verhaal.",
+        DB / 2, top + 30, 14, "#3c5a37", 600, b, 20);
+      return;
+    }
+    var maxY = DH - 26, stap = 20, y = top, getoond = 0;
+    for (var i = 0; i < lijst.length; i++) {
+      if (y + 12 > maxY) break;
+      tekenTijdlijnIcoon(lijst[i].soort, x + 5, y - 4);
+      tekstLinksPassend(lijst[i].tekst + " · " + lijst[i].datumTekst, x + 20, y, 12, "#3c5a37", 500, b - 20);
+      y += stap; getoond++;
+    }
+    if (getoond < lijst.length) {
+      tekstPassend("nog " + (lijst.length - getoond) + " verder terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    } else {
+      tekstPassend(AANRAAK ? "nieuwste bovenaan · tik Terug" : "nieuwste bovenaan · Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+    }
+  }
+
+  // ---------------------------------------------------------------- je mooiste momenten
+  function momentPaginas() {
+    var X = window.TammiExtra || {};
+    var m = X.momenten ? X.momenten(VOORTGANG ? VOORTGANG.stand() : {}, X.records ? X.records() : {}) : [];
+    return m.length || 1;
+  }
+  function momentenLijst() {
+    var X = window.TammiExtra || {};
+    return X.momenten ? X.momenten(VOORTGANG ? VOORTGANG.stand() : {}, X.records ? X.records() : {}) : [];
+  }
+  function momentPaginaKnop(richting) {
+    var y = DH - 46, h = 28, b = 90;
+    var marge = 16;
+    if (richting === "vorige") return { x: marge, y: y, b: b, h: h };
+    return { x: DB - marge - b, y: y, b: b, h: h };
+  }
+  function tekenMomenten() {
+    var lijst = momentenLijst();
+    var pag = Math.max(0, Math.min(lijst.length - 1, T.momentPagina | 0));
+    menuKop("Mijn mooiste momenten", (pag + 1) + " van " + lijst.length, T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    if (!lijst.length) { tekstGewikkeld("Er zijn nog geen momenten.", DB / 2, DH / 2, 14, "#3c5a37", 600, DB - 40, 20); return; }
+    var m = lijst[pag];
+    // Een bladzijde: een kaartje met titel, het getal, de datum en een zin.
+    var kaart = { x: 18, y: Math.max(rasterBoven(), menuKopOnder() + 14), b: DB - 36, h: Math.min(DH - 130, 320) };
+    s.fillStyle = "rgba(255,252,242,0.96)";
+    rond(kaart.x + kaart.b / 2, kaart.y + kaart.h / 2, kaart.b / 2, kaart.h / 2, 14); s.fill();
+    s.strokeStyle = "rgba(201,161,58,0.6)"; s.lineWidth = 2;
+    rond(kaart.x + kaart.b / 2, kaart.y + kaart.h / 2, kaart.b / 2, kaart.h / 2, 14); s.stroke();
+    var midX = kaart.x + kaart.b / 2;
+    tekstPassend(m.titel, midX, kaart.y + 30, 17, "#8a6a12", 800, kaart.b - 24);
+    if (m.waarde) {
+      tekstPassend(m.waarde, midX, kaart.y + 72, 22, "#20401f", 800, kaart.b - 28);
+      if (m.datum) tekstPassend("op " + m.datum, midX, kaart.y + 96, 12, "#8a6a12", 600, kaart.b - 24);
+      else tekstPassend("datum niet bewaard", midX, kaart.y + 96, 11, "#9a8a6a", 500, kaart.b - 24);
+      tekstGewikkeld(m.zin, midX, kaart.y + 132, 13, "#3c5a37", 500, kaart.b - 32, 19);
+    } else {
+      // Een lege bladzijde met een hint wat je moet doen.
+      s.strokeStyle = "rgba(150,150,150,0.5)"; s.lineWidth = 1.4; s.setLineDash && s.setLineDash([5, 5]);
+      rond(midX, kaart.y + 110, kaart.b / 2 - 18, 42, 8); s.stroke();
+      s.setLineDash && s.setLineDash([]);
+      tekstPassend("nog niet gebeurd", midX, kaart.y + 88, 14, "#9a8a6a", 700, kaart.b - 24);
+      tekstGewikkeld(m.hint, midX, kaart.y + 140, 13, "#5a7755", 500, kaart.b - 32, 19);
+    }
+    // Bladzijdeknoppen.
+    if (pag > 0) knopVlak(momentPaginaKnop("vorige"), "rgba(255,255,255,0.92)", "#2e6b2a", "< vorige");
+    if (pag < lijst.length - 1) knopVlak(momentPaginaKnop("volgende"), "rgba(255,255,255,0.92)", "#2e6b2a", "volgende >");
+    tekstPassend(AANRAAK ? "tik een pijltje om te bladeren" : "pijltjes bladeren, Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- alle dieren
+  var DIEREN_PER_PAGINA = 4;
+  function dierenLijst() {
+    var X = window.TammiExtra || {};
+    var st = VOORTGANG ? VOORTGANG.stand() : {};
+    // De stand kent niet alle seinen; vul ze hier aan uit wat het spel al weet.
+    var s = {
+      aantal: st.aantal | 0, perHoofdstuk: st.perHoofdstuk || PER_HOOFDSTUK,
+      missies: st.missies | 0, bazen: st.bazen | 0, eindbaas: !!st.eindbaas,
+      hoofdstukken: HOOFDSTUKKEN.length,
+      hs: Math.floor(hoogsteGehaald() / PER_HOOFDSTUK),
+      vlinders: (X.vlinders ? X.vlinders().length : 0),
+      wachter: (X.wachterLijnen ? Math.max(0, X.wachterLijnen().length - 2) : 0),
+      vlek: !!((X.verzoekGedaan && X.verzoekGedaan("vlek-bessen")) ||
+        (X.verhaalGezien && X.verhaalGezien("tammi.verhaal.pup", 0)))
+    };
+    return X.dieren ? X.dieren(s) : [];
+  }
+  function dierenPaginas() { return Math.max(1, Math.ceil(dierenLijst().length / DIEREN_PER_PAGINA)); }
+  function dierenRijen() {
+    var alle = dierenLijst();
+    var pag = Math.max(0, Math.min(dierenPaginas() - 1, T.dierenPagina | 0));
+    var deel = alle.slice(pag * DIEREN_PER_PAGINA, pag * DIEREN_PER_PAGINA + DIEREN_PER_PAGINA);
+    var boven = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 8);
+    var onder = DH - 46;
+    var marge = 12, tussen = 6;
+    var h = Math.min(120, (onder - boven - (deel.length - 1) * tussen) / Math.max(1, deel.length));
+    var uit = [];
+    for (var i = 0; i < deel.length; i++) {
+      uit.push({ x: marge, y: boven + i * (h + tussen), b: DB - 2 * marge, h: h, dier: deel[i], nr: pag * DIEREN_PER_PAGINA + i });
+    }
+    return uit;
+  }
+  function dierenPaginaKnoppen() {
+    var y = DH - 46, h = 28, b = 96, marge = 14;
+    return { vorige: { x: marge, y: y, b: b, h: h }, volgende: { x: DB - marge - b, y: y, b: b, h: h } };
+  }
+  function tekenDieren() {
+    var alle = dierenLijst();
+    var gezien = 0;
+    for (var g = 0; g < alle.length; g++) if (alle[g].gezien) gezien++;
+    menuKop("Dieren van het bos", gezien + " van " + alle.length + " gezien", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var rijen = dierenRijen();
+    for (var i = 0; i < rijen.length; i++) {
+      var t = rijen[i], d = t.dier;
+      tegelVlak(t, d.gezien ? "rgba(255,255,255,0.92)" : "rgba(232,232,226,0.9)",
+        d.gezien ? "rgba(52,90,44,0.35)" : "rgba(120,120,110,0.3)");
+      // Het portret links, de tekst rechts daarvan.
+      tekenDierPortret(d, t.x + 30, t.y + t.h / 2, d.gezien);
+      var tekstX = t.x + 54, tekstB = t.b - 62;
+      var vrij = tekstB / 5.2;   // ongeveer het aantal tekens dat op één regel past
+      tekstLinksPassend(d.gezien ? d.naam : "? ? ?", tekstX, t.y + t.h * 0.22,
+        Math.min(16, Math.max(12, t.h * 0.20)), d.gezien ? "#20401f" : "#8a8a80", 800, tekstB);
+      if (d.gezien) {
+        tekstLinksPassend("hier: " + d.waar, tekstX, t.y + t.h * 0.42,
+          Math.min(12, Math.max(9, t.h * 0.15)), "#5a7755", 500, tekstB);
+        tekstLinksPassend(d.keer > 0 ? ("je zag hem " + d.keer + " keer") : "je zag hem in het bos",
+          tekstX, t.y + t.h * 0.62, Math.min(12, Math.max(9, t.h * 0.15)), "#6a8a62", 500, tekstB);
+        tekstLinksPassend(beperk(d.weetje, Math.round(vrij)), tekstX, t.y + t.h * 0.82,
+          Math.min(11, Math.max(9, t.h * 0.14)), "#7a9a72", 500, tekstB);
+      } else {
+        tekstLinksPassend("Nog niet gezien.", tekstX, t.y + t.h * 0.46,
+          Math.min(12, Math.max(9, t.h * 0.16)), "#7a7a70", 500, tekstB);
+        tekstLinksPassend("Waar zou hij wonen?", tekstX, t.y + t.h * 0.70,
+          Math.min(12, Math.max(9, t.h * 0.16)), "#8a8a80", 500, tekstB);
+      }
+    }
+    if (dierenPaginas() > 1) {
+      var k = dierenPaginaKnoppen();
+      if ((T.dierenPagina | 0) > 0) knopVlak(k.vorige, "rgba(255,255,255,0.92)", "#2e6b2a", "< vorige");
+      if ((T.dierenPagina | 0) < dierenPaginas() - 1) knopVlak(k.volgende, "rgba(255,255,255,0.92)", "#2e6b2a", "volgende >");
+    }
+    tekstPassend(AANRAAK ? "tik een dier aan voor zijn weetje" : "Escape gaat terug", DB / 2, DH - 10, 10, "#5a7755", 500, DB - 16);
+  }
+  // Kort een tekst in tot hij ongeveer op één regel past.
+  function beperk(t, max) {
+    var s2 = String(t || "");
+    if (s2.length <= max) return s2;
+    var knip = s2.slice(0, Math.max(1, max - 1));
+    var sp = knip.lastIndexOf(" ");
+    if (sp > max * 0.5) knip = knip.slice(0, sp);
+    return knip + "…";
+  }
+  // Een klein portret van het dier met paden; gezien in kleur, anders vaag grijs.
+  function tekenDierPortret(d, x, y, helder) {
+    s.save(); s.translate(x, y);
+    s.globalAlpha = helder ? 1 : 0.32;
+    var vacht = helder ? "#b07a3c" : "#9a9a92";
+    if (d.soort === "eekhoorn") { s.fillStyle = vacht; s.beginPath(); s.ellipse(0, 2, 10, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(7, -6, 6, 0, 7); s.fill(); s.beginPath(); s.moveTo(6, -11); s.lineTo(9, -16); s.lineTo(12, -11); s.closePath(); s.fill(); s.beginPath(); s.arc(-9, 0, 5, 0, 7); s.fill(); }
+    else if (d.soort === "wasbeer") { s.fillStyle = vacht; s.beginPath(); s.ellipse(0, 2, 11, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(-7, -6, 6, 0, 7); s.fill(); s.fillStyle = helder ? "#333" : "#777"; s.beginPath(); s.ellipse(-9, -6, 3, 2, 0, 0, 7); s.fill(); s.beginPath(); s.ellipse(-4, -6, 3, 2, 0, 0, 7); s.fill(); }
+    else if (d.soort === "uil") { s.fillStyle = vacht; s.beginPath(); s.ellipse(0, 2, 9, 11, 0, 0, 7); s.fill(); s.beginPath(); s.arc(0, -9, 8, 0, 7); s.fill(); s.fillStyle = helder ? "#ffcc55" : "#c9c9bf"; s.beginPath(); s.arc(-3, -9, 2.6, 0, 7); s.fill(); s.beginPath(); s.arc(3, -9, 2.6, 0, 7); s.fill(); }
+    else if (d.soort === "wolf") { s.fillStyle = helder ? "#8a8f96" : "#9a9a92"; s.beginPath(); s.ellipse(0, 3, 12, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(-9, -4, 6, 0, 7); s.fill(); s.beginPath(); s.moveTo(-13, -8); s.lineTo(-12, -14); s.lineTo(-8, -9); s.closePath(); s.fill(); s.beginPath(); s.moveTo(-6, -9); s.lineTo(-5, -15); s.lineTo(-2, -9); s.closePath(); s.fill(); }
+    else if (d.soort === "das") { s.fillStyle = helder ? "#4a4640" : "#9a9a92"; s.beginPath(); s.ellipse(0, 2, 12, 7, 0, 0, 7); s.fill(); s.beginPath(); s.arc(-9, -3, 6, 0, 7); s.fill(); s.fillStyle = "#f2f2ee"; s.fillRect(-14, -6, 3, 6); s.fillRect(-7, -6, 3, 6); }
+    else if (d.soort === "hondenjong") { s.fillStyle = vacht; s.beginPath(); s.ellipse(0, 3, 10, 6, 0, 0, 7); s.fill(); s.beginPath(); s.arc(7, -3, 6, 0, 7); s.fill(); s.beginPath(); s.moveTo(3, -8); s.lineTo(2, -13); s.lineTo(6, -8); s.closePath(); s.fill(); }
+    else if (d.soort === "vlinder") { s.fillStyle = helder ? "#c06ab0" : "#aaa39a"; s.beginPath(); s.ellipse(-6, 0, 6, 8, -0.3, 0, 7); s.fill(); s.beginPath(); s.ellipse(6, 0, 6, 8, 0.3, 0, 7); s.fill(); s.strokeStyle = "#3a3a34"; s.lineWidth = 1.6; s.beginPath(); s.moveTo(0, -8); s.lineTo(0, 8); s.stroke(); }
+    else if (d.soort === "vogel") { s.fillStyle = vacht; s.beginPath(); s.ellipse(0, 1, 8, 6, 0, 0, 7); s.fill(); s.beginPath(); s.arc(7, -3, 5, 0, 7); s.fill(); s.beginPath(); s.moveTo(9, -3); s.lineTo(13, -2); s.lineTo(9, -1); s.closePath(); s.fill(); }
+    else if (d.soort === "kever") { s.fillStyle = helder ? "#3b2f1e" : "#8a8a82"; s.beginPath(); s.ellipse(0, 0, 6, 8, 0, 0, 7); s.fill(); s.beginPath(); s.arc(0, -9, 4, 0, 7); s.fill(); }
+    else { s.fillStyle = vacht; s.beginPath(); s.arc(0, 0, 8, 0, 7); s.fill(); s.beginPath(); s.arc(0, -10, 5, 0, 7); s.fill(); }
+    s.globalAlpha = 1;
+    s.restore();
+  }
+
+  // ---------------------------------------------------------------- wat mist er nog
+  function watMistRijen() {
+    var X = window.TammiExtra || {};
+    var v = X.verzamelingen ? X.verzamelingen() : [];
+    var boven = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 8);
+    var onder = DH - 26;
+    var marge = 12, tussen = 6;
+    var h = Math.min(64, (onder - boven - (v.length - 1) * tussen) / Math.max(1, v.length));
+    var uit = [];
+    for (var i = 0; i < v.length; i++) {
+      uit.push({ x: marge, y: boven + i * (h + tussen), b: DB - 2 * marge, h: h, verz: v[i] });
+    }
+    return uit;
+  }
+  function tekenWatMist() {
+    var X = window.TammiExtra || {};
+    var tot = X.verzamelTotaal ? X.verzamelTotaal() : { heb: 0, totaal: 0 };
+    menuKop("Wat mist er nog", "je hebt " + tot.heb + " van " + tot.totaal + " dingen", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var rijen = watMistRijen();
+    for (var i = 0; i < rijen.length; i++) {
+      var t = rijen[i], v = t.verz;
+      var klaar = v.heb >= v.totaal;
+      tegelVlak(t, klaar ? "rgba(214,236,205,0.94)" : "rgba(255,255,255,0.92)",
+        klaar ? "rgba(52,90,44,0.55)" : "rgba(52,90,44,0.25)");
+      var maxB = t.b - 24, midX = t.x + t.b / 2;
+      var titel = v.naam + " — " + v.heb + " van " + v.totaal;
+      tekstPassend(titel, midX, t.y + t.h * 0.36, Math.min(14, Math.max(10, t.h * 0.26)),
+        klaar ? "#2e6b2a" : "#20401f", 700, maxB);
+      var mistTekst;
+      if (klaar) mistTekst = "compleet — alle " + v.totaal + " gevonden";
+      else if (v.mist && v.mist.length) {
+        var paar = v.mist.slice(0, 2).join(", ");
+        mistTekst = "nog te vinden: " + paar + (v.mist.length > 2 ? " en " + (v.mist.length - 2) + " meer" : "");
+      } else mistTekst = "nog " + (v.totaal - v.heb) + " te vinden";
+      mistTekst = beperk(mistTekst, Math.floor(maxB / 5.0));
+      tekstPassend(mistTekst, midX, t.y + t.h * 0.72, Math.min(11, Math.max(9, t.h * 0.20)), "#5a7755", 500, maxB);
+    }
+    tekstPassend(AANRAAK ? "tik een verzameling aan om hem te openen" : "Escape gaat terug", DB / 2, DH - 12, 11, "#5a7755", 500, DB - 16);
+  }
+
+  // ---------------------------------------------------------------- een brief aan jezelf
+  function briefRijen() {
+    var X = window.TammiExtra || {};
+    var br = X.brieven ? X.brieven() : [];
+    var boven = Math.max(rasterBoven() + 6, terugKnop().y + terugKnop().h + 8);
+    var onder = briefSchrijfKnop().y - 10;
+    var marge = 12, tussen = 6, n = Math.max(1, br.length);
+    var h = Math.min(54, (onder - boven - (n - 1) * tussen) / n);
+    var uit = [];
+    for (var i = 0; i < br.length; i++) {
+      uit.push({ x: marge, y: boven + i * (h + tussen), b: DB - 2 * marge, h: h, brief: br[i], nr: i + 1 });
+    }
+    return uit;
+  }
+  function briefSchrijfKnop() {
+    var b = Math.min(240, DB - 40);
+    return { x: (DB - b) / 2, y: DH - 50, b: b, h: 34 };
+  }
+  function briefSluitKnop() {
+    var k = briefKaart();
+    return { x: k.x + k.b / 2 - 55, y: k.y + k.h - 42, b: 110, h: 30 };
+  }
+  function briefKaart() {
+    var marge = 18;
+    var b = DB - 2 * marge, h = Math.min(DH - 140, 380);
+    return { x: marge, y: (DH - h) / 2, b: b, h: h };
+  }
+  function tekenBriefLees() {
+    var X = window.TammiExtra || {};
+    var br = X.brieven ? X.brieven() : [];
+    var i = T.briefLees | 0;
+    var k = briefKaart();
+    s.fillStyle = "rgba(14,20,12,0.55)"; s.fillRect(0, 0, DB, DH);
+    s.fillStyle = "rgba(255,252,242,0.98)";
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.fill();
+    s.strokeStyle = "#c9a13a"; s.lineWidth = 2;
+    rond(k.x + k.b / 2, k.y + k.h / 2, k.b / 2, k.h / 2, 14); s.stroke();
+    tekstPassend("Brief aan jezelf", k.x + k.b / 2, k.y + 30, 16, "#8a6a12", 800, k.b - 24);
+    var brie = br[i];
+    if (brie) {
+      tekstPassend("geschreven " + (X.dagTekst ? X.dagTekst(brie.dag) : ""), k.x + k.b / 2, k.y + 52, 11, "#9a8a6a", 500, k.b - 24);
+      tekstGewikkeld(brie.tekst, k.x + k.b / 2, k.y + 84, 14, "#3a2a12", 500, k.b - 40, 20);
+    }
+    knopVlak(briefSluitKnop(), "#8a5a34", "#fff", "Sluiten");
+  }
+  function tekenBrief() {
+    var X = window.TammiExtra || {};
+    var br = X.brieven ? X.brieven() : [];
+    var geschreven = X.brievenGeschreven ? X.brievenGeschreven() : br.length;
+    var gelezen = X.brievenGelezen ? X.brievenGelezen() : 0;
+    menuKop("Brief aan jezelf", geschreven + " geschreven · " + gelezen + " gelezen", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var rijen = briefRijen();
+    if (br.length === 0) {
+      var top = Math.max(rasterBoven(), menuKopOnder() + 14);
+      tekstGewikkeld("Schrijf een brief aan je toekomstige zelf. Hij wordt bewaard en je mag hem pas na dertig dagen lezen.",
+        DB / 2, top + 24, 14, "#3c5a37", 600, DB - 40, 20);
+    }
+    var nu = Date.now();
+    for (var i = 0; i < rijen.length; i++) {
+      var t = rijen[i], brie = t.brief;
+      var leesbaar = X.briefLeesbaar ? X.briefLeesbaar(brie, nu) : false;
+      tegelVlak(t, brie.gelezen ? "rgba(214,236,205,0.94)" : (leesbaar ? "rgba(255,248,224,0.96)" : "rgba(255,255,255,0.9)"),
+        leesbaar ? "rgba(201,161,58,0.55)" : "rgba(52,90,44,0.25)");
+      var maxB = t.b - 24, midX = t.x + t.b / 2;
+      tekstPassend("Brief " + t.nr + " · " + (X.dagTekst ? X.dagTekst(brie.dag) : ""), midX, t.y + t.h * 0.36,
+        Math.min(13, Math.max(10, t.h * 0.24)), "#20401f", 700, maxB);
+      var regel;
+      if (brie.gelezen) regel = "gelezen";
+      else if (leesbaar) regel = "klaar om te lezen — tik om te openen";
+      else { var dg = X.briefDagenTeGaan ? X.briefDagenTeGaan(brie, nu) : 0; regel = "nog " + dg + (dg === 1 ? " dag" : " dagen") + " wachten"; }
+      tekstPassend(regel, midX, t.y + t.h * 0.72, Math.min(12, Math.max(9, t.h * 0.20)),
+        leesbaar && !brie.gelezen ? "#b07a1c" : "#5a7755", 600, maxB);
+    }
+    knopVlak(briefSchrijfKnop(), "#2e6b2a", "#fff", "Schrijf een brief");
+    tekstPassend(AANRAAK ? "de brief gaat pas open na de wachttijd" : "Escape gaat terug", DB / 2, DH - 10, 10, "#5a7755", 500, DB - 16);
+    if (T.briefLees !== null && T.briefLees !== undefined) tekenBriefLees();
+  }
+
   function tekenThuis() {
     var X = window.TammiExtra || {};
     menuKop("Tammi's huis", "richt je eigen plekje in", T.kiesHoofdstuk);
@@ -8413,6 +8762,81 @@
     }
     if (T.stand === "herinneringen") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
+      return;
+    }
+    if (T.stand === "tijdlijn") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
+      return;
+    }
+    if (T.stand === "momenten") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
+      if (inTegel(momentPaginaKnop("vorige"), p)) { klinkt("tik"); T.momentPagina = Math.max(0, (T.momentPagina | 0) - 1); return; }
+      if (inTegel(momentPaginaKnop("volgende"), p)) { klinkt("tik"); T.momentPagina = Math.min(momentPaginas() - 1, (T.momentPagina | 0) + 1); return; }
+      return;
+    }
+    if (T.stand === "dieren") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
+      if (dierenPaginas() > 1) {
+        var dk = dierenPaginaKnoppen();
+        if (inTegel(dk.vorige, p)) { klinkt("tik"); T.dierenPagina = Math.max(0, (T.dierenPagina | 0) - 1); return; }
+        if (inTegel(dk.volgende, p)) { klinkt("tik"); T.dierenPagina = Math.min(dierenPaginas() - 1, (T.dierenPagina | 0) + 1); return; }
+      }
+      var dr = dierenRijen();
+      for (var dri = 0; dri < dr.length; dri++) {
+        if (inTegel(dr[dri], p)) {
+          klinkt("tik");
+          var dd = dr[dri].dier;
+          meldKort(dd.gezien ? (dd.naam + ": " + dd.weetje) : "Je hebt dit dier nog niet gezien. Waar zou hij wonen?");
+          return;
+        }
+      }
+      return;
+    }
+    if (T.stand === "watmist") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "meer"; return; }
+      var wr = watMistRijen();
+      for (var wri = 0; wri < wr.length; wri++) {
+        if (inTegel(wr[wri], p)) {
+          klinkt("tik");
+          var sc = wr[wri].verz.scherm;
+          if (sc === "dagboek") T.dagboekTab = 2;
+          T.stand = sc;
+          return;
+        }
+      }
+      return;
+    }
+    if (T.stand === "brief") {
+      if (T.briefLees !== null && T.briefLees !== undefined) {
+        if (inTegel(briefSluitKnop(), p)) { klinkt("tik"); T.briefLees = null; return; }
+        return;
+      }
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.briefLees = null; T.stand = "meer"; return; }
+      if (inTegel(briefSchrijfKnop(), p)) {
+        klinkt("tik");
+        var ing = window.prompt("Schrijf een korte brief aan je toekomstige zelf:", "");
+        if (ing && window.TammiExtra && window.TammiExtra.schrijfBrief) {
+          window.TammiExtra.schrijfBrief(ing, window.TammiExtra.BRIEF_WACHT || 30, Date.now());
+          meldKort("Je brief is bewaard. Je mag hem lezen na " + (window.TammiExtra.BRIEF_WACHT || 30) + " dagen.");
+          klinkt("munt");
+        }
+        return;
+      }
+      var brij = briefRijen();
+      for (var bri2 = 0; bri2 < brij.length; bri2++) {
+        if (inTegel(brij[bri2], p)) {
+          var bb = brij[bri2].brief;
+          var mag = window.TammiExtra && window.TammiExtra.briefLeesbaar && window.TammiExtra.briefLeesbaar(bb, Date.now());
+          klinkt("tik");
+          if (mag) {
+            T.briefLees = brij[bri2].nr - 1;
+            if (window.TammiExtra.markeerBriefGelezen) window.TammiExtra.markeerBriefGelezen(brij[bri2].nr - 1, Date.now());
+          } else {
+            meldKort("Deze brief is nog niet aangekomen. Nog even wachten.");
+          }
+          return;
+        }
+      }
       return;
     }
     if (T.stand === "boeken") {

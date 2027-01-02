@@ -635,7 +635,7 @@ test("het startmenu houdt het rustig: vier knoppen in de balk, de rest achter 'M
   // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
   const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
   const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(standen.length, 16, `er horen zestien schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  assert.strictEqual(standen.length, 21, `er horen eenentwintig schermen achter 'Meer' te zitten, niet ${standen.length}`);
   for (const st of standen) {
     assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
   }
@@ -2055,6 +2055,128 @@ test("spel.js tekent en bewaart de vijf herinneringen echt", () => {
     "tammi.gastenboek", "tammi.gastenboek-dag", "tammi.standbeeld"]) {
     assert.ok(EXTRA_BRON.includes(sleutel), `extra.js hoort ${sleutel} te gebruiken`);
   }
+});
+
+// ---------------------------------------------------------------- ronde 12: de vijf overzichten (v4.4)
+
+test("een brief aan je toekomstige zelf is pas na de wachttijd te lezen", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  const DAG = 86400000;
+  const nu = 1000 * DAG;
+  assert.strictEqual(api.brievenGeschreven(), 0, "je begint zonder brieven");
+  assert.strictEqual(api.schrijfBrief("hoi ik van later", 30, nu), true);
+  assert.strictEqual(api.schrijfBrief("   ", 30, nu), false, "een lege brief telt niet");
+  const b = api.brieven();
+  assert.strictEqual(b.length, 1);
+  assert.strictEqual(api.briefLeesbaar(b[0], nu), false, "op de dag zelf nog niet leesbaar");
+  assert.strictEqual(api.briefLeesbaar(b[0], nu + 29 * DAG), false, "na 29 dagen nog niet");
+  assert.strictEqual(api.briefLeesbaar(b[0], nu + 30 * DAG), true, "na 30 dagen wel");
+  assert.strictEqual(api.briefDagenTeGaan(b[0], nu + 10 * DAG), 20, "nog 20 dagen wachten");
+  assert.strictEqual(api.briefDagenTeGaan(b[0], nu + 40 * DAG), 0, "aangekomen: nul dagen");
+  assert.strictEqual(api.brievenGelezen(), 0);
+  assert.strictEqual(api.markeerBriefGelezen(0, nu + 30 * DAG), true);
+  assert.strictEqual(api.brievenGelezen(), 1);
+  assert.strictEqual(api.brieven()[0].gelezen, true, "gelezen blijft bewaard");
+  assert.strictEqual(api.markeerBriefGelezen(9, nu), false, "een brief die niet bestaat");
+  // De brief blijft staan als extra.js opnieuw geladen wordt.
+  assert.strictEqual(laadExtraMet(winkel).brieven().length, 1);
+  assert.ok(EXTRA_BRON.includes("tammi.brieven"), "extra.js hoort tammi.brieven te gebruiken");
+});
+
+test("wat mist er nog telt de verzamelingen precies bij elkaar", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  const v = api.verzamelingen();
+  assert.ok(v.length >= 9, "minstens negen verzamelingen");
+  for (const x of v) {
+    assert.ok(x.naam && x.scherm, "elke verzameling heeft een naam en een scherm");
+    assert.ok(x.heb >= 0 && x.heb <= x.totaal, `${x.naam}: heb binnen de grens`);
+  }
+  const tot = api.verzamelTotaal();
+  let somHeb = 0, somTot = 0;
+  for (const x of v) { somHeb += x.heb; somTot += x.totaal; }
+  assert.strictEqual(tot.totaal, somTot, "het totaal is de som van alle verzamelingen");
+  assert.strictEqual(tot.heb, somHeb);
+  assert.strictEqual(tot.heb, 0, "zonder iets gevonden heb je nog niets");
+  // De namen van wat je mist zijn de echte soorten.
+  const stenen = v.find((x) => x.naam === "Stenen");
+  assert.deepStrictEqual(stenen.mist, api.STENEN.map((s) => s.naam));
+  // Na het vinden van een steen mist er eentje minder en klopt het totaal.
+  api.voegSteenToe("vuursteen");
+  const v2 = api.verzamelingen().find((x) => x.naam === "Stenen");
+  assert.strictEqual(v2.heb, 1);
+  assert.ok(v2.mist.indexOf("vuursteen") < 0, "gevonden steen staat niet meer bij 'mist'");
+  assert.strictEqual(api.verzamelTotaal().heb, 1);
+});
+
+test("de dierenlijst bevat alleen dieren die echt in het spel zitten", () => {
+  const api = laadExtraMet(new Map());
+  const leeg = api.dieren({});
+  assert.ok(leeg.length >= 8, "er zijn minstens acht dieren");
+  const namen = leeg.map((d) => d.naam);
+  for (const n of ["Sven", "Boris", "De oude uil", "Vlek", "Mayra", "De boswachter", "De das", "De wolf", "De vlinders"]) {
+    assert.ok(namen.indexOf(n) >= 0, `de dierenlijst mist ${n}`);
+  }
+  for (const d of leeg) {
+    assert.ok(d.weetje && d.weetje.length > 10, `${d.naam} mist een weetje-zin`);
+    assert.ok(d.waar && d.waar.length > 3, `${d.naam} mist waar je hem tegenkwam`);
+    assert.strictEqual(d.gezien, false, "zonder voortgang is nog niets gezien");
+  }
+  const bezig = api.dieren({ missies: 200, bazen: 5, aantal: 2000, hoofdstukken: 50, hs: 45 });
+  assert.ok(bezig.filter((d) => d.gezien).length >= 4, "met missies en bazen zie je al dieren");
+  assert.ok(api.dierenGezien({ missies: 2000, bazen: 50, aantal: 2000, hoofdstukken: 50, hs: 49 }) >= 1);
+  // Nooit negatief of onzinnig.
+  const max = api.dieren({ missies: 2000, bazen: 50, aantal: 2000, hoofdstukken: 50, hs: 49 });
+  for (const d of max) assert.ok(d.keer >= 0, `${d.naam}: het aantal keren is niet negatief`);
+});
+
+test("de momenten tonen je mooiste gebeurtenissen of een hint", () => {
+  const api = laadExtraMet(new Map());
+  const leeg = api.momenten({}, {});
+  assert.ok(leeg.length >= 4, "er zijn meerdere momenten");
+  for (const m of leeg) {
+    assert.strictEqual(m.waarde, null, "wat nog niet gebeurd is heeft geen getal");
+    assert.ok(m.hint && m.hint.length > 5, `${m.titel} mist een hint`);
+  }
+  const met = api.momenten({ besteReeks: 12 }, { snelsteSeconden: 40, hoogsteScore: 3000, meesteSchatten: 20 });
+  const reeks = met.find((m) => m.titel.indexOf("reeks") >= 0);
+  assert.strictEqual(reeks.waarde, "12 dagen");
+  assert.strictEqual(met.find((m) => m.titel.indexOf("snelste") >= 0).waarde, "40 seconden");
+  assert.strictEqual(met.find((m) => m.titel.indexOf("hoogste") >= 0).waarde, "3000 punten");
+});
+
+test("de tijdlijn zet je belevenissen op een rij, nieuwste bovenaan", () => {
+  const winkel = new Map();
+  const api = laadExtraMet(winkel);
+  assert.strictEqual(api.tijdlijn({}).length, 0, "zonder geschiedenis is de tijdlijn leeg");
+  const DAG = 86400000;
+  api.logMark(api.LOGBOEK_SLEUTELS.EERSTE_SCHAT);
+  api.plankjeZet("honderd", "Tammi", 1000 * DAG);
+  api.bosboomZet(3, 40, 50, 1005 * DAG);
+  api.standbeeldZet(1010 * DAG);
+  api.gastenboekZet("mooi bos", "Tammi", 1012 * DAG);
+  const t = api.tijdlijn({});
+  assert.ok(t.length >= 5, "elke bron levert een regel");
+  for (let i = 1; i < t.length; i++) assert.ok(t[i - 1].ms >= t[i].ms, "nieuwste staat bovenaan");
+  assert.ok(t.every((e) => e.datumTekst && e.tekst), "elke regel heeft een datum en een tekst");
+  // Medailles met datum komen van buitenaf mee.
+  const m = api.tijdlijn({ medailles: [{ gehaald: true, titel: "Eerste schat", datum: "03-01-2027" }] });
+  assert.ok(m.some((e) => e.soort === "medaille"), "een medaille met datum staat op de tijdlijn");
+});
+
+test("de vijf overzichten zitten in spel.js en achter Meer", () => {
+  for (const s of ["tijdlijn", "momenten", "dieren", "watmist", "brief"]) {
+    assert.ok(SPEL.includes('T.stand === "' + s + '"'), `de stand ${s} ontbreekt in spel.js`);
+    assert.ok(SPEL.includes('stand: "' + s + '"'), `de knop voor ${s} mist in de Meer-lijst`);
+  }
+  for (const fn of ["tekenTijdlijn", "tekenMomenten", "tekenDieren", "tekenWatMist", "tekenBrief",
+    "tekenTijdlijnIcoon", "tekenDierPortret", "briefRijen", "dierenRijen", "watMistRijen", "beperk"]) {
+    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+  }
+  // De brief wordt met het native invoervenster geschreven, net als de actiecodes.
+  assert.ok(SPEL.includes("window.prompt("), "de brief hoort via het invoervenster te gaan");
+  assert.ok(SPEL.includes("schrijfBrief"), "spel.js hoort de brief te bewaren");
 });
 
 

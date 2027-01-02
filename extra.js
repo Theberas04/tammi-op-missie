@@ -1817,6 +1817,7 @@
       munten: 35, weetje: "Bessen geven veel vitaminen; een ziek dier knapt er vaak van op." }
   ];
   var S_VERZOEK = "tammi.verzoeken";
+  var S_VERZOEK_DATUM = "tammi.verzoek-datum";
   function verzoekStatus() {
     try {
       var m = JSON.parse(localStorage.getItem(S_VERZOEK) || "{}");
@@ -1843,7 +1844,34 @@
     if (!verzoekKlaar(id) || verzoekGedaan(id)) return false;
     var m = verzoekStatus();
     m[id] = "gedaan";
-    try { localStorage.setItem(S_VERZOEK, JSON.stringify(m)); return true; } catch (e) { return false; }
+    try {
+      localStorage.setItem(S_VERZOEK, JSON.stringify(m));
+      // De datum van vandaag erbij, zodat het verzoek op de tijdlijn kan staan.
+      var dat = {};
+      try { dat = JSON.parse(localStorage.getItem(S_VERZOEK_DATUM) || "{}") || {}; } catch (e2) { dat = {}; }
+      dat[id] = Math.floor(Date.now() / 86400000);
+      localStorage.setItem(S_VERZOEK_DATUM, JSON.stringify(dat));
+      return true;
+    } catch (e) { return false; }
+  }
+  // De dag waarop een verzoek gedaan is (of null).
+  function verzoekDatum(id) {
+    try {
+      var dat = JSON.parse(localStorage.getItem(S_VERZOEK_DATUM) || "{}");
+      if (dat && typeof dat[id] === "number") return dat[id] | 0;
+    } catch (e) { /* niets */ }
+    return null;
+  }
+  // Welke verzoeken zijn gedaan, met de datum erbij.
+  function verzoekenGedaan() {
+    var uit = [];
+    for (var i = 0; i < VERZOEKEN.length; i++) {
+      var v = VERZOEKEN[i];
+      if (!verzoekGedaan(v.id)) continue;
+      var p = persoon(v.wie);
+      uit.push({ id: v.id, wie: v.wie, naam: (p && p.naam) || v.wie, datum: verzoekDatum(v.id) });
+    }
+    return uit;
   }
 
   // ------------------------------------------------ het bos dat zich herinnert (v4.3)
@@ -2035,7 +2063,302 @@
     return (dd < 10 ? "0" : "") + dd + "-" + (mm < 10 ? "0" : "") + mm + "-" + jj;
   }
 
+  // ============================================================== v4.4
+  // Vijf overzichten die je verhaal vertellen. De regels staan hier (zonder
+  // opslaglogica of tekenwerk), zodat een gewone proef ze kan natrekken.
+
+  // ---------------------------------------------------------------- wat mist er nog
+  // Alle verzamelingen met hun naam, het scherm waar ze wonen en wat je al hebt
+  // en nog mist. Waar de dingen een eigen naam hebben, staat de naam erbij; de
+  // kaartfragmenten dragen geen eigen naam, die tellen we alleen.
+  function zonder(lijst, alle) {
+    return alle.filter(function (n) { return lijst.indexOf(n) < 0; });
+  }
+  function verzamelingen() {
+    var uit = [];
+    var kf = kaartfragmenten();
+    uit.push({ naam: "Kaartfragmenten", scherm: "oudekaart", heb: kf.length, totaal: 50, mist: [] });
+    var fos = fossielen();
+    var fosHeb = FOSSIELEN.filter(function (n) { return (fos[n] | 0) > 0; });
+    uit.push({ naam: "Fossielen", scherm: "fossielen", heb: fosHeb.length, totaal: FOSSIELEN.length,
+      mist: FOSSIELEN.filter(function (n) { return (fos[n] | 0) <= 0; }) });
+    var vl = vlinders();
+    uit.push({ naam: "Vlinders", scherm: "vlinders", heb: vl.length, totaal: VLINDERS.length,
+      mist: zonder(vl, VLINDERS) });
+    var ws = woordstempels();
+    var wsNamen = ws.map(function (i) { return WOORDSTEMPELS[i]; });
+    uit.push({ naam: "Woordstempels", scherm: "dagboek", heb: ws.length, totaal: WOORDSTEMPELS.length,
+      mist: zonder(wsNamen, WOORDSTEMPELS) });
+    var st = stenen();
+    uit.push({ naam: "Stenen", scherm: "stenen", heb: st.length, totaal: STENEN.length,
+      mist: zonder(st, STENEN.map(function (s) { return s.naam; })) });
+    var sb = sterrenbeelden();
+    uit.push({ naam: "Sterrenbeelden", scherm: "sterrenhemel", heb: sb.length, totaal: STERRENBEELDEN.length,
+      mist: zonder(sb, STERRENBEELDEN.map(function (b) { return b.naam; })) });
+    var ve = veren();
+    uit.push({ naam: "Veren", scherm: "veren", heb: ve.length, totaal: VEREN.length,
+      mist: zonder(ve, VEREN.map(function (v) { return v.naam; })) });
+    var mu = oudeMunten();
+    uit.push({ naam: "Munten", scherm: "munten", heb: mu.length, totaal: MUNTEN.length,
+      mist: zonder(mu, MUNTEN.map(function (m) { return m.naam; })) });
+    var ei = eikelbomen();
+    uit.push({ naam: "Eikels", scherm: "eikels", heb: ei.length, totaal: EIKELS.length,
+      mist: zonder(ei, EIKELS.map(function (e) { return e.naam; })) });
+    return uit;
+  }
+  // Het totaal van alle verzamelingen bij elkaar: hoeveel je hebt van hoeveel.
+  function verzamelTotaal() {
+    var v = verzamelingen(), heb = 0, tot = 0;
+    for (var i = 0; i < v.length; i++) { heb += Math.min(v[i].heb, v[i].totaal) | 0; tot += v[i].totaal | 0; }
+    return { heb: heb, totaal: tot };
+  }
+
+  // ---------------------------------------------------------------- alle dieren
+  // De dieren die echt in het spel voorkomen. Elke rij weet waar je hem tegenkwam
+  // en hoe vaak je hem zag; dat leiden we af uit wat er al in de opslag staat
+  // (missies, bazen, verhalen), nooit uit iets dat we verzinnen.
+  var DIEREN = [
+    { naam: "Sven", soort: "eekhoorn", woon: "in de hoge eik",
+      waar: "elke vijftiende missie",
+      weetje: "verstopt duizenden eikels per jaar en vindt er maar een paar terug.",
+      ziet: function (s) { return (s.missies | 0) >= 15; },
+      keer: function (s) { return Math.floor((s.missies | 0) / 15); } },
+    { naam: "Boris", soort: "wasbeer", woon: "in de holte onder de beuk",
+      waar: "elke vijfentwintigste missie",
+      weetje: "wast zijn eten niet echt; hij voelt er liever mee onder water.",
+      ziet: function (s) { return (s.missies | 0) >= 25; },
+      keer: function (s) { return Math.floor((s.missies | 0) / 25); } },
+    { naam: "De oude uil", soort: "uil", woon: "in de holle stam",
+      waar: "bij elke baasmissie, in de schemer",
+      weetje: "jaagt in de schemer en hoort in het donker meer dan hij ziet.",
+      ziet: function (s) { return (s.bazen | 0) >= 1; },
+      keer: function (s) { return s.bazen | 0; } },
+    { naam: "Vlek", soort: "hondenjong", woon: "bij de beek",
+      waar: "in het verhaal van de pup",
+      weetje: "liep met Tammi mee en snuffelde altijd de andere kant op.",
+      ziet: function (s) { return !!s.vlek; },
+      keer: function (s) { return s.vlek ? 1 : 0; } },
+    { naam: "Mayra", soort: "meisje", woon: "op het bospad",
+      waar: "vanaf een vijfde van het spel",
+      weetje: "kent de paden en weet waar de schatten verstopt zijn.",
+      ziet: function (s) { return (s.aantal | 0) > 0 && (s.missies | 0) >= Math.ceil((s.aantal | 0) * 0.2); },
+      keer: function (s) { return Math.floor((s.missies | 0) / 5); } },
+    { naam: "De boswachter", soort: "mens", woon: "in de wachthut",
+      waar: "in de wachthut",
+      weetje: "telt de bomen niet; hij kijkt of ze gelukkig staan.",
+      ziet: function (s) { return !!s.wachter; },
+      keer: function (s) { return s.wachter | 0; } },
+    { naam: "De das", soort: "das", woon: "in het diepe bos",
+      waar: "in de laatste hoofdstukken",
+      weetje: "graaft een burcht met vele kamers en gangen onder de grond.",
+      ziet: function (s) { return (s.hoofdstukken | 0) > 0 && (s.hs | 0) >= (s.hoofdstukken | 0) - 10; },
+      keer: function (s) { return Math.max(0, Math.floor((s.missies | 0) / 8)); } },
+    { naam: "De wolf", soort: "wolf", woon: "in het diepste bos",
+      waar: "als eindbaas",
+      weetje: "jaagt in een roedel en loopt wel zestig kilometer per dag.",
+      ziet: function (s) { return !!s.eindbaas; },
+      keer: function (s) { return Math.max(0, Math.floor((s.bazen | 0) / 4)); } },
+    { naam: "De vlinders", soort: "vlinder", woon: "bij de beek",
+      waar: "bij de beek, in de zomer",
+      weetje: "vliegen elk in hun eigen maanden; het eerst de citroenvlinder.",
+      ziet: function (s) { return (s.vlinders | 0) >= 1; },
+      keer: function (s) { return s.vlinders | 0; } },
+    { naam: "De mus", soort: "vogel", woon: "in de struiken",
+      waar: "overal langs het pad",
+      weetje: "eet elke dag de helft van zijn gewicht aan zaadjes.",
+      ziet: function (s) { return (s.missies | 0) >= 1; },
+      keer: function (s) { return (s.missies | 0); } },
+    { naam: "De kever", soort: "kever", woon: "op de bladeren",
+      waar: "tussen de bladeren",
+      weetje: "is een van de talrijkste dieren; er zijn wel een miljoen soorten.",
+      ziet: function (s) { return (s.missies | 0) >= 1; },
+      keer: function (s) { return (s.missies | 0) * 2; } }
+  ];
+  // De hele dierenlijst met wat je al gezien hebt. s = stand van het spel.
+  function dieren(s) {
+    var st = s || {};
+    return DIEREN.map(function (d) {
+      var gezien = false, keer = 0;
+      try { gezien = !!d.ziet(st); } catch (e) { gezien = false; }
+      try { keer = gezien ? (d.keer(st) | 0) : 0; } catch (e) { keer = 0; }
+      return { naam: d.naam, soort: d.soort, woon: d.woon, waar: d.waar, weetje: d.weetje,
+        gezien: gezien, keer: keer };
+    });
+  }
+  function dierenGezien(s) {
+    var d = dieren(s), n = 0;
+    for (var i = 0; i < d.length; i++) if (d[i].gezien) n++;
+    return n;
+  }
+
+  // ---------------------------------------------------------------- je mooiste momenten
+  // Een boekje met je beste gebeurtenissen. Elk moment heeft een getal, een datum
+  // (als die bekend is) en een korte zin. Wat nog niet gebeurd is, houdt een lege
+  // bladzijde met een hint.
+  function momenten(s, r) {
+    var st = s || {}, rec = r || {};
+    function log(k) { return logDatum(LOGBOEK_SLEUTELS[k]); }
+    var uit = [];
+    uit.push({ titel: "Je eerste schat", waarde: log("EERSTE_SCHAT") ? "de eerste opgraving" : null,
+      datum: log("EERSTE_SCHAT"), zin: "De eerste schat die je opgroef, helemaal van jou.",
+      hint: "Haal je eerste missie om je eerste schat te vinden." });
+    uit.push({ titel: "Je snelste missie", waarde: (rec.snelsteSeconden | 0) > 0 ? rec.snelsteSeconden + " seconden" : null,
+      datum: "", zin: "Zo snel had je nog nooit een missie gehaald.",
+      hint: "Haal een missie zo snel als je kunt." });
+    uit.push({ titel: "Je eerste drie sterren", waarde: log("EERSTE_3STERREN") ? "3 sterren" : null,
+      datum: log("EERSTE_3STERREN"), zin: "De eerste missie waarop je alle drie de sterren pakte.",
+      hint: "Haal een missie ruim binnen de tijd voor drie sterren." });
+    uit.push({ titel: "Je langste reeks", waarde: (st.besteReeks | 0) > 0 ? st.besteReeks + " dagen" : null,
+      datum: "", zin: "Zoveel dagen op rij speelde je zonder een dag over te slaan.",
+      hint: "Speel zeven dagen achter elkaar voor een reeks." });
+    uit.push({ titel: "Je hoogste score", waarde: (rec.hoogsteScore | 0) > 0 ? rec.hoogsteScore + " punten" : null,
+      datum: "", zin: "Je beste ronde ooit in het bos.",
+      hint: "Graaf veel schatten in één missie." });
+    uit.push({ titel: "De meeste schatten in één missie", waarde: (rec.meesteSchatten | 0) > 0 ? rec.meesteSchatten + " schatten" : null,
+      datum: "", zin: "Toen groef je er meer op dan ooit tevoren.",
+      hint: "Zoek alle schatten van een missie." });
+    uit.push({ titel: "Je eerste hoofdstuk", waarde: log("EERSTE_HOOFDSTUK") ? "een heel hoofdstuk" : null,
+      datum: log("EERSTE_HOOFDSTUK"), zin: "Een heel hoofdstuk haalde je helemaal af.",
+      hint: "Haal elk cijfer van een hoofdstuk." });
+    uit.push({ titel: "Je eerste medaille", waarde: log("EERSTE_MEDAILLE") ? "je eerste medaille" : null,
+      datum: log("EERSTE_MEDAILLE"), zin: "De eerste medaille op je muur.",
+      hint: "Haal je eerste missie voor je eerste medaille." });
+    return uit;
+  }
+
+  // ---------------------------------------------------------------- een brief aan jezelf
+  // Je schrijft een brief aan je toekomstige zelf. Hij is pas te lezen als de
+  // datum is aangebroken (standaard na dertig dagen). Zo blijft het een echte
+  // brief naar de toekomst.
+  var S_BRIEVEN = "tammi.brieven";
+  var BRIEF_WACHT = 30;
+  function brieven() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_BRIEVEN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (b) {
+        return b && typeof b.tekst === "string" && typeof b.dag === "number";
+      }).map(function (b) {
+        return { tekst: String(b.tekst).slice(0, 200), dag: b.dag | 0,
+          dagen: (b.dagen | 0) || BRIEF_WACHT, gelezen: !!b.gelezen };
+      });
+    } catch (e) { return []; }
+  }
+  function brievenBewaar(l) {
+    try { localStorage.setItem(S_BRIEVEN, JSON.stringify(l)); } catch (e) { /* geen opslag */ }
+    return l;
+  }
+  function schrijfBrief(tekst, wachtdagen, nu) {
+    var t = String(tekst || "").trim();
+    if (!t) return false;
+    var w = wachtdagen || BRIEF_WACHT;
+    var dagen = Math.max(1, w | 0);
+    var lijst = brieven();
+    lijst.push({ tekst: t.slice(0, 200), dag: Math.floor((nu || Date.now()) / 86400000),
+      dagen: dagen, gelezen: false });
+    brievenBewaar(lijst);
+    return true;
+  }
+  function briefLeesbaar(brief, nu) {
+    if (!brief) return false;
+    var vandaag = Math.floor((nu || Date.now()) / 86400000);
+    return vandaag >= (brief.dag | 0) + (brief.dagen | 0);
+  }
+  function briefDagenTeGaan(brief, nu) {
+    if (!brief) return 0;
+    var vandaag = Math.floor((nu || Date.now()) / 86400000);
+    return Math.max(0, (brief.dag | 0) + (brief.dagen | 0) - vandaag);
+  }
+  function markeerBriefGelezen(i, nu) {
+    var lijst = brieven();
+    if (i < 0 || i >= lijst.length) return false;
+    lijst[i].gelezen = true;
+    brievenBewaar(lijst);
+    return true;
+  }
+  function brievenGeschreven() { return brieven().length; }
+  function brievenGelezen() {
+    var l = brieven(), n = 0;
+    for (var i = 0; i < l.length; i++) if (l[i].gelezen) n++;
+    return n;
+  }
+
+  // ---------------------------------------------------------------- een tijdlijn van alles
+  // Alles wat je deed, nieuwste bovenaan. We gebruiken alleen wat er echt in de
+  // opslag staat; er wordt niets verzonnen. Medailles komen van buitenaf mee (die
+  // staan in de schil), de rest halen we hier op.
+  function dagNaarMs(dag) { return (dag | 0) * 86400000; }
+  // "dd-mm-jjjj" terug naar milliseconden; lukt het niet, dan 0.
+  function tekstNaarMs(tekst) {
+    var m = /^(\d{1,2})-(\d{1,2})-(\d{4})$/.exec(String(tekst || ""));
+    if (!m) return 0;
+    return new Date(parseInt(m[3], 10), parseInt(m[2], 10) - 1, parseInt(m[1], 10)).getTime();
+  }
+  function tijdlijn(bron) {
+    var b = bron || {};
+    var uit = [];
+    function zet(soort, tekst, ms) {
+      if (!ms) return;
+      uit.push({ soort: soort, tekst: tekst, ms: ms, datumTekst: dagTekst(Math.floor(ms / 86400000)) });
+    }
+    // Mijlpalen uit het avontuurlogboek (hebben al een datum).
+    var lb = logboek();
+    for (var i = 0; i < lb.length; i++) {
+      if (!lb[i].datum) continue;
+      zet("mijlpaal", lb[i].label, tekstNaarMs(lb[i].datum));
+    }
+    // Medailles met hun datum (komen van de schil).
+    var med = b.medailles || [];
+    for (var mi = 0; mi < med.length; mi++) {
+      if (!med[mi] || !med[mi].gehaald || !med[mi].datum || med[mi].datum === "eerder") continue;
+      zet("medaille", "medaille: " + med[mi].titel, tekstNaarMs(med[mi].datum));
+    }
+    // Plankjes bij de oude eik.
+    var pl = plankjes();
+    for (var pi = 0; pi < pl.length; pi++) zet("plankje", "een plankje bij de oude eik", dagNaarMs(pl[pi].dag));
+    // Bomen die je in het bos plantte.
+    var bo = bosbomen();
+    for (var bi = 0; bi < bo.length; bi++) zet("boom", "een boom geplant in missie " + (bo[bi].mi + 1), dagNaarMs(bo[bi].dag));
+    // Het standbeeld.
+    var sd = standbeeld();
+    if (sd) zet("standbeeld", "een standbeeld van Tammi onthuld", dagNaarMs(sd.dag));
+    // Regels in het gastenboek.
+    var gb = gastenboek();
+    for (var gi = 0; gi < gb.length; gi++) zet("gastenboek", "een regel in het gastenboek", dagNaarMs(gb[gi].dag));
+    // Planten in de tuin.
+    var tu = tuin();
+    for (var ti = 0; ti < tu.length; ti++) zet("tuin", "een " + tu[ti].soort + " geplant in de tuin", dagNaarMs(tu[ti].dag));
+    // Verzoeken van de dieren.
+    var vz = verzoekenGedaan();
+    for (var vi = 0; vi < vz.length; vi++) if (vz[vi].datum !== null) zet("verzoek", "een verzoek van " + vz[vi].naam + " gedaan", dagNaarMs(vz[vi].datum));
+    // Brieven aan je toekomstige zelf.
+    var br = brieven();
+    for (var ri = 0; ri < br.length; ri++) zet("brief", "een brief aan je toekomstige zelf geschreven", dagNaarMs(br[ri].dag));
+    uit.sort(function (x, y) { return y.ms - x.ms; });
+    return uit;
+  }
+
   window.TammiExtra = {
+    // v4.4
+    verzamelingen: verzamelingen,
+    verzamelTotaal: verzamelTotaal,
+    DIEREN: DIEREN,
+    dieren: dieren,
+    dierenGezien: dierenGezien,
+    momenten: momenten,
+    BRIEF_WACHT: BRIEF_WACHT,
+    brieven: brieven,
+    schrijfBrief: schrijfBrief,
+    briefLeesbaar: briefLeesbaar,
+    briefDagenTeGaan: briefDagenTeGaan,
+    markeerBriefGelezen: markeerBriefGelezen,
+    brievenGeschreven: brievenGeschreven,
+    brievenGelezen: brievenGelezen,
+    tijdlijn: tijdlijn,
+    verzoekenGedaan: verzoekenGedaan,
+    verzoekDatum: verzoekDatum,
+    logDatum: logDatum,
+    LOGBOEK_SLEUTELS: LOGBOEK_SLEUTELS,
     weetje: weetje,
     dagboekZin: dagboekZin,
     avontuurlogboek: logboek,

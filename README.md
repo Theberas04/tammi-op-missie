@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.3.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.4.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,32 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.4.0 — overzichten die je verhaal vertellen
+
+Vijf nieuwe schermen (achter *Meer*) die je geschiedenis op een rij zetten. Ze gebruiken
+alleen wat je echt hebt meegemaakt; er wordt niets verzonnen.
+
+* **Tijdlijn.** Alles wat je deed, nieuwste bovenaan, elk met een klein teken en de datum:
+  mijlpalen, hoofdstukken, medailles, een boom die je plantte, een plankje, het standbeeld,
+  een regel in het gastenboek, een plant in de tuin, een verzoek van een dier en een brief
+  aan jezelf. Nog niets gebeurd? Dan staat er een vriendelijke lege staat.
+* **Mijn momenten.** Een boekje met je mooiste gebeurtenissen: je eerste schat, je snelste
+  missie, je eerste drie sterren, je langste reeks, je hoogste score en meer. Per moment een
+  bladzijde met het getal, de datum en een korte zin. Wat nog niet gebeurd is, houdt een lege
+  bladzijde met een hint.
+* **Dieren.** Alle dieren die echt in het spel zitten (Sven, Boris, de oude uil, Vlek, Mayra,
+  de boswachter, de das, de wolf, de vlinders, de mus en de kever), met waar je ze tegenkwam,
+  hoe vaak je ze zag en een weetje. Wat je nog niet gezien hebt, is een vage tekening met de
+  vraag waar hij woont. Blader per bladzijde van vier.
+* **Wat mist er nog.** Per verzameling (kaartfragmenten, fossielen, vlinders, woordstempels,
+  stenen, sterrenbeelden, veren, munten, eikels) zie je wat je al hebt en wat je nog mist, met
+  de naam van wat je mist waar die bekend is. Bovenaan een totaalregel. Tik een verzameling
+  aan om naar dat scherm te gaan.
+* **Brief aan je toekomstige zelf.** Je schrijft nu een korte brief (via hetzelfde
+  invoervenster als de actiecodes). De brief wordt bewaard en mag pas na dertig dagen gelezen
+  worden; je ziet hoeveel dagen het nog duurt. Op het scherm staat hoeveel brieven je al
+  schreef en las.
 
 ## Wat is nieuw in 4.3.0 — het bos dat zich jou herinnert
 

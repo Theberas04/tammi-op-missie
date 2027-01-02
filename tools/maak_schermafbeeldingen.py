@@ -106,6 +106,19 @@ SCHERMEN = [
     ("27-oude-eik-plankjes", "spelen", "oudeeikplankjes"),
     ("28-standbeeld", "spelen", "standbeeld"),
     ("29-hut-gastenboek", "spelen", "hutgastenboek"),
+    # Ronde 12: de vijf overzichten (v4.4).
+    ("40-tijdlijn-leeg", "tijdlijn", "tijdlijnleeg"),
+    ("41-tijdlijn-vol", "tijdlijn", "tijdlijnvol"),
+    ("42-momenten-leeg", "momenten", "momentenleeg"),
+    ("43-momenten-vol", "momenten", "momentenvol"),
+    ("44-dieren-leeg", "dieren", None),
+    ("45-dieren-gezien", "dieren", "dierengezien"),
+    ("45b-dieren-gezien2", "dieren", "dierengezien2"),
+    ("46-watmist-leeg", "watmist", "watmistleeg"),
+    ("47-watmist-vol", "watmist", "watmistvol"),
+    ("48-brief-leeg", "brief", "briefleeg"),
+    ("49-brief-vol", "brief", "briefvol"),
+    ("49b-brief-lezen", "brief", "brieflees"),
     # Helemaal als laatste: het instellingenpaneel (dat blijft anders openstaan).
     ("22-instellingen", "start", "instellingen"),
     ("23-instellingen-onder", "start", "instellingenonder"),
@@ -253,6 +266,60 @@ ZET = {
                " E.gastenboekZet('Ik vond een veer bij de beek.','Tom',N-1*D);"
                " T.stand='spelen'; T.gastenboekOpen=true;"
                " T.tammi.x = T.hut.x; T.tammi.y = T.hut.y + 120;"),
+    # Ronde 12: de vijf overzichten (v4.4).
+    "tijdlijnleeg": ("T.briefLees=null;"
+               " ['tammi.bosbomen','tammi.plankjes','tammi.standbeeld','tammi.gastenboek',"
+               "  'tammi.tuin','tammi.brieven','tammi.verzoeken','tammi.verzoek-datum',"
+               "  'tammi.log.eerste-schat','tammi.log.eerste-3sterren','tammi.log.eerste-medaille',"
+               "  'tammi.log.eerste-hst','tammi.log.eerste-reeks7','tammi.log.eerste-wolf','tammi.medailledatum']"
+               " .forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} });"
+               " T.stand='tijdlijn';"),
+    "momentenleeg": ("T.briefLees=null;"
+               " ['tammi.log.eerste-schat','tammi.log.eerste-3sterren','tammi.log.eerste-medaille',"
+               "  'tammi.log.eerste-hst','tammi.log.eerste-reeks7','tammi.records']"
+               " .forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} });"
+               " T.stand='momenten'; T.momentPagina=0;"),
+    "tijdlijnvol": ("T.briefLees=null; var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " E.logMark(E.LOGBOEK_SLEUTELS.EERSTE_SCHAT); E.logMark(E.LOGBOEK_SLEUTELS.EERSTE_3STERREN);"
+               " E.logMark(E.LOGBOEK_SLEUTELS.EERSTE_MEDAILLE); E.logMark(E.LOGBOEK_SLEUTELS.EERSTE_HOOFDSTUK);"
+               " E.plankjeZet('honderd','Tammi',N-40*D); E.bosboomZet(9,45,55,N-12*D);"
+               " E.gastenboekZet('Wat een mooi bos is dit!','Tammi',N-3*D);"
+               " E.plantZet('eikel', N-6*D); E.standbeeldZet(N-2*D);"
+               " E.schrijfBrief('Lieve ik van later, het gaat goed hier.', 30, N-31*D);"
+               " T.stand='tijdlijn';"),
+    "momentenvol": ("T.briefLees=null; var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " E.logMark(E.LOGBOEK_SLEUTELS.EERSTE_SCHAT); E.logMark(E.LOGBOEK_SLEUTELS.EERSTE_3STERREN);"
+               " E.werkRecordsBij(40, 5200, 30, 25);"
+               " T.stand='momenten'; T.momentPagina=0;"),
+    "dierengezien": ("T.briefLees=null; var E=window.TammiExtra;"
+               " if (window.TammiVoortgang && window.TammiVoortgang.ontsluit) window.TammiVoortgang.ontsluit(300);"
+               " ['citroenvlinder','dagpauwoog'].forEach(function(n){ E.voegVlinderToe(n); });"
+               " T.stand='dieren'; T.dierenPagina=0;"),
+    "dierengezien2": ("T.briefLees=null; T.stand='dieren'; T.dierenPagina=1;"),
+    "watmistvol": ("T.briefLees=null; var E=window.TammiExtra;"
+               " for (var i=0;i<11;i++) E.voegKaartfragmentToe(i);"
+               " ['ammoniet','belemniet'].forEach(function(n){ E.voegFossielToe(n); });"
+               " ['citroenvlinder','dagpauwoog'].forEach(function(n){ E.voegVlinderToe(n); });"
+               " [0,1,2].forEach(function(i){ E.voegWoordstempelToe(i); });"
+               " ['vuursteen','kwarts'].forEach(function(n){ E.voegSteenToe(n); });"
+               " ['Grote Beer'].forEach(function(n){ E.voegSterrenbeeldToe(n); });"
+               " ['uil','specht'].forEach(function(n){ E.voegVeerToe(n); });"
+               " ['duit'].forEach(function(n){ E.voegOudeMuntToe(n); });"
+               " ['zomereik'].forEach(function(n){ E.voegEikelBoomToe(n); });"
+               " T.stand='watmist';"),
+    "briefvol": ("var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " E.schrijfBrief('Lieve ik van later, hoop dat je veel schatten vond.', 30, N-31*D);"
+               " E.schrijfBrief('En denk aan de eik bij de plas.', 30, N-5*D);"
+               " T.briefLees=null; T.stand='brief';"),
+    "briefleeg": ("T.briefLees=null; try { localStorage.removeItem('tammi.brieven'); } catch(e) {} T.stand='brief';"),
+    "watmistleeg": ("T.briefLees=null;"
+               " ['tammi.kaartfragmenten','tammi.fossielen','tammi.vlinders','tammi.woordstempels',"
+               "  'tammi.stenen','tammi.sterrenbeelden','tammi.veren','tammi.oudeMunten','tammi.eikelbomen']"
+               " .forEach(function(k){ try { localStorage.removeItem(k); } catch(e){} });"
+               " T.stand='watmist';"),
+    "brieflees": ("var E=window.TammiExtra; var D=86400000; var N=Date.now();"
+               " E.schrijfBrief('Lieve ik van later, hoop dat je veel schatten vond en nog vaak lachte bij de grote eik.', 30, N-31*D);"
+               " T.stand='brief'; T.briefLees=0;"),
     "instellingen": ("T.stand='start';"
                " try { var p=document.getElementById('inst-paneel'); if(p){ p.classList.remove('verborgen'); } } catch(e) {}"),
     "instellingenonder": ("T.stand='start';"

@@ -221,6 +221,10 @@ function standen() {
     { naam: "certificaat" }, { naam: "intro" }, { naam: "afgelopen" }, { naam: "spelen" },
     { naam: "stenen" }, { naam: "sterrenhemel" }, { naam: "boswinkel" },
     { naam: "herinneringen" },
+    { naam: "tijdlijn" }, { naam: "momenten" }, { naam: "dieren" }, { naam: "watmist" }, { naam: "brief" },
+    { naam: "brief-lezen", zet: (T) => { T.stand = "brief"; T.briefLees = 0; } },
+    { naam: "momenten-blz", zet: (T) => { T.stand = "momenten"; T.momentPagina = 3; } },
+    { naam: "dieren-blz2", zet: (T) => { T.stand = "dieren"; T.dierenPagina = 1; } },
     { naam: "spelen+gastenboek", zet: (T) => { T.stand = "spelen"; T.gastenboekOpen = true; } },
     { naam: "oudekaart" }, { naam: "eikels" }, { naam: "veren" }, { naam: "munten" },
     { naam: "fossiel-kaart", zet: (T) => { T.stand = "fossielen"; T.infoKaart = { titel: "Ammoniet", tekst: "een inktvis met een huisje, ongeveer 200 miljoen jaar oud", soort: "fossiel", naam: "ammoniet", kleur: "#8a6a30" }; } },
@@ -340,6 +344,7 @@ console.log("\n(C) tiktest: op elk scherm op een raster tikken en toetsen sturen
     "certificaat", "afgelopen", "inrichten", "vondstenkaart", "weer", "boeken",
     "stenen", "sterrenhemel", "boswinkel", "bewoners", "boswacht",
     "herinneringen",
+    "tijdlijn", "momenten", "dieren", "watmist", "brief",
     "oudekaart", "eikels", "veren", "munten"]);
   const TOETSEN = ["escape", "enter", " ", "arrowup", "arrowdown", "arrowleft", "arrowright", "1", "2", "7"];
   const spel = laadSpel(412, 915);
@@ -390,6 +395,28 @@ console.log("\n(D) gegevens: lege en beschadigde opslag, en alles op zijn maximu
     { naam: "alles op maximum", opslag: {
       "tammi.missies": "2000", "tammi.sterren": "6000", "tammi.munten": "999999",
       "tammi.reeks": "999", "tammi.besteReeks": "999"
+    } },
+    { naam: "gevulde geschiedenis", opslag: {
+      "tammi.log.eerste-schat": "03-01-2027", "tammi.log.eerste-3sterren": "05-01-2027",
+      "tammi.log.eerste-medaille": "03-01-2027", "tammi.log.eerste-hst": "09-01-2027",
+      "tammi.log.eerste-reeks7": "12-01-2027", "tammi.log.eerste-wolf": "20-01-2027",
+      "tammi.plankjes": JSON.stringify([{ mijlpaal: "honderd", naam: "Tammi", dag: 20000 }, { mijlpaal: "duizend", naam: "Tammi", dag: 20100 }]),
+      "tammi.bosbomen": JSON.stringify([{ mi: 4, x: 40, y: 50, dag: 19990 }, { mi: 9, x: 60, y: 30, dag: 20005 }]),
+      "tammi.standbeeld": "20050",
+      "tammi.gastenboek": JSON.stringify([{ naam: "Tammi", tekst: "Wat een mooi bos!", dag: 20010 }, { naam: "Tom", tekst: "Ik vond een veer.", dag: 20020 }]),
+      "tammi.tuin": JSON.stringify([{ soort: "eikel", dag: 19995 }, { soort: "bes", dag: 20008 }]),
+      "tammi.verzoeken": JSON.stringify({ "sven-eikels": "gedaan", "vlek-bessen": "gedaan" }),
+      "tammi.verzoek-datum": JSON.stringify({ "sven-eikels": 20001, "vlek-bessen": 20012 }),
+      "tammi.brieven": JSON.stringify([{ tekst: "Lieve ik van later, hoop dat het goed gaat.", dag: 19950, dagen: 30, gelezen: false }, { tekst: "En nog een brief.", dag: 20030, dagen: 30, gelezen: false }]),
+      "tammi.stenen": JSON.stringify(["vuursteen", "kwarts", "graniet"]),
+      "tammi.sterrenbeelden": JSON.stringify(["Grote Beer", "Orion"]),
+      "tammi.fossielen": JSON.stringify({ ammoniet: 2, trilobiet: 1 }),
+      "tammi.vlinders": JSON.stringify(["citroenvlinder"]),
+      "tammi.woordstempels": JSON.stringify([0, 1, 2, 3]),
+      "tammi.veren": JSON.stringify(["uil"]),
+      "tammi.oudeMunten": JSON.stringify(["duit", "stuiver"]),
+      "tammi.eikelbomen": JSON.stringify(["zomereik", "beuk"]),
+      "tammi.kaartfragmenten": JSON.stringify([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])
     } }
   ];
   for (const g of gevallen) {
