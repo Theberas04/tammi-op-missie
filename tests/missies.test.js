@@ -354,8 +354,8 @@ test("de medaillemuur valt niet stil om", () => {
   }
   // Een grote stand haalt alles, een kleine bijna niets.
   const groot = { aantal: 750, missies: 750, sterren: 2250, drieSterren: 750, bazen: 30,
-    beste: 99999, schatten: 99999, munten: 99999, reeks: 40, besteReeks: 40,
-    dagmissies: 99, vachten: 9, sterrenvacht: true };
+    beste: 99999, schatten: 99999, munten: 99999, reeks: 365, besteReeks: 365,
+    dagmissies: 999, vachten: 9, sterrenvacht: true };
   const alles = REGELS.medailles(groot, []);
   for (const m of alles) assert.ok(m.gehaald, `medaille ${m.naam} hoort bij een volle stand gehaald te zijn`);
   // Wat je eenmaal hebt, raak je niet kwijt: een grotere stand haalt alles wat een
