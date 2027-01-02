@@ -21,9 +21,30 @@ if (rest.length >= 2) {
   maten.push([420, 700], [360, 600], [400, 560], [320, 560], [480, 1040], [412, 915]);
 }
 
-const STANDS = ["start", "missies", "kast", "stats", "dagboek", "medailles", "schattenboek",
-  "kaart", "sterrenkaart", "agenda", "bieb", "fossielen", "vlinders", "training",
-  "thuis", "tuin", "kleurplaten", "trofeeen", "meer", "records", "certificaat"];
+// Elke te controleren schermtoestand. Sommige schermen hebben pas inhoud als er
+// iets in de toestand gezet is (een popup, een missie die net gehaald is); die
+// zetten we hier klaar, met een lange tekst erin zodat de zwaarste gevallen
+// langskomen.
+const LANGE_TEKST = "Een oude beuk was over het pad gevallen, omgevallen in de storm van " +
+  "gisteren. Tammi kroop eronderdoor om te kijken wat er lag en vond een spoor in het " +
+  "natte mos. Ze volgde het tot aan de rand van het bos, waar het ophield bij een oude steen.";
+
+const STANDS = [
+  { naam: "start" }, { naam: "missies" }, { naam: "kast" }, { naam: "stats" },
+  { naam: "dagboek" }, { naam: "medailles" }, { naam: "schattenboek" }, { naam: "kaart" },
+  { naam: "sterrenkaart" }, { naam: "agenda" }, { naam: "bieb" }, { naam: "fossielen" },
+  { naam: "vlinders" }, { naam: "training" }, { naam: "thuis" }, { naam: "tuin" },
+  { naam: "kleurplaten" }, { naam: "trofeeen" }, { naam: "meer" }, { naam: "records" },
+  { naam: "certificaat" },
+  { naam: "gehaald", zet: (T) => { T.stand = "gehaald"; T.schatten = 12; T.totaal = 25; T.tijd = 210; T.score = 4000; } },
+  { naam: "gehaald+brief", zet: (T) => { T.stand = "gehaald"; T.briefPopup = { tekst: LANGE_TEKST }; } },
+  { naam: "gehaald+verhaal", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "scene", titel: "De gevallen beuk", tekst: LANGE_TEKST }]; } },
+  { naam: "gehaald+keuze", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "tweedeling", titel: "De tweedeling", vraag: LANGE_TEKST, opties: [{ label: "help de vos" }, { label: "jaag hem weg" }] }]; } },
+  { naam: "gehaald+droom", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "droom", titel: "Tammi's droom", tekst: LANGE_TEKST }]; } },
+  { naam: "afgelopen", zet: (T) => { T.stand = "afgelopen"; } },
+  { naam: "intro", zet: (T) => { T.stand = "intro"; } },
+  { naam: "spelen", zet: (T) => { T.stand = "spelen"; } }
+];
 
 let teksten = [];
 
@@ -31,6 +52,8 @@ function maatVan(font) {
   const m = /(\d+(?:\.\d+)?)px/.exec(font || "12px");
   return m ? parseFloat(m[1]) : 12;
 }
+
+let doekB = 0, doekH = 0;   // het echte doekformaat, geleerd uit de app zelf
 
 function maakContext(DB, DH) {
   let clipStack = [null];
@@ -46,7 +69,18 @@ function maakContext(DB, DH) {
     rect(x, y, w, h) { laatsteRect = { x0: x, y0: y, x1: x + w, y1: y + h }; },
     clip() { clipStack[clipStack.length - 1] = laatsteRect; },
     translate() {}, rotate() {}, scale() {}, setTransform() {}, resetTransform() {},
-    clearRect() {}, fillRect() {}, strokeRect() {}, drawImage() {},
+    clearRect() {}, strokeRect() {}, drawImage() {},
+    fillRect(x, y, w, h) {
+      // Een donkere volvlak-overlay betekent: hier begint een popup. Wat daar
+      // onder ligt is achtergrond en mag niet als overlap gelden.
+      const vol = x <= 0.5 && y <= 0.5 && w >= doekB * 0.95 && h >= doekH * 0.95;
+      const stijl = String(ctx.fillStyle);
+      const alfa = parseFloat((stijl.split(",")[3] || "1"));
+      // Een popup dekt het scherm af met een donkere kleur of met een verloop.
+      const dekkend = typeof ctx.fillStyle !== "string" ||
+        (stijl.indexOf("rgba") === 0 && alfa < 0.9);
+      if (vol && dekkend) teksten = [];
+    },
     createLinearGradient: () => ({ addColorStop() {} }),
     createRadialGradient: () => ({ addColorStop() {} }),
     measureText: (t) => ({ width: maatVan(ctx.font) * 0.55 * String(t).length }),
@@ -143,8 +177,16 @@ function laadSpel(DB, DH) {
   for (const b of ["beelden.js", "winkel.js", "voortgang.js", "instellingen.js", "extra.js", "geluid.js", "spel.js"]) {
     vm.runInContext(fs.readFileSync(path.join(map, b), "utf8"), ctx, { filename: b });
   }
-  return { op: z.TammiOpname, teken: (stand) => { teksten = []; z.TammiOpname.stand().stand = stand;
-    if (rAF) rAF(Date.now()); return teksten.slice(); } };
+  return { op: z.TammiOpname, doek: () => ({ b: doekB, h: doekH }),
+    teken: (stand, zet) => {
+    teksten = [];
+    const T = z.TammiOpname.stand();
+    T.stand = stand;
+    T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0;
+    if (zet) zet(T);
+    if (rAF) rAF(Date.now());
+    return teksten.slice();
+  } };
 }
 
 function overlapt(a, b, marge) {
@@ -162,19 +204,24 @@ let fouten = 0;
 console.log("Controle van de indeling van Tammi op missie\n");
 for (const [DB, DH] of maten) {
   const spel = laadSpel(DB, DH);
+  // Het echte doekformaat van de app opvragen: dat is kleiner dan het venster
+  // (de app trekt er een marge vanaf). Alle controles rekenen daarmee.
+  const d0 = spel.op.indeling();
+  doekB = d0.breedte; doekH = d0.hoogte;
+  const EB = doekB, EH = doekH;
   const problemen = [];
-  for (const stand of STANDS) {
-    const t = spel.teken(stand).filter((x) => x.tekst.trim().length);
+  for (const st of STANDS) {
+    const t = spel.teken(st.naam, st.zet).filter((x) => x.tekst.trim().length);
     for (let i = 0; i < t.length; i++) {
       for (let j = i + 1; j < t.length; j++) {
         if (tekstOverlap(t[i], t[j])) {
-          problemen.push(`${stand}: tekst over tekst: ${JSON.stringify(t[i].tekst)} <-> ${JSON.stringify(t[j].tekst)}`);
+          problemen.push(`${st.naam}: tekst over tekst: ${JSON.stringify(t[i].tekst)} <-> ${JSON.stringify(t[j].tekst)}`);
         }
       }
     }
     for (const b of t) {
-      if (b.x0 < -2 || b.x1 > DB + 2 || b.yTop < 0 || b.yBot > DH + 2) {
-        problemen.push(`${stand}: tekst buiten het scherm: ${JSON.stringify(b.tekst)}`);
+      if (b.x0 < -2 || b.x1 > EB + 2 || b.yTop < 0 || b.yBot > EH + 2) {
+        problemen.push(`${st.naam}: tekst buiten het scherm: ${JSON.stringify(b.tekst)}`);
       }
     }
   }
@@ -190,7 +237,7 @@ for (const [DB, DH] of maten) {
   const ind = spel.op.indeling();
   const rond = (k, naam) => {
     const v = vak(k);
-    if (v.x0 < 0 || v.x1 > DB || v.y0 < 0 || v.y1 > DH) {
+    if (v.x0 < 0 || v.x1 > EB || v.y0 < 0 || v.y1 > EH) {
       problemen.push(`start: ${naam} valt buiten het scherm (${Math.round(v.x0)}..${Math.round(v.x1)})`);
     }
     return v;
@@ -221,10 +268,10 @@ for (const [DB, DH] of maten) {
   }
   if (problemen.length) {
     fouten += problemen.length;
-    console.log(`${DB}x${DH}: ${problemen.length} probleem(en)`);
+    console.log(`${DB}x${DH} (doek ${EB}x${EH}): ${problemen.length} probleem(en)`);
     for (const p of [...new Set(problemen)].slice(0, 10)) console.log("    " + p);
   } else {
-    console.log(`${DB}x${DH}: in orde (${STANDS.length} schermen)`);
+    console.log(`${DB}x${DH} (doek ${EB}x${EH}): in orde (${STANDS.length} schermen)`);
   }
 }
 console.log("");

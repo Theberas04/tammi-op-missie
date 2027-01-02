@@ -177,14 +177,12 @@
     s.textAlign = "left"; s.textBaseline = "alphabetic";
     s.fillStyle = kleur; s.fillText(t, x, y);
   }
-  // Lange teksten netjes over meerdere regels, gecentreerd. tekstPassend krimpt
-  // maar tot 9 punten; een heel lange zin loopt daarna alsnog van het scherm.
-  function tekstGewikkeld(t, x, y, maat, kleur, dik, maxBreedte, regelHoogte) {
+  // Berekent in welke regels een tekst past, zonder te tekenen. Nodig om de
+  // hoogte van een kaartje te bepalen voordat het getekend wordt.
+  function wikkelRegels(t, maat, dik, maxBreedte) {
     var mt = maat;
-    var lh = regelHoogte || Math.round(maat * 1.35);
     function zetFont() { s.font = (dik || 600) + " " + mt + "px system-ui, Segoe UI, Roboto, sans-serif"; }
     function breedte(v) { zetFont(); return s.measureText(v).width; }
-    // Krimp zolang de tekst nog niet in een paar regels te persen is.
     zetFont();
     while (mt > 10 && s.measureText(String(t)).width > maxBreedte * 3) { mt -= 1; zetFont(); }
     var woorden = String(t).split(" ");
@@ -195,12 +193,20 @@
       else huidig = proef;
     }
     if (huidig) regels.push(huidig);
+    return { regels: regels, maat: mt };
+  }
+  // Lange teksten netjes over meerdere regels, gecentreerd. tekstPassend krimpt
+  // maar tot 9 punten; een heel lange zin loopt daarna alsnog van het scherm.
+  function tekstGewikkeld(t, x, y, maat, kleur, dik, maxBreedte, regelHoogte) {
+    var w = wikkelRegels(t, maat, dik, maxBreedte);
+    var lh = regelHoogte || Math.round(maat * 1.35);
     s.textAlign = "center"; s.textBaseline = "alphabetic";
-    for (var r = 0; r < regels.length; r++) {
+    s.font = (dik || 600) + " " + w.maat + "px system-ui, Segoe UI, Roboto, sans-serif";
+    for (var r = 0; r < w.regels.length; r++) {
       s.fillStyle = kleur;
-      s.fillText(regels[r], x, y + r * lh);
+      s.fillText(w.regels[r], x, y + r * lh);
     }
-    return regels.length;
+    return w.regels.length;
   }
   // Hoe ver de geur draagt als Tammi snuffelt. De spoorhond-vaardigheid rekt dat op
   // met veertig procent (420 -> 590).
@@ -2406,7 +2412,12 @@
   // ---------------------------------------------------------------- kaartvergroting
   // Tijdens een missie kun je rechtsboven een vergrote kaart van de wereld openen:
   // alle schatten als stipjes, Tammi als pijltje, en de rand van de wereld.
-  function kaartKnopRect() { return { x: DB - 28 - 16, y: 88 - 16, b: 32, h: 32 }; }
+  // De kaartknop in de hoek. De hoogte schaalt mee met het scherm: op een kort
+  // scherm botste de vaste plek (72) met de titel van het 'missie gehaald'-scherm.
+  function kaartKnopRect() {
+    var y = Math.max(54, Math.round(DH * 0.12)) - 16;
+    return { x: DB - 28 - 16, y: y, b: 32, h: 32 };
+  }
   function kaartKnopGeraakt(p) { return inTegel(kaartKnopRect(), p); }
   function kaartTekenKnop() {
     var k = kaartKnopRect();
@@ -3985,11 +3996,25 @@
       // munten- of medaillerregel nooit overlapt.
       var wY = Math.max(DH / 2 + 48, regelY + 22);
       var wBreed = vakBreed - 12;
+      // Het weetje is een lange zin: die past niet op één regel bij 9 punten
+      // (kleiner krimpen kan niet). Daarom wordt het kaartje om de regelwrapping
+      // heen gerekend en de tekst over meerdere regels gezet.
+      var wTekst = "Wist je dat: " + weetjeTekst;
+      var wBinnen = wBreed * 2 - 24;
+      var wregels = wikkelRegels(wTekst, 9, 500, wBinnen).regels;
+      var wRegelH = 12;
+      var wHoog = Math.max(20, wregels.length * wRegelH + 8);
+      var wMidden = wY + (wHoog - 20) / 2;
       s.fillStyle = "rgba(240,248,232,0.95)";
-      rond(DB / 2, wY, wBreed, 20, 10); s.fill();
+      rond(DB / 2, wMidden, wBreed, wHoog / 2, 10); s.fill();
       s.strokeStyle = "rgba(52,90,44,0.3)"; s.lineWidth = 1;
-      rond(DB / 2, wY, wBreed, 20, 10); s.stroke();
-      tekstPassend("Wist je dat: " + weetjeTekst, DB / 2, wY + 4, 9, "#3c5a37", 500, wBreed * 2 - 20);
+      rond(DB / 2, wMidden, wBreed, wHoog / 2, 10); s.stroke();
+      s.textAlign = "center"; s.textBaseline = "alphabetic";
+      s.font = "500 9px system-ui, Segoe UI, Roboto, sans-serif";
+      for (var wi = 0; wi < wregels.length; wi++) {
+        s.fillStyle = "#3c5a37";
+        s.fillText(wregels[wi], DB / 2, wMidden - wHoog / 2 + 14 + wi * wRegelH);
+      }
     }
 
     // 4. Oorkonde popup (als hoofdstuk voltooid) — boven het vak, zodat hij niets dekt
@@ -4009,10 +4034,10 @@
       tekst("Maak een keuze:", DB / 2, DH / 2 + 44, 12, "#3c5a37", 600, "center");
       s.fillStyle = "#2e6b2a";
       rond(ds.x, ds.y, ds.b / 2, ds.h / 2, 12); s.fill();
-      tekst("Snel verder  +5 munten", ds.x, ds.y + 6, 14, "#fff", 700, "center");
+      tekstPassend("Snel verder  +5 munten", ds.x, ds.y + 5, 14, "#fff", 700, ds.b - 20);
       s.fillStyle = "#4a6e28";
       rond(dv.x, dv.y, dv.b / 2, dv.h / 2, 12); s.fill();
-      tekst("Verken het bos  +1 ster", dv.x, dv.y + 6, 14, "#fff", 700, "center");
+      tekstPassend("Verken het bos  +1 ster", dv.x, dv.y + 5, 14, "#fff", 700, dv.b - 20);
     } else {
       s.fillStyle = "#2e6b2a";
       rond(DB / 2, DH / 2 + 108, 140, 24, 13); s.fill();
@@ -4022,15 +4047,27 @@
     // 3. Geheime brief popup (bovenop de rest)
     if (T.briefPopup) {
       s.fillStyle = "rgba(10,18,10,0.65)"; s.fillRect(0, 0, DB, DH);
+      // Ook hier het kaartje om de tekst heen, zodat een lange brief past.
+      var bB = Math.min(DB - 32, 340);
+      var bw = wikkelRegels(T.briefPopup.tekst || "", 12, 500, bB - 44);
+      var bRegelH = Math.max(15, Math.round(bw.maat * 1.42));
+      var bH = Math.min(54 + bw.regels.length * bRegelH + 58, DH - 48);
+      var bTop = (DH - bH) / 2;
       s.fillStyle = "#f2efe0";
-      rond(DB / 2, DH / 2 - 10, 140, 90, 18); s.fill();
-      s.strokeStyle = "#8a6a12"; s.lineWidth = 2;
-      rond(DB / 2, DH / 2 - 10, 140, 90, 18); s.stroke();
-      tekst("Geheime brief!", DB / 2, DH / 2 - 76, 17, "#6a4a12", 800, "center");
-      tekstPassend(T.briefPopup.tekst, DB / 2, DH / 2 - 14, 12, "#20401f", 500, 252);
+      rond(DB / 2, DH / 2, bB / 2, bH / 2, 18); s.fill();
+      s.strokeStyle = "#8a6a12"; s.lineWidth = 2.5;
+      rond(DB / 2, DH / 2, bB / 2, bH / 2, 18); s.stroke();
+      tekstPassend("Geheime brief!", DB / 2, bTop + 30, 17, "#6a4a12", 800, bB - 24);
+      s.textAlign = "center"; s.textBaseline = "alphabetic";
+      s.font = "500 " + bw.maat + "px system-ui, Segoe UI, Roboto, sans-serif";
+      for (var br = 0; br < bw.regels.length; br++) {
+        s.fillStyle = "#20401f";
+        s.fillText(bw.regels[br], DB / 2, bTop + 68 + br * bRegelH);
+      }
+      var sbY = bTop + bH - 30;
       s.fillStyle = "rgba(52,90,44,0.15)";
-      rond(DB / 2, DH / 2 + 72, 80, 16, 12); s.fill();
-      tekst("Sluiten", DB / 2, DH / 2 + 78, 13, "#2e6b2a", 700, "center");
+      rond(DB / 2, sbY, Math.min(90, bB / 2 - 30), 16, 12); s.fill();
+      tekst("Sluiten", DB / 2, sbY + 6, 13, "#2e6b2a", 700, "center");
     }
 
     // 5. Verhaal- en keuzepopups (bovenop de rest, net als de geheime brief).
@@ -4042,11 +4079,16 @@
 
   // Een verhaal- of keuzepopup. Een droom heeft een eigen sfeer (paarse lucht);
   // een gewone scene gebruikt de kleur van het seizoen van dit moment.
+  //
+  // Het kaartje wordt om de tekst heen gerekend: eerst wordt bepaald in hoeveel
+  // regels de tekst past, daarna volgt de hoogte van het kaartje. Zo kan een lange
+  // scene nooit meer van het scherm lopen of achter het kaartje verdwijnen.
   function tekenVerhaalPopup(pop) {
     if (!pop) return;
     var droom = pop.soort === "droom";
     var seizoen = pop.seizoen || ((window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "lente");
     var kleur = (window.TammiExtra && window.TammiExtra.SEIZOEN_KLEUR && window.TammiExtra.SEIZOEN_KLEUR[seizoen]) || "#6aa32e";
+    var tweedeling = pop.soort === "tweedeling";
 
     if (droom) {
       // Paarse lucht met zachte gloed en zwevende sterretjes.
@@ -4056,42 +4098,51 @@
       s.fillStyle = "rgba(255,240,200,0.85)";
       var t0 = (performance.now ? performance.now() : Date.now()) / 1000;
       for (var k = 0; k < 26; k++) {
-        var sx = ((k * 131) % DB), sy = 40 + ((k * 197) % Math.max(60, DH - 120));
+        var stx = ((k * 131) % DB), sty = 40 + ((k * 197) % Math.max(60, DH - 120));
         var tw = 0.6 + 0.4 * Math.abs(Math.sin(t0 + k));
         s.globalAlpha = 0.5 * tw;
-        s.beginPath(); s.arc(sx, sy, 1.6 + (k % 3) * 0.5, 0, 7); s.fill();
+        s.beginPath(); s.arc(stx, sty, 1.6 + (k % 3) * 0.5, 0, 7); s.fill();
       }
       s.globalAlpha = 1;
-      s.fillStyle = "rgba(255,255,255,0.06)";
-      rond(DB / 2, DH / 2 - 10, DB * 0.34, 120, 20); s.fill();
     } else {
       s.fillStyle = "rgba(10,18,10,0.65)"; s.fillRect(0, 0, DB, DH);
     }
 
-    s.fillStyle = "#f2efe0";
-    rond(DB / 2, DH / 2 - 10, 150, 130, 18); s.fill();
-    s.strokeStyle = kleur; s.lineWidth = 3;
-    rond(DB / 2, DH / 2 - 10, 150, 130, 18); s.stroke();
+    // Kaartformaat uit de tekst (dezelfde berekening als bij het tikken).
+    var k = verhaalKaart(pop);
+    var kaartB = k.kaartB, kaartH = k.kaartH, topY = k.topY, w = k.w, regelH = k.regelH, kopH = k.kopH;
 
-    tekst(pop.titel || "Verhaal", DB / 2, DH / 2 - 118, 16, "#6a4a12", 800, "center");
+    s.fillStyle = droom ? "rgba(255,255,255,0.10)" : "#f2efe0";
+    rond(DB / 2, DH / 2, kaartB / 2, kaartH / 2, 18); s.fill();
+    s.strokeStyle = kleur; s.lineWidth = 3;
+    rond(DB / 2, DH / 2, kaartB / 2, kaartH / 2, 18); s.stroke();
+
+    tekstPassend(pop.titel || "Verhaal", DB / 2, topY + 28, 16, "#6a4a12", 800, kaartB - 24);
     // Seizoensregel: laat het seizoen zien in kleur en tekst.
     var seinZin = (window.TammiExtra && window.TammiExtra.SEIZOEN_ZIN && window.TammiExtra.SEIZOEN_ZIN[seizoen]) || "";
-    if (seinZin) tekstPassend(seinZin, DB / 2, DH / 2 - 96, 11, kleur, 700, 260);
+    if (seinZin) tekstPassend(seinZin, DB / 2, topY + 48, 11, kleur, 700, kaartB - 28);
 
-    if (pop.soort === "tweedeling") {
-      tekstPassend(pop.vraag || "", DB / 2, DH / 2 - 6, 13, "#20401f", 600, 260);
-      var ka = tweedelingKnopA(), kb = tweedelingKnopB();
+    // De inhoud, netjes binnen het kaartje.
+    s.textAlign = "center"; s.textBaseline = "alphabetic";
+    s.font = (tweedeling ? 600 : 500) + " " + w.maat + "px system-ui, Segoe UI, Roboto, sans-serif";
+    for (var r = 0; r < w.regels.length; r++) {
+      s.fillStyle = "#20401f";
+      s.fillText(w.regels[r], DB / 2, topY + kopH + 14 + r * regelH);
+    }
+
+    if (tweedeling) {
+      var ka = tweedelingKnopA(k), kb = tweedelingKnopB(k);
       var oa = (pop.opties && pop.opties[0]) ? pop.opties[0].label : "Optie A";
       var ob = (pop.opties && pop.opties[1]) ? pop.opties[1].label : "Optie B";
       s.fillStyle = "#2e6b2a"; rond(ka.x, ka.y, ka.b / 2, ka.h / 2, 12); s.fill();
-      tekstPassend(oa, ka.x, ka.y + 6, 14, "#fff", 700, ka.b - 10);
+      tekstPassend(oa, ka.x, ka.y + 5, 14, "#fff", 700, ka.b - 20);
       s.fillStyle = "#4a6e28"; rond(kb.x, kb.y, kb.b / 2, kb.h / 2, 12); s.fill();
-      tekstPassend(ob, kb.x, kb.y + 6, 14, "#fff", 700, kb.b - 10);
+      tekstPassend(ob, kb.x, kb.y + 5, 14, "#fff", 700, kb.b - 20);
     } else {
-      tekstPassend(pop.tekst || "", DB / 2, DH / 2 - 20, 12, "#20401f", 500, 262);
+      var knoppY = topY + kaartH - 32;
       s.fillStyle = "rgba(52,90,44,0.15)";
-      rond(DB / 2, DH / 2 + 92, 80, 16, 12); s.fill();
-      tekst("Volgende", DB / 2, DH / 2 + 98, 13, "#2e6b2a", 700, "center");
+      rond(DB / 2, knoppY, Math.min(100, kaartB / 2 - 30), 16, 12); s.fill();
+      tekst("Volgende", DB / 2, knoppY + 6, 13, "#2e6b2a", 700, "center");
     }
   }
   // De reekstrofee: een gouden trofee met vonken, bij een mijlpaal in de dagreeks.
@@ -4126,11 +4177,28 @@
     rond(DB / 2, DH / 2 + 118, 110, 15, 12); s.fill();
     tekst(AANRAAK ? "tik om verder te gaan" : "Enter om verder te gaan", DB / 2, DH / 2 + 123, 12, "#2e6b2a", 700, "center");
   }
-  function tweedelingKnopA() {
-    return { x: DB / 2, y: DH / 2 + 44, b: Math.min(240, DB - 60), h: 30 };
+  // De kaart van een verhaal- of keuzepopup: dezelfde rekenregel voor het tekenen
+  // en voor het tikken, zodat de knoppen precies onder de vinger liggen.
+  function verhaalKaart(pop) {
+    var tweedeling = pop.soort === "tweedeling";
+    var kaartB = Math.min(DB - 32, 340);
+    var inhoud = tweedeling ? (pop.vraag || "") : (pop.tekst || "");
+    var w = wikkelRegels(inhoud, 12, tweedeling ? 600 : 500, kaartB - 44);
+    var regelH = Math.max(15, Math.round(w.maat * 1.42));
+    var kopH = 54;
+    var voetH = tweedeling ? 104 : 58;
+    var kaartH = Math.min(kopH + w.regels.length * regelH + voetH, DH - 48);
+    return { kaartB: kaartB, kaartH: kaartH, topY: (DH - kaartH) / 2, w: w, regelH: regelH,
+      kopH: kopH, tweedeling: tweedeling };
   }
-  function tweedelingKnopB() {
-    return { x: DB / 2, y: DH / 2 + 80, b: Math.min(240, DB - 60), h: 30 };
+  // Let op: inKnop rekent met het MIDDEN van de knop, dus x en y zijn het midden.
+  function tweedelingKnopA(k) {
+    var b = Math.min(240, DB - 80);
+    return { x: DB / 2, y: k.topY + k.kaartH - 80, b: b, h: 32 };
+  }
+  function tweedelingKnopB(k) {
+    var b = Math.min(240, DB - 80);
+    return { x: DB / 2, y: k.topY + k.kaartH - 38, b: b, h: 32 };
   }
   function kiesTweedeling(pop, welke) {
     if (!window.TammiExtra || !window.TammiExtra.zetTweedeling) { klinkt("tik"); return; }
@@ -5454,8 +5522,8 @@
       if (T.verhaalWacht && T.verhaalWacht.length) {
         var vw = T.verhaalWacht[0];
         if (vw.soort === "tweedeling") {
-          if (inKnop(tweedelingKnopA(), p)) { kiesTweedeling(vw, 0); return; }
-          if (inKnop(tweedelingKnopB(), p)) { kiesTweedeling(vw, 1); return; }
+          if (inKnop(tweedelingKnopA(verhaalKaart(vw)), p)) { kiesTweedeling(vw, 0); return; }
+          if (inKnop(tweedelingKnopB(verhaalKaart(vw)), p)) { kiesTweedeling(vw, 1); return; }
           return;
         }
         T.verhaalWacht.shift(); klinkt("tik"); return;
