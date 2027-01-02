@@ -16,7 +16,8 @@
     TIMER:      "tammi.timer",
     BRIL:       "tammi.bril",
     VERJAARDAG: "tammi.verjaardag",   // "DD-MM"
-    SPIEGEL:    "tammi.spiegel"
+    SPIEGEL:    "tammi.spiegel",
+    KOMPAS:     "tammi.kompas"
   };
 
   function lees(sleutel, standaard) {
@@ -75,6 +76,8 @@
     zetBril: function (b) { schrijf(S.BRIL, b ? "1" : "0"); },
     spiegel:    function ()  { return leesB(S.SPIEGEL, false); },
     zetSpiegel: function (b) { schrijf(S.SPIEGEL, b ? "1" : "0"); },
+    kompas:    function ()  { return leesB(S.KOMPAS, true); },
+    zetKompas: function (b) { schrijf(S.KOMPAS, b ? "1" : "0"); },
     verjaardag:    function ()  { return lees(S.VERJAARDAG, ""); },
     zetVerjaardag: function (v) { schrijf(S.VERJAARDAG, String(v).replace(/[^0-9-]/g, "").slice(0, 5)); },
     isVerjaardag:       function ()  { return isJaardag(lees(S.VERJAARDAG, "")); },

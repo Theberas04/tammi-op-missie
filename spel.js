@@ -321,7 +321,9 @@
     verdient: 0,           // munten die deze missie opleverde
     dag: false,            // is dit de dagelijkse missie?
     gepauzeerd: false,
-    bewaard: null          // een missie die nog bezig was
+    bewaard: null,         // een missie die nog bezig was
+    zwaarTerrein: false,   // laatste 5 missies van elk hoofdstuk zijn zwaarder
+    bezoeker: null         // zeldzaam gastpersonage (Sven, Boris of de Oude Uil)
   };
 
   var toetsen = {};
@@ -355,6 +357,9 @@
       if (k === "enter" || e.key === " ") { zoekSterren(); return; }
     }
     if (T.stand === "kast") {
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+    }
+    if (T.stand === "stats") {
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
     }
     if (T.stand === "spelen" && (k === "1" || k === "2" || k === "3")) {
@@ -422,6 +427,20 @@
     T.voorraad = voorraadVan();
     T.kaars = 0; T.schop = 0; T.melding = ""; T.meldingTijd = 0;
     T.dag = false; T.gepauzeerd = false;
+    // Zwaar terrein: de laatste 5 missies van elk hoofdstuk (positie 20-24 in het hoofdstuk).
+    T.zwaarTerrein = ((T.mi % PER_HOOFDSTUK) >= 20);
+    // Zeldzame gastpersonages: Sven (elke 15 missies), Boris (elke 25), de Oude Uil (bij baas).
+    T.bezoeker = null;
+    if (T.mi > 0 && (T.mi % 15) === 13) {
+      T.bezoeker = { naam: "sven", tijd: 4,
+        tekst: "Dag Tammi! Ik heb iets verstopt hier in de buurt..." };
+    } else if (T.mi > 0 && (T.mi % 25) === 11) {
+      T.bezoeker = { naam: "boris", tijd: 4,
+        tekst: "Ssst. Ik weet waar een schat ligt." };
+    } else if (MISSIES[T.mi] && MISSIES[T.mi].baas) {
+      T.bezoeker = { naam: "uil", tijd: 5,
+        tekst: "Dit is de zwaarste missie tot nu toe, Tammi." };
+    }
 
     var r = rnd(1000 + i * 977);
 
@@ -804,6 +823,7 @@
     if (T.stand === "missies") { tekenMissies(); return; }
     if (T.stand === "medailles") { tekenMedailles(); return; }
     if (T.stand === "kast") { tekenKast(); return; }
+    if (T.stand === "stats") { tekenStats(); return; }
 
     var cx = Math.max(0, Math.min(T.wereld.b - DB, T.cam.x));
     var cy = Math.max(0, Math.min(T.wereld.h - DH, T.cam.y));
@@ -907,6 +927,9 @@
     }
     if (!tammiGehad) { tekenTammi(); if (T.meisje) tekenMeisje(T.meisje); }
 
+    // Gastpersonage naast of boven Tammi
+    if (T.bezoeker && T.bezoeker.tijd > 0) tekenBezoeker();
+
     // vonken bij een vondst
     for (var vk = 0; vk < T.vonken.length; vk++) {
       var V = T.vonken[vk];
@@ -1001,6 +1024,20 @@
       s.restore();
     }
 
+    // Avondgloed: warme oranje-paarse gloed voor hoofdstukken 25 t/m 29
+    var hsAvond = MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0;
+    if (hsAvond >= 25 && hsAvond <= 29) {
+      var agr = s.createLinearGradient(0, 0, 0, DH);
+      agr.addColorStop(0, "rgba(200,80,150,0.08)");
+      agr.addColorStop(0.4, "rgba(255,140,60,0.16)");
+      agr.addColorStop(1, "rgba(180,60,80,0.10)");
+      s.save();
+      s.globalCompositeOperation = "screen";
+      s.fillStyle = agr;
+      s.fillRect(0, 0, DB, DH);
+      s.restore();
+    }
+
     // zachte verdonkering aan de randen, dat geeft het bos diepte
     var vg = s.createRadialGradient(DB / 2, DH / 2, DH * 0.34, DB / 2, DH / 2, DH * 0.9);
     vg.addColorStop(0, "rgba(0,0,0,0)");
@@ -1057,6 +1094,40 @@
       s.fillStyle = "rgba(0,0,0,0.35)"; rond(bx, by, 26, 6, 6); s.fill();
       s.fillStyle = "#e9c46a"; rond(bx, by, 26 * T.tammi.graaf, 6, 6); s.fill();
       s.restore();
+    }
+
+    // Kompas-indicator: kleine cirkel linksboven met pijl naar dichtstbijzijnde ongegraven schat
+    if (T.stand === "spelen" && T.schatten.length > 0 &&
+        window.TammiInst && window.TammiInst.kompas && window.TammiInst.kompas()) {
+      var kDichtst = null, kAfst = 1e9;
+      for (var ki = 0; ki < T.schatten.length; ki++) {
+        if (!T.schatten[ki].op) {
+          var kaf = afstand(T.tammi.x, T.tammi.y, T.schatten[ki].x, T.schatten[ki].y);
+          if (kaf < kAfst) { kAfst = kaf; kDichtst = T.schatten[ki]; }
+        }
+      }
+      if (kDichtst) {
+        var kpx = 30, kpy = 80;
+        s.fillStyle = "rgba(18,24,16,0.55)";
+        s.beginPath(); s.arc(kpx, kpy, 16, 0, 7); s.fill();
+        s.strokeStyle = "rgba(240,246,232,0.8)"; s.lineWidth = 1.5;
+        s.beginPath(); s.arc(kpx, kpy, 16, 0, 7); s.stroke();
+        var khoek = Math.atan2(kDichtst.y - T.tammi.y, kDichtst.x - T.tammi.x);
+        s.save();
+        s.translate(kpx, kpy);
+        s.rotate(khoek);
+        s.fillStyle = "#ffd166";
+        s.beginPath(); s.moveTo(11, 0); s.lineTo(-6, -6); s.lineTo(-6, 6); s.closePath(); s.fill();
+        s.strokeStyle = "rgba(90,60,10,0.5)"; s.lineWidth = 1; s.stroke();
+        s.restore();
+      }
+    }
+
+    // Zwaar terrein melding (onder de tijdsbalk, gecentreerd)
+    if (T.zwaarTerrein) {
+      s.fillStyle = "rgba(18,24,16,0.55)";
+      rond(DB / 2, 112, 56, 10, 8); s.fill();
+      tekst("Zwaar terrein", DB / 2, 116, 11, "#f2c94c", 700, "center");
     }
 
     // hint onderaan
@@ -1441,6 +1512,16 @@
       tekst(gehad + "/" + VOORTGANG.medaillesTotaal(), mk.x + mk.b / 2, mk.y + mk.h + 10, 10, "#3c5a37", 700, "center");
     }
 
+    // Statistieken-knop (linksboven, spiegelbeeldig aan de medailleknop)
+    if (VOORTGANG) {
+      var sk = statsKnop();
+      s.fillStyle = "rgba(255,255,255,0.90)";
+      rond(sk.x + sk.b / 2, sk.y + sk.h / 2, sk.b / 2, sk.h / 2, 12); s.fill();
+      s.strokeStyle = "rgba(52,90,44,0.5)"; s.lineWidth = 1.5;
+      rond(sk.x + sk.b / 2, sk.y + sk.h / 2, sk.b / 2, sk.h / 2, 12); s.stroke();
+      tekstPassend("Stats", sk.x + sk.b / 2, sk.y + sk.h / 2 + 4, Math.min(12, sk.b * 0.26), "#3c5a37", 700, sk.b - 4);
+    }
+
     tekstPassend(AANRAAK ? "tik een hoofdstuk aan" : "pijltjes kiezen, Enter openen",
       DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
   }
@@ -1657,6 +1738,131 @@
     return raster(spullenLijst().length, 3, Math.round(DH * 0.71), Math.round(DH * 0.87));
   }
   function kastCodeKnop() { return { x: DB / 2 - 72, y: DH - 20, b: 144, h: 18 }; }
+
+  // ---------------------------------------------------------------- gastpersonages
+  // Sven de eekhoorn, Boris de wasbeer en de Oude Uil verschijnen kort bij Tammi.
+  function tekenBezoeker() {
+    if (!T.bezoeker || T.bezoeker.tijd <= 0) return;
+    var b = T.bezoeker;
+    var alpha = Math.min(1, b.tijd);
+    var tx = T.tammi.x, ty = T.tammi.y;
+    var bx2 = (b.naam === "boris") ? tx - 62 : tx + 62;
+    var by2 = (b.naam === "uil") ? ty - 80 : ty + 10;
+
+    s.save();
+    s.globalAlpha = alpha;
+    s.translate(bx2, by2);
+
+    if (b.naam === "sven") {
+      // Eekhoorntje: kleine oranje/bruine eekhoorn
+      s.fillStyle = "#c8682e"; s.beginPath(); s.ellipse(0, -18, 11, 9, 0, 0, 7); s.fill();
+      s.beginPath(); s.arc(10, -28, 8, 0, 7); s.fill();
+      s.fillStyle = "#a04e1e";
+      s.beginPath(); s.moveTo(6, -35); s.lineTo(9, -42); s.lineTo(14, -35); s.closePath(); s.fill();
+      s.beginPath(); s.moveTo(14, -34); s.lineTo(17, -41); s.lineTo(20, -34); s.closePath(); s.fill();
+      s.fillStyle = "#1a0800"; s.beginPath(); s.arc(13, -29, 1.8, 0, 7); s.fill();
+      s.fillStyle = "#6b1a0a"; s.beginPath(); s.arc(18, -27, 1.2, 0, 7); s.fill();
+      s.strokeStyle = "#c8682e"; s.lineWidth = 4; s.lineCap = "round";
+      s.beginPath(); s.moveTo(-8, -12); s.quadraticCurveTo(-24, -30, -18, -44); s.stroke();
+      // Praatwolkje rechts
+      s.fillStyle = "rgba(255,255,246,0.96)";
+      rond(84, -32, 78, 17, 10); s.fill();
+      s.beginPath(); s.moveTo(10, -22); s.lineTo(6, -14); s.lineTo(20, -18); s.closePath(); s.fill();
+      tekstPassend(b.tekst, 84, -28, 9, "#2c3a24", 600, 148);
+
+    } else if (b.naam === "boris") {
+      // Wasbeertje: grijs met zwart masker
+      s.fillStyle = "#888"; s.beginPath(); s.ellipse(0, -18, 12, 9, 0, 0, 7); s.fill();
+      s.beginPath(); s.arc(-10, -28, 9, 0, 7); s.fill();
+      s.fillStyle = "#222";
+      s.beginPath(); s.ellipse(-14, -29, 4, 3, 0.3, 0, 7); s.fill();
+      s.beginPath(); s.ellipse(-7, -29, 4, 3, -0.3, 0, 7); s.fill();
+      s.fillStyle = "#888";
+      s.beginPath(); s.arc(-16, -36, 4, 0, 7); s.fill();
+      s.beginPath(); s.arc(-5, -36, 4, 0, 7); s.fill();
+      s.fillStyle = "#fff"; s.beginPath(); s.arc(-14, -29, 2, 0, 7); s.fill();
+      s.beginPath(); s.arc(-7, -29, 2, 0, 7); s.fill();
+      s.fillStyle = "#1a0800"; s.beginPath(); s.arc(-14, -29, 1, 0, 7); s.fill();
+      s.beginPath(); s.arc(-7, -29, 1, 0, 7); s.fill();
+      s.strokeStyle = "#888"; s.lineWidth = 4; s.lineCap = "round";
+      s.beginPath(); s.moveTo(10, -10); s.quadraticCurveTo(26, -24, 20, -36); s.stroke();
+      // Praatwolkje links
+      s.fillStyle = "rgba(255,255,246,0.96)";
+      rond(-84, -32, 78, 17, 10); s.fill();
+      s.beginPath(); s.moveTo(-10, -22); s.lineTo(-6, -14); s.lineTo(-20, -18); s.closePath(); s.fill();
+      tekstPassend(b.tekst, -84, -28, 9, "#2c3a24", 600, 148);
+
+    } else {
+      // De Oude Uil: boven Tammi
+      s.fillStyle = "#8B6914"; s.beginPath(); s.ellipse(0, -10, 12, 16, 0, 0, 7); s.fill();
+      s.beginPath(); s.arc(0, -28, 12, 0, 7); s.fill();
+      s.fillStyle = "#6B4E10";
+      s.beginPath(); s.moveTo(-7, -38); s.lineTo(-10, -46); s.lineTo(-3, -40); s.closePath(); s.fill();
+      s.beginPath(); s.moveTo(7, -38); s.lineTo(10, -46); s.lineTo(3, -40); s.closePath(); s.fill();
+      s.fillStyle = "#fff"; s.beginPath(); s.arc(-5, -28, 5, 0, 7); s.fill();
+      s.beginPath(); s.arc(5, -28, 5, 0, 7); s.fill();
+      s.fillStyle = "#ff9900"; s.beginPath(); s.arc(-5, -28, 3.5, 0, 7); s.fill();
+      s.beginPath(); s.arc(5, -28, 3.5, 0, 7); s.fill();
+      s.fillStyle = "#1a0800"; s.beginPath(); s.arc(-5, -28, 2, 0, 7); s.fill();
+      s.beginPath(); s.arc(5, -28, 2, 0, 7); s.fill();
+      s.fillStyle = "#cc8800";
+      s.beginPath(); s.moveTo(-2, -24); s.lineTo(2, -24); s.lineTo(0, -20); s.closePath(); s.fill();
+      s.fillStyle = "#6B4E10";
+      s.beginPath(); s.ellipse(-16, -10, 6, 14, -0.4, 0, 7); s.fill();
+      s.beginPath(); s.ellipse(16, -10, 6, 14, 0.4, 0, 7); s.fill();
+      // Praatwolkje boven
+      s.fillStyle = "rgba(255,255,246,0.96)";
+      rond(0, -62, 86, 17, 10); s.fill();
+      tekstPassend(b.tekst, 0, -58, 9, "#2c3a24", 600, 164);
+    }
+
+    s.restore();
+  }
+
+  // ---------------------------------------------------------------- statistieken-scherm
+  function statsKnop() {
+    var maat = Math.max(30, Math.round(Math.min(DB, DH) * 0.085));
+    return { x: Math.max(10, Math.round(DB * 0.035)),
+      y: Math.round(DH * 0.085) - maat / 2, b: maat, h: maat };
+  }
+  function bostijdTekst() {
+    var secs = (VOORTGANG && VOORTGANG.bostijd) ? VOORTGANG.bostijd() : 0;
+    var u = Math.floor(secs / 3600);
+    var m2 = Math.floor((secs % 3600) / 60);
+    return u + " uur " + m2 + " min";
+  }
+  function tekenStats() {
+    var gehaald = hoogsteGehaald() + 1;
+    menuKop("Statistieken", gehaald + " missies gehaald", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var s_obj = VOORTGANG ? VOORTGANG.stand() : {};
+    var regels = [
+      ["Gespeeld", bostijdTekst()],
+      ["Missies", (s_obj.missies || 0) + " / 750"],
+      ["Sterren", (s_obj.sterren || 0) + " / 2250"],
+      ["Beste score", String(s_obj.beste || 0)],
+      ["Langste reeks", (s_obj.besteReeks || 0) + " dagen"],
+      ["Dagmissies", String(s_obj.dagmissies || 0)],
+      ["Schatten", String(s_obj.schatten || 0)],
+      ["Munten", String(s_obj.munten || 0)]
+    ];
+    if (window.TammiExtra && window.TammiExtra.boscijfer) {
+      regels.push(["Boscijfer", String(window.TammiExtra.boscijfer())]);
+    }
+    var beginy = Math.round(DH * 0.25);
+    var gapY = Math.min(38, Math.round((DH * 0.70) / (regels.length || 1)));
+    var linksX = Math.round(DB * 0.10);
+    var rechtsX = Math.round(DB * 0.90);
+    for (var ri = 0; ri < regels.length; ri++) {
+      var ry = beginy + ri * gapY;
+      s.fillStyle = "rgba(255,255,255,0.72)";
+      rond(DB / 2, ry, DB / 2 - 16, gapY / 2 - 1, 7); s.fill();
+      tekst(regels[ri][0], linksX, ry + 5, 13, "#20401f", 600);
+      tekst(regels[ri][1], rechtsX, ry + 5, 14, "#2e6b2a", 700, "right");
+    }
+    tekstPassend(AANRAAK ? "tik Terug om verder te spelen" : "Escape gaat terug",
+      DB / 2, DH - 14, 12, "#3c5a37", 500, DB - 16);
+  }
   function kiesOfKoopVacht(vacht) {
     if (!vacht || !VOORTGANG) { klinkt("tik"); return; }
     if (vachtLijst().indexOf(vacht.naam) >= 0) {
@@ -1868,7 +2074,7 @@
 
     if (len > 0.1) {
       dx /= len; dy /= len;
-      var vaart = 232;
+      var vaart = T.zwaarTerrein ? Math.round(232 * 0.7) : 232;
       t.x += dx * vaart * dt;
       t.y += dy * vaart * dt;
       t.hoek = Math.atan2(dy, dx) + Math.PI / 2;
@@ -2060,6 +2266,8 @@
     if (T.meldingTijd > 0) T.meldingTijd = Math.max(0, T.meldingTijd - dt);
     if (T.schud > 0) T.schud = Math.max(0, T.schud - dt * 1.2);
     if (T.tint > 0) T.tint = Math.max(0, T.tint - dt * 1.1);
+    // Gastpersonage aftellen
+    if (T.bezoeker && T.bezoeker.tijd > 0) T.bezoeker.tijd = Math.max(0, T.bezoeker.tijd - dt);
   }
 
   // ---------------------------------------------------------------- aanraking
@@ -2115,6 +2323,7 @@
       if (VOORTGANG && knoppen.kast && inTegel(knoppen.kast, p)) { klinkt("tik"); T.stand = "kast"; return; }
       if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0 &&
           inTegel(medailleKnop(), p)) { klinkt("tik"); T.stand = "medailles"; return; }
+      if (VOORTGANG && inTegel(statsKnop(), p)) { klinkt("tik"); T.stand = "stats"; return; }
       var ht = hoofdstukTegels();
       for (var i = 0; i < ht.length; i++) {
         if (inTegel(ht[i], p)) { openHoofdstuk(ht[i].i); return; }
@@ -2124,6 +2333,10 @@
     if (T.stand === "medailles") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       if (missieMetMinstesSterren() >= 0 && inTegel(sterrenJachtKnop(), p)) { zoekSterren(); return; }
+      return;
+    }
+    if (T.stand === "stats") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       return;
     }
     if (T.stand === "kast") {

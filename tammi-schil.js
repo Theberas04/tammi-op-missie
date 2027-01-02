@@ -595,6 +595,8 @@
     if (window.TammiGeluid && window.TammiGeluid.zetMuziek) window.TammiGeluid.zetMuziek(muziekAan);
     return muziekAan;
   };
+  // Bostijd: hoeveel seconden er in totaal gespeeld is.
+  window.TammiVoortgang.bostijd = function () { return leesGetal("tammi.bostijd", 0); };
 
   // Het scherm mag aanblijven zolang je speelt: een missie duurt minuten en de
   // telefoon hoort niet midden in het graven in slaap te vallen. Buiten een missie
@@ -728,6 +730,10 @@
           var snap = spel.bewaar();
           if (snap && String(snap.o || "").indexOf("1") >= 0 && VOORTGANG.bewaarBezig) {
             VOORTGANG.bewaarBezig(snap);
+          }
+          // Bostijd bijhouden: 2 seconden per interval als je speelt en niet gepauzeerd bent.
+          if (!spel.gepauzeerd || !spel.gepauzeerd()) {
+            schrijf("tammi.bostijd", String(leesGetal("tammi.bostijd", 0) + 2));
           }
         }
         toonPauze();
