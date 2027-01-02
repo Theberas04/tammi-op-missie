@@ -136,7 +136,7 @@ def main():
         zonder = Path(tijdelijk) / "zonder.txt"
         met = Path(tijdelijk) / "met.txt"
         zonder.write_text("I/AndroidRuntime: iets anders\n")
-        met.write_text("I/TammiConsole: TAMMI_KLAAR missies=750 beelden=16 missie=1\n")
+        met.write_text("I/TammiConsole: TAMMI_KLAAR missies=2000 beelden=19 missie=1\n")
         meld(valt_om([PY, "scripts/check_marker.py", zonder, "TAMMI_KLAAR"]),
              "check_marker.py valt om zonder marker")
         meld(not valt_om([PY, "scripts/check_marker.py", met, "TAMMI_KLAAR"]),
@@ -148,9 +148,9 @@ def main():
         goed = Path(tijdelijk) / "goed.txt"
         toestel = Path(tijdelijk) / "toestel.txt"
         crash = Path(tijdelijk) / "crash.txt"
-        basis = ("I/TammiConsole: TAMMI_KLAAR missies=750 beelden=16 missie=1\n"
+        basis = ("I/TammiConsole: TAMMI_KLAAR missies=2000 beelden=19 missie=1\n"
                  "I/TammiConsole: TAMMI_SPEELT missie=3 schatten=5 wereld=1200x880\n"
-                 "I/TammiConsole: TAMMI_SPEELT missie=750 schatten=35 wereld=3620x2684\n")
+                 "I/TammiConsole: TAMMI_SPEELT missie=2000 schatten=25 wereld=3620x2684\n")
         goed.write_text(basis)
         # Dit schrijft de emulator zelf, vóór onze app; het is geen crash.
         toestel.write_text("D/AndroidRuntime: Shutting down VM\n" + basis)

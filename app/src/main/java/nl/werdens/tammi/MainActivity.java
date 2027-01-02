@@ -35,7 +35,7 @@ import androidx.webkit.WebViewAssetLoader;
 public class MainActivity extends Activity {
     static final String BASIS = "https://appassets.androidplatform.net/assets/index.html";
     /** Zoveel missies kent het spel; dezelfde grens als in spel.js. */
-    static final int HOOGSTE_MISSIE = 750;
+    static final int HOOGSTE_MISSIE = 2000;
     private static final String TAG = "TammiApp";
 
     private WebView webView;

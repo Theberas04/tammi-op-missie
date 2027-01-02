@@ -167,26 +167,34 @@
   function afstand(ax, ay, bx, by) { var dx = ax - bx, dy = ay - by; return Math.sqrt(dx * dx + dy * dy); }
 
   // ---------------------------------------------------------------- missies
-  // 750 missies in 30 hoofdstukken van 25. Elk hoofdstuk begint rustig en wordt
+  // 2000 missies in 50 hoofdstukken van 40. Elk hoofdstuk begint rustig en wordt
   // naar het einde toe zwaarder: meer bos, meer schatten, meer bomen en meer
-  // zoektijd, maar de tijd per schat wordt krapper. De wereld houdt vanaf missie
-  // 550 zijn grootte; daarna lopen alleen de schatten en de tijd nog door, anders
-  // wordt het bos ondoenlijk groot.
+  // zoektijd, maar de tijd per schat wordt krapper. De moeilijkheid loopt van
+  // hoofdstuk 1 tot het laatste hoofdstuk, ongeacht hoeveel hoofdstukken er zijn:
+  // de wereld groeit tot ongeveer twee derde, daarna lopen alleen de schatten en
+  // de tijd nog door, anders wordt het bos ondoenlijk groot.
   var HOOFDSTUKKEN = [
     "Het mosbos", "De varenvallei", "De rotsenpas", "Het dennenscherm", "De beekzoom",
     "Het nachtegalenbos", "De paddestoelenkring", "De oude eik", "De nevelvlakte", "Het hart van het woud",
     "De moerasweide", "Het berkenbos", "De steile kloof", "Het schemerwoud", "De eikenlaan",
     "Het kraaienwoud", "De zandduinen", "Het mistdal", "De stormvlakte", "De wolvenheuvel",
     "De wilgenweide", "Het eikendal", "De koude bron", "Het vossenbos", "De hoge heide",
-    "Het regenwoud", "De stenenkring", "Het uilenbos", "De grijze duinen", "De einder"
+    "Het regenwoud", "De stenenkring", "Het uilenbos", "De grijze duinen", "De einder",
+    "Het wilgenbroek", "De blauwe heuvels", "Het sparrenwoud", "Het klaterdal", "Het varenwoud",
+    "De kale vlakte", "Het dennenmeer", "De zandverstuiving", "Het dichte struikgewas", "De rotswanden",
+    "Het schemerdal", "De wilde weide", "Het nestenbos", "De koude toendra", "Het hoge woud",
+    "De steenwoestijn", "Het laatste licht", "De verre verten", "Het einde van het bos", "De grote stilte"
   ];
-  var AANTAL_MISSIES = 750, PER_HOOFDSTUK = 25;
+  var AANTAL_MISSIES = 2000, PER_HOOFDSTUK = 40;
   var MISSIES = (function () {
     var uit = [];
     for (var i = 0; i < AANTAL_MISSIES; i++) {
       var hs = Math.floor(i / PER_HOOFDSTUK), nr = i % PER_HOOFDSTUK;
-      var t = hs / 10 + (nr / (PER_HOOFDSTUK - 1)) * 0.1; // 0 helemaal makkelijk, 3 het lastigst
-      var w = Math.min(t, 2.2);                          // de wereld groeit tot missie 550
+      // De moeilijkheid loopt strikt op van 0 (makkelijkst) tot ruim 3 (lastigst),
+      // ongeacht het aantal hoofdstukken: het hoofdstuk bepaalt de grote stap, de
+      // missie binnen het hoofdstuk de fijne.
+      var t = ((hs + nr / PER_HOOFDSTUK) / HOOFDSTUKKEN.length) * 3.1;
+      var w = Math.min(t, 2.2);                          // de wereld groeit tot twee derde
       uit.push({
         naam: HOOFDSTUKKEN[hs] + " " + (nr + 1),
         hoofdstuk: hs,
@@ -194,12 +202,12 @@
         h: Math.round(880 + w * 820),                    // wereldhoogte
         bomen: Math.round(13 + w * 20),
         stronken: Math.round(3 + w * 7),
-        schatten: Math.round(5 + t * 10),                // 5 tot 35 schatten
-        tijd: Math.round(85 + t * 150),                  // 85 tot 535 seconden
-        mayra: (i + 1 >= 150),                              // Mayra loopt mee vanaf missie 150
-        // Elke vijfentwintigste missie is de baas van het hoofdstuk: dezelfde
-        // aantallen, maar alle schatten zijn grote schatten die langer graven en
-        // veel meer punten geven.
+        schatten: Math.min(25, Math.round(5 + (i / (AANTAL_MISSIES - 1)) * 20)), // 5 tot maximaal 25 schatten
+        tijd: Math.round(85 + t * 150),                  // 85 tot ongeveer 550 seconden
+        mayra: ((i + 1) >= Math.round(AANTAL_MISSIES * 0.2)), // Mayra loopt mee vanaf 20%
+        // Elke laatste missie van een hoofdstuk is de baas: dezelfde aantallen,
+        // maar alle schatten zijn grote schatten die langer graven en veel meer
+        // punten geven.
         baas: (nr === PER_HOOFDSTUK - 1)
       });
     }
@@ -263,7 +271,28 @@
     { tint: "206,204,214", dekking: 0.20, wijze: "multiply", weer: "mist", kleur: "#e6e4ec", kleur2: "#c8c6d2" },
     { tint: "170,180,206", dekking: 0.30, wijze: "multiply", weer: "geen", kleur: "#dfe4ee", kleur2: "#bcc4d6" },
     { tint: "232,232,224", dekking: 0.18, wijze: "multiply", weer: "gloed", kleur: "#f0f0e8", kleur2: "#d8d8cc" },
-    { tint: "246,214,180", dekking: 0.24, wijze: "screen", weer: "gloed", kleur: "#f8e8d8", kleur2: "#e4c8a4" }
+    { tint: "246,214,180", dekking: 0.24, wijze: "screen", weer: "gloed", kleur: "#f8e8d8", kleur2: "#e4c8a4" },
+    // Hoofdstukken 31 t/m 50: de verre verten, met eigen licht en weer.
+    { tint: "196,220,204", dekking: 0.24, wijze: "multiply", weer: "mist", kleur: "#e2efe4", kleur2: "#bccfc0" },
+    { tint: "186,206,236", dekking: 0.18, wijze: "screen", weer: "geen", kleur: "#e0eaf8", kleur2: "#bccce6" },
+    { tint: "172,196,172", dekking: 0.30, wijze: "multiply", weer: "geen", kleur: "#dce8dc", kleur2: "#b6c8b6" },
+    { tint: "204,222,232", dekking: 0.22, wijze: "screen", weer: "regen", kleur: "#e4f0f6", kleur2: "#c0d4de" },
+    { tint: "198,226,198", dekking: 0.26, wijze: "multiply", weer: "mist", kleur: "#e2f2e2", kleur2: "#bcdcbc" },
+    { tint: "226,216,190", dekking: 0.16, wijze: "multiply", weer: "geen", kleur: "#efe9d8", kleur2: "#d4cbb0" },
+    { tint: "188,214,214", dekking: 0.20, wijze: "screen", weer: "gloed", kleur: "#e0eeea", kleur2: "#b8d0cc" },
+    { tint: "240,226,190", dekking: 0.18, wijze: "screen", weer: "geen", kleur: "#f5efd8", kleur2: "#e0d2ac" },
+    { tint: "164,190,164", dekking: 0.30, wijze: "multiply", weer: "geen", kleur: "#d8e6d8", kleur2: "#b0c4b0" },
+    { tint: "194,198,202", dekking: 0.32, wijze: "multiply", weer: "mist", kleur: "#dee0e2", kleur2: "#b8bcbe" },
+    { tint: "186,186,220", dekking: 0.30, wijze: "multiply", weer: "mist", kleur: "#dcdcee", kleur2: "#b8b8d0" },
+    { tint: "216,228,186", dekking: 0.18, wijze: "screen", weer: "geen", kleur: "#eaf0d8", kleur2: "#ccd8ac" },
+    { tint: "232,222,190", dekking: 0.20, wijze: "screen", weer: "gloed", kleur: "#f2ecd8", kleur2: "#ddceac" },
+    { tint: "176,196,220", dekking: 0.30, wijze: "multiply", weer: "sneeuw", kleur: "#dae2ee", kleur2: "#b2bccc" },
+    { tint: "160,186,168", dekking: 0.32, wijze: "multiply", weer: "mist", kleur: "#d6e2d8", kleur2: "#aec0b2" },
+    { tint: "228,206,182", dekking: 0.22, wijze: "screen", weer: "gloed", kleur: "#f0e4d8", kleur2: "#d8c4ac" },
+    { tint: "240,196,176", dekking: 0.26, wijze: "screen", weer: "gloed", kleur: "#f6e0d4", kleur2: "#e0bca4" },
+    { tint: "182,178,214", dekking: 0.32, wijze: "multiply", weer: "mist", kleur: "#d8d6ea", kleur2: "#b2b0c8" },
+    { tint: "150,166,160", dekking: 0.36, wijze: "multiply", weer: "mist", kleur: "#d0d8d4", kleur2: "#a8b4b0" },
+    { tint: "156,164,196", dekking: 0.38, wijze: "multiply", weer: "sneeuw", kleur: "#d2d6e6", kleur2: "#acb0c4" }
   ];
 
   function themaVan(hs) {
@@ -477,8 +506,8 @@
     T.voorraad = voorraadVan();
     T.kaars = 0; T.schop = 0; T.melding = ""; T.meldingTijd = 0;
     T.dag = false; T.gepauzeerd = false;
-    // Zwaar terrein: de laatste 5 missies van elk hoofdstuk (positie 20-24 in het hoofdstuk).
-    T.zwaarTerrein = ((T.mi % PER_HOOFDSTUK) >= 20);
+    // Zwaar terrein: de laatste 5 missies van elk hoofdstuk.
+    T.zwaarTerrein = ((T.mi % PER_HOOFDSTUK) >= PER_HOOFDSTUK - 5);
     // Zeldzame gastpersonages: Sven (elke 15 missies), Boris (elke 25), de Oude Uil (bij baas).
     T.bezoeker = null;
     if (T.mi > 0 && (T.mi % 15) === 13) {
@@ -1133,9 +1162,9 @@
       s.restore();
     }
 
-    // Avondgloed: warme oranje-paarse gloed voor hoofdstukken 25 t/m 29
+    // Avondgloed: warme oranje-paarse gloed voor de laatste hoofdstukken.
     var hsAvond = MISSIES[T.mi] ? MISSIES[T.mi].hoofdstuk : 0;
-    if (hsAvond >= 25 && hsAvond <= 29) {
+    if (hsAvond >= HOOFDSTUKKEN.length - 5) {
       var agr = s.createLinearGradient(0, 0, 0, DH);
       agr.addColorStop(0, "rgba(200,80,150,0.08)");
       agr.addColorStop(0.4, "rgba(255,140,60,0.16)");
@@ -2069,8 +2098,8 @@
     var s_obj = VOORTGANG ? VOORTGANG.stand() : {};
     var regels = [
       ["Gespeeld", bostijdTekst()],
-      ["Missies", (s_obj.missies || 0) + " / 750"],
-      ["Sterren", (s_obj.sterren || 0) + " / 2250"],
+      ["Missies", (s_obj.missies || 0) + " / " + MISSIES.length],
+      ["Sterren", (s_obj.sterren || 0) + " / " + (MISSIES.length * 3)],
       ["Beste score", String(s_obj.beste || 0)],
       ["Langste reeks", (s_obj.besteReeks || 0) + " dagen"],
       ["Dagmissies", String(s_obj.dagmissies || 0)],
@@ -3009,6 +3038,8 @@
     schatten: function () { return T.schatten; },
     missie: function () { return MISSIES[T.mi]; },
     missies: function () { return MISSIES.length; },
+    perHoofdstuk: function () { return PER_HOOFDSTUK; },
+    hoofdstukken: function () { return HOOFDSTUKKEN.length; },
     klaar: function () { return klaarMetLaden; },
     open: function (i) { return missieOpen(i); },
     kast: function () { return { munten: muntenVan(), vacht: vachtNaam(), voorraad: voorraadVan(), knoppen: spulKnoppen() }; },

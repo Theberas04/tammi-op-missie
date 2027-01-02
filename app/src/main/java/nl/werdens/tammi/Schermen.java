@@ -12,7 +12,7 @@ import java.util.regex.Pattern;
  * zonder emulator.
  */
 public final class Schermen {
-    private static final Pattern NUMMER = Pattern.compile("^[0-9]{1,3}$");
+    private static final Pattern NUMMER = Pattern.compile("^[0-9]{1,4}$");
     /** Waar de pagina op reageert: "#speel" gevolgd door het missienummer. */
     public static final String SOORT = "#speel";
 

@@ -148,7 +148,7 @@
     { naam: "sterrenvacht", titel: "Sterrenvacht", uitleg: "7 dagen op rij",
       haal: function (s) { return !!s.sterrenvacht || s.besteReeks >= REEKS_VOOR_VACHT; } },
     { naam: "alle-bazen", titel: "Onverschrokken", uitleg: "elke baas",
-      haal: function (s) { return s.bazen > 0 && s.bazen >= Math.ceil(s.aantal / 25); } },
+      haal: function (s) { return s.bazen > 0 && s.bazen >= Math.ceil(s.aantal / (s.perHoofdstuk || 40)); } },
     { naam: "meester", titel: "Tammi's meester", uitleg: "elke missie",
       haal: function (s) { return s.aantal > 0 && s.missies >= s.aantal; } },
     // 20 nieuwe medailles
@@ -161,7 +161,7 @@
     { naam: "avontuurslintje", titel: "Avontuurslintje", uitleg: "200 missies gehaald",
       haal: function (s) { return s.missies >= 200; } },
     { naam: "kaartlezer", titel: "Kaartlezer", uitleg: "haal 15 hoofdstukken",
-      haal: function (s) { return s.missies >= 375; } },
+      haal: function (s) { return s.missies >= 15 * (s.perHoofdstuk || 40); } },
     { naam: "eikenblad", titel: "Eikenblad", uitleg: "haal 300 missies",
       haal: function (s) { return s.missies >= 300; } },
     { naam: "kampvuurheld", titel: "Kampvuurheld", uitleg: "500 schatten gevonden",
@@ -180,8 +180,8 @@
       haal: function (s) { return s.dagmissies >= 365; } },
     { naam: "woordverzamelaar", titel: "Woordverzamelaar", uitleg: "750 sterren",
       haal: function (s) { return s.sterren >= 750; } },
-    { naam: "sterrenregen", titel: "Sterrenregen", uitleg: "alle sterren gehaald (2250)",
-      haal: function (s) { return s.sterren >= 2250; } },
+    { naam: "sterrenregen", titel: "Sterrenregen", uitleg: "alle sterren gehaald",
+      haal: function (s) { return s.aantal > 0 && s.sterren >= s.aantal * 3; } },
     { naam: "beverbouwer", titel: "Beverbouwer", uitleg: "8 vachten",
       haal: function (s) { return s.vachten >= 8; } },
     { naam: "ooievaarpin", titel: "Ooievaarpin", uitleg: "100 dagmissies",
@@ -190,8 +190,8 @@
       haal: function (s) { return s.missies >= 500; } },
     { naam: "jaarstempel", titel: "Jaarstempel", uitleg: "700 missies",
       haal: function (s) { return s.missies >= 700; } },
-    { naam: "bosarchivaris", titel: "Bosarchivaris", uitleg: "voltooi alle 750 missies met 3 sterren",
-      haal: function (s) { return s.drieSterren >= 750; } }
+    { naam: "bosarchivaris", titel: "Bosarchivaris", uitleg: "voltooi elke missie met 3 sterren",
+      haal: function (s) { return s.aantal > 0 && s.drieSterren >= s.aantal; } }
   ];
 
   // Welke medailles horen bij deze stand? "nieuw" staat op de medailles die er nog

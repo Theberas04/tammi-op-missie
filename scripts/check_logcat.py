@@ -2,7 +2,7 @@
 
 Gebruik: python3 scripts/check_logcat.py <logcat.txt>
 
-Eist dat de app zelf meldt dat de bundel klaar is (zestien beelden, 750 missies),
+Eist dat de app zelf meldt dat de bundel klaar is (negentien beelden, 2000 missies),
 dat elke gevraagde missie ook echt begon, en dat er geen crash in het logboek staat.
 Zonder deze controle kan een lege of halfgeladen WebView toch een groene ronde
 opleveren.
@@ -12,9 +12,9 @@ import pathlib
 import sys
 
 MARKERS = (
-    "TAMMI_KLAAR missies=750 beelden=16",
+    "TAMMI_KLAAR missies=2000 beelden=19",
     "TAMMI_SPEELT missie=3 schatten=",
-    "TAMMI_SPEELT missie=750 schatten=",
+    "TAMMI_SPEELT missie=2000 schatten=",
 )
 # Alleen echte crashes tellen. Let op: het toestel zelf schrijft ook
 # "D AndroidRuntime: Shutting down VM" in het logboek (bij het starten van de

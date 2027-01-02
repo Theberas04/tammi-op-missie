@@ -48,17 +48,17 @@ function leesThemas() {
   return uit;
 }
 
-test("het spel heeft 750 missies in dertig hoofdstukken van 25", () => {
+test("het spel heeft 2000 missies in vijftig hoofdstukken van 40", () => {
   const { MISSIES, HOOFDSTUKKEN } = leesMissies();
-  assert.strictEqual(HOOFDSTUKKEN.length, 30);
-  assert.strictEqual(MISSIES.length, 750);
-  assert.strictEqual(new Set(HOOFDSTUKKEN).size, 30, "hoofdstuknamen moeten uniek zijn");
-  assert.strictEqual(new Set(MISSIES.map((m) => m.naam)).size, 750, "missienamen moeten uniek zijn");
+  assert.strictEqual(HOOFDSTUKKEN.length, 50);
+  assert.strictEqual(MISSIES.length, 2000);
+  assert.strictEqual(new Set(HOOFDSTUKKEN).size, 50, "hoofdstuknamen moeten uniek zijn");
+  assert.strictEqual(new Set(MISSIES.map((m) => m.naam)).size, 2000, "missienamen moeten uniek zijn");
   const telling = {};
   for (const m of MISSIES) telling[m.hoofdstuk] = (telling[m.hoofdstuk] || 0) + 1;
   assert.deepStrictEqual(Object.keys(telling).map(Number).sort((a, b) => a - b),
-    Array.from({ length: 30 }, (_, i) => i));
-  for (const aantal of Object.values(telling)) assert.strictEqual(aantal, 25);
+    Array.from({ length: 50 }, (_, i) => i));
+  for (const aantal of Object.values(telling)) assert.strictEqual(aantal, 40);
 });
 
 test("elke missie heeft een naam en zinnige getallen", () => {
@@ -70,7 +70,7 @@ test("elke missie heeft een naam en zinnige getallen", () => {
     assert.ok(/ \d+$/.test(m.naam), `${waar}: de naam eindigt niet op een nummer`);
     assert.ok(m.b >= 900 && m.b <= 3700, `${waar}: wereldbreedte ${m.b} valt buiten de band`);
     assert.ok(m.h >= 700 && m.h <= 2750, `${waar}: wereldhoogte ${m.h} valt buiten de band`);
-    assert.ok(m.schatten >= 5 && m.schatten <= 35, `${waar}: ${m.schatten} schatten`);
+    assert.ok(m.schatten >= 5 && m.schatten <= 25, `${waar}: ${m.schatten} schatten`);
     assert.ok(m.bomen >= 10 && m.bomen <= 60, `${waar}: ${m.bomen} bomen`);
     assert.ok(m.stronken >= 2 && m.stronken <= 20, `${waar}: ${m.stronken} stronken`);
     assert.ok(m.tijd >= 80 && m.tijd <= 560, `${waar}: ${m.tijd} seconden`);
@@ -115,11 +115,14 @@ test("elke missie is uit te spelen binnen de tijd", () => {
   });
 });
 
-test("Mayra loopt mee vanaf missie 150", () => {
+test("Mayra loopt mee vanaf een vijfde van alle missies", () => {
   const { MISSIES } = leesMissies();
+  const vanaf = Math.round(MISSIES.length * 0.2);   // 400 van de 2000
   MISSIES.forEach((m, i) => {
-    assert.strictEqual(m.mayra, i + 1 >= 150, `missie ${i + 1}: Mayra-vlag klopt niet`);
+    assert.strictEqual(m.mayra, i + 1 >= vanaf, `missie ${i + 1}: Mayra-vlag klopt niet`);
   });
+  assert.strictEqual(MISSIES[vanaf - 2].mayra, false, "net voor de grens loopt Mayra nog niet mee");
+  assert.strictEqual(MISSIES[vanaf - 1].mayra, true, "vanaf de grens loopt Mayra mee");
 });
 
 test("het spel gebruikt geen verboden middelen", () => {
@@ -375,14 +378,14 @@ test("de medaillemuur valt niet stil om", () => {
     assert.strictEqual(m.gehaald, false, `medaille ${m.naam} hoort nog niet gehaald te zijn`);
   }
   // Een grote stand haalt alles, een kleine bijna niets.
-  const groot = { aantal: 750, missies: 750, sterren: 2250, drieSterren: 750, bazen: 30,
+  const groot = { aantal: 2000, perHoofdstuk: 40, missies: 2000, sterren: 6000, drieSterren: 2000, bazen: 50,
     beste: 99999, schatten: 99999, munten: 99999, reeks: 365, besteReeks: 365,
     dagmissies: 999, vachten: 9, sterrenvacht: true };
   const alles = REGELS.medailles(groot, []);
   for (const m of alles) assert.ok(m.gehaald, `medaille ${m.naam} hoort bij een volle stand gehaald te zijn`);
   // Wat je eenmaal hebt, raak je niet kwijt: een grotere stand haalt alles wat een
   // kleinere stand haalde.
-  const klein = { aantal: 750, missies: 3, sterren: 4, drieSterren: 0, bazen: 0, beste: 900,
+  const klein = { aantal: 2000, perHoofdstuk: 40, missies: 3, sterren: 4, drieSterren: 0, bazen: 0, beste: 900,
     schatten: 12, munten: 40, reeks: 1, besteReeks: 1, dagmissies: 1, vachten: 1, sterrenvacht: false };
   const wein = REGELS.medailles(klein, []).filter((m) => m.gehaald).map((m) => m.naam);
   for (const naam of wein) {
@@ -435,24 +438,24 @@ test("de app mag trillen", () => {
   assert.ok(manifest.includes('android.permission.REQUEST_INSTALL_PACKAGES'), "zonder dit recht kan de APK niet aangeboden worden");
 });
 
-test("elke vijfentwintigste missie is de baas van het hoofdstuk", () => {
+test("elke veertigste missie is de baas van het hoofdstuk", () => {
   const { MISSIES } = leesMissies();
   const bazen = [];
   MISSIES.forEach((m, i) => {
-    const hoort = (i % 25) === 24;
+    const hoort = (i % 40) === 39;
     assert.strictEqual(!!m.baas, hoort, `missie ${i + 1}: de baasvlag klopt niet`);
     if (hoort) bazen.push(i);
   });
-  assert.strictEqual(bazen.length, 30, "er horen dertig bazen te zijn, een per hoofdstuk");
-  assert.strictEqual(bazen[0], 24);
-  assert.strictEqual(bazen[29], 749);
+  assert.strictEqual(bazen.length, 50, "er horen vijftig bazen te zijn, een per hoofdstuk");
+  assert.strictEqual(bazen[0], 39);
+  assert.strictEqual(bazen[49], 1999);
 });
 
 test("een baasmissie is zwaarder maar wel te halen", () => {
   const { MISSIES } = leesMissies();
-  assert.ok(REGELS.par(MISSIES[24]) > REGELS.par(MISSIES[23]) * 1.1,
+  assert.ok(REGELS.par(MISSIES[39]) > REGELS.par(MISSIES[38]) * 1.1,
     "een baas hoort duidelijk langer te duren dan de missie ervoor");
-  for (const i of [24, 249, 749]) {
+  for (const i of [39, 199, 999, 1999]) {
     const m = MISSIES[i];
     assert.ok(REGELS.par(m) < m.tijd * 0.85, `baas ${i + 1} is niet te halen binnen de tijd`);
     assert.strictEqual(REGELS.sterren(m, m.tijd - REGELS.par(m) * 0.6), 3,

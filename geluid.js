@@ -48,17 +48,18 @@
   // hem oneindig laat rondlopen. De grondtoon stijgt per vijf hoofdstukken en de
   // golfvorm wisselt mee, zodat het mosbos anders klinkt dan het moeras.
   var LADDER = [0, 2, 4, 7, 9, 12, 9, 7];
-  var GRONDTONEN = [196.00, 220.00, 233.08, 261.63, 293.66, 311.13];
+  var GRONDTONEN = [196.00, 220.00, 233.08, 261.63, 293.66, 311.13, 174.61];
   var GOLVEN = ["triangle", "sine", "triangle", "sine", "square"];
   var NOOT = 0.34;          // seconden per noot
 
   function melodieVoor(hoofdstuk) {
     var hs = Math.max(0, Math.floor(Number(hoofdstuk) || 0));
-    var trap = Math.floor(hs / 5);
-    var grond = GRONDTONEN[trap % GRONDTONEN.length];
-    var golf = GOLVEN[trap % GOLVEN.length];
-    // Elke trap begint twee noten verder in de ladder, zodat opeenvolgende
-    // hoofdstukken niet exact hetzelfde deuntje krijgen.
+    // De grondtoon wisselt per hoofdstuk (7 tonen) en de ladder begint per
+    // hoofdstuk op een andere tree (8 standen). Zeven en acht zijn onderling
+    // ondeelbaar, dus elk hoofdstuk krijgt zijn eigen deuntje: pas na 56
+    // hoofdstukken zou een deuntje terugkomen.
+    var grond = GRONDTONEN[hs % GRONDTONEN.length];
+    var golf = GOLVEN[hs % GOLVEN.length];
     var begin = hs % LADDER.length;
     var noten = [];
     for (var i = 0; i < LADDER.length; i++) {

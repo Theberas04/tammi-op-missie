@@ -44,7 +44,10 @@
     try { window.localStorage.setItem(SLEUTEL, String(n)); } catch (e) { /* geen opslag: geen ramp */ }
   }
   function aantalMissies() {
-    return (window.TammiOpname && window.TammiOpname.missies) ? window.TammiOpname.missies() : 750;
+    return (window.TammiOpname && window.TammiOpname.missies) ? window.TammiOpname.missies() : 2000;
+  }
+  function perHoofdstuk() {
+    return (window.TammiOpname && window.TammiOpname.perHoofdstuk) ? window.TammiOpname.perHoofdstuk() : 40;
   }
 
   var hoogste = leesHoogste();
@@ -187,11 +190,12 @@
       u = uitslagVan(k);
       sterren += u[0] | 0;
       if ((u[0] | 0) >= 3) drie++;
-      if ((parseInt(k, 10) % 25) === 24) bazen++;
+      if ((parseInt(k, 10) % perHoofdstuk()) === perHoofdstuk() - 1) bazen++;
       if ((u[1] | 0) > beste) beste = u[1] | 0;
     }
     return {
       aantal: aantalMissies(),
+      perHoofdstuk: perHoofdstuk(),
       missies: hoogste + 1,
       sterren: sterren,
       drieSterren: drie,

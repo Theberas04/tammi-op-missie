@@ -4,7 +4,7 @@
 
 `spel.js`, `beelden.js` en `spel.css` komen uit de Speelhal
 (`games/tammi-op-missie/` en `web/spel.css`) en zijn van Werdens Media. De missietabel
-is daar uitgebreid: van 250 naar 750 missies in dertig hoofdstukken, met sterren,
+is daar uitgebreid: van 250 naar 2000 missies in vijftig hoofdstukken, met sterren,
 bazen per hoofdstuk, thema's, munten, vachten en spullen. De eerste 250 missies zijn
 ongewijzigd.
 

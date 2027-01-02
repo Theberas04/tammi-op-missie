@@ -1,14 +1,14 @@
 # Tammi op missie — Android-app
 
-![Missies](https://img.shields.io/badge/missies-750%20in%2030%20hoofdstukken-2f6b3a)
+![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
 ![Versie](https://img.shields.io/badge/versie-2.0.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
-Snuffel naar geursporen en graaf alle schatten op voordat de tijd om is. 750 missies
-in dertig hoofdstukken, met sterren, munten, vachten voor Tammi, spullen voor
+Snuffel naar geursporen en graaf alle schatten op voordat de tijd om is. 2000 missies
+in vijftig hoofdstukken, met sterren, munten, vachten voor Tammi, spullen voor
 onderweg, een medaillemuur en een dagelijkse missie met een reeks.
 
 ![Het startscherm](docs/startscherm.png)
@@ -28,7 +28,7 @@ dus een volgende versie installeert over deze heen zonder je voortgang te wissen
 
 ## De missies
 
-**750 missies in dertig hoofdstukken van 25.** Je kiest ze in het menu: eerst het
+**2000 missies in vijftig hoofdstukken van 40.** Je kiest ze in het menu: eerst het
 hoofdstuk, dan de missie.
 
 **De levels zitten op slot.** Alleen missie 1 is open; elke missie die je haalt
@@ -42,10 +42,10 @@ waar je gebleven was.
 
 **Sterren.** Elke gehaalde missie levert één tot drie sterren op, naar hoe snel je
 was: drie als je ruim een derde sneller klaar was dan nodig, twee als je op schema
-zat, één als je het haalde maar langzaam. Dat werkt voor alle 750 missies hetzelfde,
+zat, één als je het haalde maar langzaam. Dat werkt voor alle 2000 missies hetzelfde,
 dus een ster uit hoofdstuk 1 is net zoveel waard als een ster uit hoofdstuk 30.
 
-| | missie 1 | missie 375 | missie 750 |
+| | missie 1 | missie 1000 | missie 2000 |
 |---|---|---|---|
 | wereld | 1200 × 880 | 2850 × 2110 | 3620 × 2684 |
 | bomen | 13 | 43 | 57 |
@@ -53,7 +53,7 @@ dus een ster uit hoofdstuk 1 is net zoveel waard als een ster uit hoofdstuk 30.
 | tijd | 85 s | 310 s | 535 s |
 
 De eerste tien hoofdstukken (250 missies) zijn precies zoals ze in de Speelhal
-staan; daarna loopt de moeilijkheid door tot missie 750 in *De einder*, de verste
+staan; daarna loopt de moeilijkheid door tot missie 2000 in *De grote stilte*, de verste
 rand van het bos. Vanaf missie 550 houdt de wereld zijn grootte en lopen alleen de
 schatten en de tijd nog door, zodat het bos niet ondoenlijk groot wordt. Mayra loopt
 vanaf missie 150 met je mee en wijst de dichtstbijzijnde schat aan.
@@ -235,12 +235,12 @@ op een echte emulator die foto's maakt en het logboek op een crash natrekt.
 
 ## Wat de pijplijn aantoont
 
-* de missietabel heeft 750 missies in 30 hoofdstukken, de moeilijkheid loopt
+* de missietabel heeft 2000 missies in 50 hoofdstukken, de moeilijkheid loopt
   alleen maar op, en **elke missie is binnen de tijd uit te spelen** (op basis van
   loopsnelheid, graaftijd en de gemiddelde afstand tussen twee punten);
 * de slotregels: alleen missie 1 open, precies één verder na een gehaalde missie,
   nooit achteruit, en onzin (een negatief of geen getal) valt dicht;
-* de sterren: voor elke van de 750 missies is de par-tijd haalbaar binnen de klok,
+* de sterren: voor elke van de 2000 missies is de par-tijd haalbaar binnen de klok,
   drie sterren zijn overal te halen, en meer tijd over kan nooit minder sterren
   geven;
 * geluid: elke klank die het spel vraagt bestaat in `geluid.js`, heeft een
@@ -263,9 +263,9 @@ op een echte emulator die foto's maakt en het logboek op een crash natrekt.
 * de pagina laadt zijn onderdelen in de juiste volgorde en de bundel is compleet;
 * de APK is een geldig pakket, is ondertekend met `CN=Thuis`, en bevat
   `assets/index.html`, `assets/spel.js`, `assets/beelden.js` en de nieuwste
-  spelcode (`AANTAL_MISSIES = 750`);
-* op de emulator meldt de app zelf `TAMMI_KLAAR missies=750 beelden=16`, begint
-  missie 3 en missie 750 echt, en staat er geen crash in het logboek.
+  spelcode (`AANTAL_MISSIES = 2000`);
+* op de emulator meldt de app zelf `TAMMI_KLAAR missies=2000 beelden=19`, begint
+  missie 3 en missie 2000 echt, en staat er geen crash in het logboek.
 
 **Op een missiescherm zie je wat er nog te halen valt.** Boven de tegels staat
 hoeveel missies van dat hoofdstuk gehaald zijn en **hoeveel sterren er nog in zitten**
