@@ -467,6 +467,12 @@
     }
     return uit;
   }
+  // Hoeveel verschillende fossielsoorten je al hebt gevonden (elk met minstens één).
+  function fossielSoorten() {
+    var f = fossielen(), n = 0;
+    for (var k in f) if (Object.prototype.hasOwnProperty.call(f, k) && (f[k] | 0) > 0) n++;
+    return n;
+  }
   function voegFossielToe(naam) {
     if (FOSSIELEN.indexOf(naam) < 0) return false;
     try {
@@ -1591,6 +1597,15 @@
       for (var bi = 0; bi < ONBEKENDE_BRIEVEN.length; bi++) if (bg.indexOf(bi) >= 0) bteksten.push(ONBEKENDE_BRIEVEN[bi].tekst);
       if (bteksten.length) uit.push({ id: "verhaal-brieven", soort: "verhaal", titel: "Brieven van een onbekende",
         kort: "Brieven", tekst: bteksten.join(" "), scenes: bteksten, gevonden: true });
+      // v5.3.0: de legende en het diepe verhaal horen er ook op, zodra je stukken las.
+      var lgf = legendeGelezen(), lteksten = [];
+      for (var li = 0; li < LEGENDE.length; li++) if (lgf.indexOf(li) >= 0) lteksten.push(LEGENDE[li].tekst);
+      if (lteksten.length) uit.push({ id: "verhaal-legende", soort: "verhaal", titel: "De legende",
+        kort: "Legende", tekst: lteksten.join(" "), scenes: lteksten, gevonden: true });
+      var dp = diepteGelezen(), dteksten = [];
+      for (var di = 0; di < DIEPTE_VERHAAL.length; di++) if (dp.indexOf(di) >= 0) dteksten.push(DIEPTE_VERHAAL[di].tekst);
+      if (dteksten.length) uit.push({ id: "verhaal-diepte", soort: "verhaal", titel: "Het diepe verhaal",
+        kort: "Diepte", tekst: dteksten.join(" "), scenes: dteksten, gevonden: true });
     }
     return uit;
   }
@@ -3108,6 +3123,348 @@
     } catch (e) { return 0; }
   }
 
+  // ================================================================
+  // v5.3.0: de laatste vijf verhalen.
+  // Alles wat het verhaal bewaart en ontgrendelt staat hier, zodat de proeven het
+  // zonder browser kunnen narekenen; het tekenen en bedienen gebeurt in spel.js.
+  // ================================================================
+
+  // ---------------------------------------------------------------- 6. een legende die je ontrafelt
+  // Zeven stukjes van één oude legende: gebeiteld in een zwerfkei, bewaard in oude
+  // boeken en op stenen in het bos. Je vindt een stukje als je genoeg oude vondsten
+  // hebt gedaan (stenen, fossielen en kaartfragmenten samen). Los weet je niet waar
+  // het over gaat; samen vertelt de legende waarom de oude eik zo oud is en waar de
+  // bewaker van het bos vandaan komt. Dat klopt met wat het spel al laat zien.
+  var LEGENDE = [
+    { i: 0, titel: "Het eerste woord op de steen", bron: "in een zwerfkei aan de rand van het bos",
+      tekst: "Er staat een regel gebeiteld in de oude zwerfkei: 'Toen het bos nog één was, liep hier een wachter tussen de bomen. Hij telde de dagen aan de ringen van een eik.'" },
+    { i: 1, titel: "Het oude boek begint", bron: "in het oude boek op de boekenplank",
+      tekst: "Het oude boek vertelt verder. De wachter plantte op de eerste dag een enkele eikel in het hart van het bos en zei: 'Zolang deze staat, waak ik.'" },
+    { i: 2, titel: "De platte steen bij de eik", bron: "op een platte steen bij de oude eik",
+      tekst: "Op een platte steen bij de oude eik staat: 'De eik groeide met de wachter mee. Elke rimpel in zijn bast is een jaar van waken.' Zo werd de eik ouder dan alle andere bomen bij elkaar." },
+    { i: 3, titel: "De kantlijn", bron: "in de kantlijn van het oude boek",
+      tekst: "In de kantlijn staat een tweede handschrift: 'De eik houdt de belofte. Wie de belofte breekt, verliest het hart van het bos.' Niemand weet wie dit schreef, en dat is misschien maar goed ook." },
+    { i: 4, titel: "De steen diep in het bos", bron: "op een steen diep in het bos",
+      tekst: "Dieper in het bos ligt een steen met een ruwe tekening: mannen met bijlen, en bomen die vallen. 'Het bos werd kleiner,' staat eronder, 'stukje bij stukje, tot alleen het hart nog overbleef.'" },
+    { i: 5, titel: "Achterin het boek", bron: "achterin het oude boek",
+      tekst: "Achterin het boek staat, in haastig schrift: 'De wachters werden met het bos minder. Wie overbleef, bleef alleen achter met het laatste stuk dat hem restte.'" },
+    { i: 6, titel: "Het laatste briefje", bron: "in de holte van de oude eik",
+      tekst: "In de holte van de oude eik zit een laatste, vergeeld briefje: 'Ik waak nog. Wie mij 's nachts alleen door het bos ziet gaan, noemt mij een wolf. Maar ik ben de wachter die nooit wegging. — De laatste.' Zo is de eik zo oud, en daarom doet de wolf wat hij doet: hij bewaakt wat er nog is." }
+  ];
+  // Hoeveel oude vondsten een stukje vraagt. Het eerste vind je meteen (de zwerfkei
+  // ligt op je pad); de rest komt vrij naarmate je meer opgraaft.
+  var LEGENDE_DREMPELS = [0, 2, 5, 9, 14, 20, 27];
+  var S_LEGENDE = "tammi.legende";
+  function legendeLengte() { return LEGENDE.length; }
+  // De oude vondsten samen: stenen, fossielen en kaartfragmenten. De stand mag ze
+  // aanleveren (dan rekenen de proeven ermee); anders tellen we ze uit de opslag.
+  function legendeVondsten(stand) {
+    var st = stand || {};
+    var stenenN = (st.stenen != null) ? (st.stenen | 0) : stenen().length;
+    var fossN = (st.fossielen != null) ? (st.fossielen | 0) : fossielSoorten();
+    var kaartN = (st.kaartfragmenten != null) ? (st.kaartfragmenten | 0) : kaartfragmenten().length;
+    return stenenN + fossN + kaartN;
+  }
+  function legendeStukOpen(i, stand) {
+    i = i | 0;
+    if (i < 0 || i >= LEGENDE.length) return false;
+    return legendeVondsten(stand) >= LEGENDE_DREMPELS[i];
+  }
+  function legendeGelezen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_LEGENDE) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return (n | 0) >= 0 && (n | 0) < LEGENDE.length; });
+    } catch (e) { return []; }
+  }
+  function markeerLegendeGelezen(i) {
+    i = i | 0;
+    if (i < 0 || i >= LEGENDE.length) return false;
+    try {
+      var lijst = legendeGelezen();
+      if (lijst.indexOf(i) < 0) { lijst.push(i); localStorage.setItem(S_LEGENDE, JSON.stringify(lijst)); }
+      return true;
+    } catch (e) { return false; }
+  }
+  // Pas als je de zeven stukjes samen hebt, snap je waar de legende over gaat.
+  function legendeCompleet() { return legendeGelezen().length >= LEGENDE.length; }
+  function legendeStukken(stand) {
+    var g = legendeGelezen();
+    return LEGENDE.map(function (s, i) {
+      return { i: i, titel: s.titel, bron: s.bron, tekst: s.tekst,
+        open: legendeStukOpen(i, stand), gelezen: g.indexOf(i) >= 0,
+        eis: "nog " + Math.max(0, LEGENDE_DREMPELS[i] - legendeVondsten(stand)) + " oude vondsten" };
+    });
+  }
+
+  // ---------------------------------------------------------------- 7. een verhaal dat je pas snapt als je alles vindt
+  // "Het diepe verhaal": zes bladzijden over de oudste tijd van het bos. De laatste
+  // bladzijde is pas leesbaar als je álle fossielen hebt gevonden (acht). Op die
+  // bladzijde valt alles op zijn plek: het verklaart de donkere diepte die je al
+  // tegenkwam, waar schatten dubbel zoveel waard zijn.
+  var DIEPTE_VERHAAL = [
+    { i: 0, titel: "De donkere diepte", tekst: "In het diepste deel van het bos is het altijd donker, zelfs op klaarlichte dag. Tammi vroeg zich altijd af waarom." },
+    { i: 1, titel: "Oudere aarde", tekst: "Onder de dikke bomen ligt de oudste aarde van het bos. Wie er graaft, vindt geen wortels maar schelpen en stenen uit een tijd dat hier nog zee was." },
+    { i: 2, titel: "De zee trok weg", tekst: "De zee trok zich terug en liet het land achter. Bomen kwamen, vielen, en werden bedekt. Laag op laag op laag, jaar na jaar." },
+    { i: 3, titel: "Versteend", tekst: "Wat in de aarde bleef, versteende tot steen. Een ammoniet, een tand, een blad: de fossielen die je opgroef zijn de bewijsstukken van die diepe tijd." },
+    { i: 4, titel: "Daarom is het er donker", tekst: "Daarom is het er zo donker: de oudste bomen van het bos staan er, en onder hen rust de oudste bodem. Geen plek in het bos bewaart zoveel als deze." },
+    { i: 5, titel: "De laatste bladzijde", slot: true,
+      tekst: "Nu je alles vond, valt het op zijn plek. De donkere diepte is geen schuilplaats voor het kwaad; het is het hart van het bos, waar elke schat dubbel zoveel waard is omdat de tijd er langer aan werkte. Wie alles vindt, begrijpt dat het bos niet eng is — het is alleen heel oud." }
+  ];
+  var DIEPTE_EIS = FOSSIELEN.length;   // acht fossielen
+  var S_DIEPTE = "tammi.diepteverhaal";
+  function diepteLengte() { return DIEPTE_VERHAAL.length; }
+  // Hoeveel fossielen je al hebt (de stand mag het aanleveren).
+  function diepteFossielen(stand) {
+    var st = stand || {};
+    if (st.fossielen != null) return st.fossielen | 0;
+    return fossielSoorten();
+  }
+  function diepteOpen(stand) { return diepteFossielen(stand) >= DIEPTE_EIS; }
+  function diepteBladOpen(i, stand) {
+    i = i | 0;
+    if (i < 0 || i >= DIEPTE_VERHAAL.length) return false;
+    return i < DIEPTE_VERHAAL.length - 1 || diepteOpen(stand);
+  }
+  // Eerlijk zeggen wat er nog mist voor de laatste bladzijde.
+  function diepteOntbreekt(stand) {
+    var heb = Math.min(DIEPTE_EIS, diepteFossielen(stand));
+    return { nodig: DIEPTE_EIS, heb: heb, mist: Math.max(0, DIEPTE_EIS - heb),
+      tekst: diepteOpen(stand) ? "Alle fossielen gevonden · de laatste bladzijde is open"
+        : "Laatste bladzijde: nog " + (DIEPTE_EIS - heb) + " van " + DIEPTE_EIS + " fossielen" };
+  }
+  function diepteGelezen() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_DIEPTE) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (n) { return (n | 0) >= 0 && (n | 0) < DIEPTE_VERHAAL.length; });
+    } catch (e) { return []; }
+  }
+  function markeerDiepteGelezen(i) {
+    i = i | 0;
+    if (i < 0 || i >= DIEPTE_VERHAAL.length) return false;
+    try {
+      var lijst = diepteGelezen();
+      if (lijst.indexOf(i) < 0) { lijst.push(i); localStorage.setItem(S_DIEPTE, JSON.stringify(lijst)); }
+      return true;
+    } catch (e) { return false; }
+  }
+  function diepteBladen(stand) {
+    var g = diepteGelezen();
+    var mist = Math.max(0, DIEPTE_EIS - diepteFossielen(stand));
+    return DIEPTE_VERHAAL.map(function (s, i) {
+      return { i: i, titel: s.titel, tekst: s.tekst, slot: !!s.slot,
+        open: diepteBladOpen(i, stand), gelezen: g.indexOf(i) >= 0,
+        eis: (s.slot && mist > 0) ? "nog " + mist + " fossielen" : "" };
+    });
+  }
+
+  // ---------------------------------------------------------------- 8. een dier dat je opvoedt
+  // Je vindt bij de beek een jong hondje en geeft het een eigen naam. Het groeit in
+  // vier stappen naarmate je missies speelt; in elke stap ziet het er anders uit en
+  // reageert het anders. Als het volwassen is, loopt het met je mee door het bos.
+  // De naam die je geeft komt terug in de woorden van de personages.
+  var HUISDIER_STAPPEN = [
+    { naam: "pup", titel: "Pup", reactie: "speels",
+      zin: "Je hondje springt om je heen en kwispelt met zijn hele lijf. Alles is spel." },
+    { naam: "halfwas", titel: "Halfwas", reactie: "leergierig",
+      zin: "Je hond leert elke dag bij: hij snuffelt, kijkt en doet je stap voor stap na." },
+    { naam: "bijna", titel: "Bijna volwassen", reactie: "rustiger",
+      zin: "Je hond is bijna volwassen. Hij loopt rustig naast je en wacht als jij wacht." },
+    { naam: "volwassen", titel: "Volwassen", reactie: "trouw",
+      zin: "Je hond is volwassen. Hij loopt overal met je mee door het bos en waakt bij je hut." }
+  ];
+  // Missies die je sinds de adoptie speelde, per groeistap. De pup groeit meteen,
+  // daarna telkens na een flink stuk spelen.
+  var HUISDIER_DREMPELS = [0, 15, 40, 80];
+  var HUISDIER_NAAM_MAX = 12;
+  var S_HUISDIER = "tammi.huisdier";
+  function huisdier() {
+    try {
+      var d = JSON.parse(localStorage.getItem(S_HUISDIER) || "null");
+      if (!d || typeof d !== "object" || typeof d.naam !== "string") return null;
+      return { naam: String(d.naam).trim().slice(0, HUISDIER_NAAM_MAX) || "Vriend", sinds: d.sinds | 0 };
+    } catch (e) { return null; }
+  }
+  function huisdierAanwezig() { return !!huisdier(); }
+  function huisdierNaam() { var h = huisdier(); return h ? h.naam : ""; }
+  // Adopteren: geef het dier een naam en onthoud bij welke missiestand je het vond.
+  function adopteerDier(naam, missies) {
+    var nm = String(naam == null ? "" : naam).trim().slice(0, HUISDIER_NAAM_MAX);
+    if (!nm) return false;
+    try {
+      localStorage.setItem(S_HUISDIER, JSON.stringify({ naam: nm, sinds: missies | 0 }));
+      return true;
+    } catch (e) { return false; }
+  }
+  function huisdierStap(stand) {
+    var h = huisdier();
+    if (!h) return -1;
+    var st = stand || {};
+    var mis = (st.missies != null) ? (st.missies | 0) : h.sinds;
+    var gegroeid = Math.max(0, mis - h.sinds);
+    var k = 0;
+    for (var i = 0; i < HUISDIER_DREMPELS.length; i++) if (gegroeid >= HUISDIER_DREMPELS[i]) k = i;
+    return k;
+  }
+  function huisdierStapInfo(stap) {
+    var s = HUISDIER_STAPPEN[stap | 0];
+    return s || HUISDIER_STAPPEN[0];
+  }
+  function huisdierReactie(stap) { return huisdierStapInfo(stap).reactie; }
+  // Hoeveel missies nog tot de volgende groeistap (0 als het dier volwassen is).
+  function huisdierTotVolgende(stand) {
+    var h = huisdier();
+    if (!h) return 0;
+    var st = stand || {};
+    var mis = (st.missies != null) ? (st.missies | 0) : h.sinds;
+    var gegroeid = Math.max(0, mis - h.sinds);
+    for (var i = 0; i < HUISDIER_DREMPELS.length; i++) if (gegroeid < HUISDIER_DREMPELS[i]) return HUISDIER_DREMPELS[i] - gegroeid;
+    return 0;
+  }
+  function huisdierVolwassen(stand) { return huisdierStap(stand) >= HUISDIER_STAPPEN.length - 1; }
+  // De naam van je dier in de mond van een personage.
+  function huisdierGezinZin(naam) {
+    var nm = naam || huisdierNaam() || "je hond";
+    return "Sven zegt: 'Wat is " + nm + " al gegroeid! Hij loopt nu echt met je mee, hè?'";
+  }
+
+  // ---------------------------------------------------------------- 9. een verhaal dat terugkomt in een volgend seizoen
+  // Elk seizoen kun je één keuze maken. Die keuze wordt bewaard mét het jaar erbij.
+  // Als hetzelfde seizoen in een nieuw jaar begint, komt het gevolg van toen terug.
+  var SEIZOEN_KEUZES = {
+    lente: { vraag: "Het is lente. Waar besteed je je tijd aan?",
+      opties: [
+        { sleutel: "zaai", label: "zaai wat eikels uit",
+          gevolg: "Omdat je vorige lente eikels hebt gezaaid, staan er dit voorjaar jonge boompjes langs het pad." },
+        { sleutel: "laat", label: "laat de natuur haar gang gaan",
+          gevolg: "Omdat je vorige lente niets zaadde, groeit alles nog precies zoals het zelf wil." }
+      ] },
+    zomer: { vraag: "Het is volle zomer. Wat doe je?",
+      opties: [
+        { sleutel: "help", label: "help de dieren aan water",
+          gevolg: "Omdat je vorige zomer water naar de dieren droeg, zie je dit jaar meer vogels en vlinders bij de plas." },
+        { sleutel: "rust", label: "laat het bos met rust",
+          gevolg: "Omdat je vorige zomer rustig bleef, is het bos dit jaar dichter en voller dan ooit." }
+      ] },
+    herfst: { vraag: "Het is herfst. Wat doe je met de eikels?",
+      opties: [
+        { sleutel: "zaai", label: "laat de eikels liggen",
+          gevolg: "Omdat je vorige herfst de eikels liet liggen, staat er dit najaar een jonge eik bij de beek." },
+        { sleutel: "raap", label: "raap de eikels op",
+          gevolg: "Omdat je vorige herfst alles weghaalde, is de bosbodem dit jaar opgeruimd en kaal." }
+      ] },
+    winter: { vraag: "Het is winter. Wat doe je?",
+      opties: [
+        { sleutel: "voer", label: "leg voer neer voor de vogels",
+          gevolg: "Omdat je vorige winter voer neerlegde, blijven er dit jaar meer roodborstjes in het bos." },
+        { sleutel: "stil", label: "laat de winter stil zijn gang gaan",
+          gevolg: "Omdat je vorige winter stil bleef, slaapt het bos dit jaar ongestoord verder." }
+      ] }
+  };
+  var S_SEIZOENGEVOLG = "tammi.seizoengevolgen";
+  function jaarVan(nu) { return new Date(nu == null ? Date.now() : nu).getFullYear(); }
+  function seizoenKeuze(seizoen) { return SEIZOEN_KEUZES[seizoen] || null; }
+  function seizoengevolgenSt() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_SEIZOENGEVOLG) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (d) { return d && typeof d.seizoen === "string" && typeof d.keuze === "string"; });
+    } catch (e) { return []; }
+  }
+  // Bewaar de keuze van dit seizoen in dit jaar (één keuze per seizoen per jaar).
+  function bewaarSeizoensKeuze(seizoen, sleutel, jaar) {
+    if (!SEIZOEN_KEUZES[seizoen]) return false;
+    var kz = SEIZOEN_KEUZES[seizoen];
+    var ok = false;
+    for (var i = 0; i < kz.opties.length; i++) if (kz.opties[i].sleutel === sleutel) ok = true;
+    if (!ok) return false;
+    var jr = jaar | 0;
+    try {
+      var lijst = seizoengevolgenSt();
+      var gevonden = false;
+      for (var k = 0; k < lijst.length; k++) {
+        if (lijst[k].seizoen === seizoen && (lijst[k].jaar | 0) === jr) { lijst[k].keuze = sleutel; gevonden = true; }
+      }
+      if (!gevonden) lijst.push({ seizoen: seizoen, jaar: jr, keuze: sleutel });
+      localStorage.setItem(S_SEIZOENGEVOLG, JSON.stringify(lijst));
+      return true;
+    } catch (e) { return false; }
+  }
+  // De keuze die je dit seizoen in dit jaar al maakte (of null).
+  function seizoensKeuzeGedaan(seizoen, jaar) {
+    var lijst = seizoengevolgenSt();
+    for (var k = 0; k < lijst.length; k++) {
+      if (lijst[k].seizoen === seizoen && (lijst[k].jaar | 0) === (jaar | 0)) return lijst[k].keuze;
+    }
+    return null;
+  }
+  // Het gevolg van vorige jaren: de keuze die je in ditzelfde seizoen ooit maakte,
+  // in een jaar vóór dit jaar. Het nieuwste vorige jaar wint.
+  function seizoensGevolg(seizoen, jaar) {
+    var lijst = seizoengevolgenSt();
+    var beste = null;
+    for (var k = 0; k < lijst.length; k++) {
+      if (lijst[k].seizoen !== seizoen) continue;
+      if ((lijst[k].jaar | 0) >= (jaar | 0)) continue;
+      if (!beste || (lijst[k].jaar | 0) > (beste.jaar | 0)) beste = lijst[k];
+    }
+    if (!beste) return null;
+    var kz = SEIZOEN_KEUZES[seizoen];
+    var tekst = "";
+    if (kz) for (var o = 0; o < kz.opties.length; o++) if (kz.opties[o].sleutel === beste.keuze) tekst = kz.opties[o].gevolg;
+    return { seizoen: seizoen, jaar: beste.jaar | 0, keuze: beste.keuze, tekst: tekst };
+  }
+
+  // ---------------------------------------------------------------- 10. het slot dat alles samenbrengt
+  // Het laatste scherm van de verhalenlijn: 'Het laatste blad'. Pas als je genoeg
+  // verhalen hebt gelezen, komt het scherm vrij met de naam van de speler erin en
+  // een terugblik op je keuzes. Anders zie je eerlijk wat er nog ontbreekt.
+  function slotVoorwaarden(stand) {
+    return [
+      { id: "jaar", tekst: "het hele jaarverhaal gelezen", klaar: jaarGelezen().length >= JAARVERHAAL.length },
+      { id: "wolf", tekst: "de vijf stukken over de wolf gelezen", klaar: wolfGelezen().length >= WOLF_VERHAAL.length },
+      { id: "legende", tekst: "de zeven stukjes van de legende gevonden", klaar: legendeGelezen().length >= LEGENDE.length },
+      { id: "keuze", tekst: "het keuzeverhaal uitgespeeld", klaar: keuzeVerhaalCompleet() },
+      { id: "brieven", tekst: "alle tien brieven van de onbekende gelezen", klaar: onbekendeBrievenGelezen().length >= ONBEKENDE_BRIEVEN.length }
+    ];
+  }
+  function slotOpen() {
+    var vs = slotVoorwaarden();
+    for (var i = 0; i < vs.length; i++) if (!vs[i].klaar) return false;
+    return true;
+  }
+  function slotOntbreekt() {
+    return slotVoorwaarden().filter(function (v) { return !v.klaar; });
+  }
+  // De terugblik op het slotscherm: de keuzes die je onderweg maakte.
+  function slotTerugblik(stand) {
+    var h = huisdier();
+    var afloop = keuzeVerhaalCompleet() ? keuzeVerhaalAfloop().titel : null;
+    var seizoenen = ["lente", "zomer", "herfst", "winter"];
+    var keuzes = [];
+    for (var i = 0; i < seizoenen.length; i++) {
+      var kz = SEIZOEN_KEUZES[seizoenen[i]];
+      var ls = seizoengevolgenSt();
+      for (var k = 0; k < ls.length; k++) {
+        if (ls[k].seizoen === seizoenen[i]) {
+          var lab = ls[k].keuze;
+          if (kz) for (var o = 0; o < kz.opties.length; o++) if (kz.opties[o].sleutel === ls[k].keuze) lab = kz.opties[o].label;
+          keuzes.push({ seizoen: seizoenen[i], jaar: ls[k].jaar | 0, label: lab });
+        }
+      }
+    }
+    return {
+      huisdierNaam: h ? h.naam : null,
+      keuzeAfloop: afloop,
+      jaarGelezen: jaarGelezen().length,
+      wolfGelezen: wolfGelezen().length,
+      legendeGelezen: legendeGelezen().length,
+      brievenGelezen: onbekendeBrievenGelezen().length,
+      seizoenskeuzes: keuzes
+    };
+  }
+
   window.TammiExtra = {
     // v5.2.0: vijf doorlopende verhaallijnen.
     JAARVERHAAL: JAARVERHAAL,
@@ -3150,6 +3507,50 @@
     onbekendeBriefVoor: onbekendeBriefVoor,
     onbekendeBriefStukken: onbekendeBriefStukken,
     dagenInHetBos: dagenInHetBos,
+    // v5.3.0: de laatste vijf verhalen.
+    LEGENDE: LEGENDE,
+    LEGENDE_DREMPELS: LEGENDE_DREMPELS,
+    legendeLengte: legendeLengte,
+    legendeVondsten: legendeVondsten,
+    legendeStukOpen: legendeStukOpen,
+    legendeGelezen: legendeGelezen,
+    markeerLegendeGelezen: markeerLegendeGelezen,
+    legendeCompleet: legendeCompleet,
+    legendeStukken: legendeStukken,
+    DIEPTE_VERHAAL: DIEPTE_VERHAAL,
+    DIEPTE_EIS: DIEPTE_EIS,
+    diepteLengte: diepteLengte,
+    diepteFossielen: diepteFossielen,
+    diepteOpen: diepteOpen,
+    diepteBladOpen: diepteBladOpen,
+    diepteOntbreekt: diepteOntbreekt,
+    diepteGelezen: diepteGelezen,
+    markeerDiepteGelezen: markeerDiepteGelezen,
+    diepteBladen: diepteBladen,
+    HUISDIER_STAPPEN: HUISDIER_STAPPEN,
+    HUISDIER_DREMPELS: HUISDIER_DREMPELS,
+    HUISDIER_NAAM_MAX: HUISDIER_NAAM_MAX,
+    huisdier: huisdier,
+    huisdierAanwezig: huisdierAanwezig,
+    huisdierNaam: huisdierNaam,
+    adopteerDier: adopteerDier,
+    huisdierStap: huisdierStap,
+    huisdierStapInfo: huisdierStapInfo,
+    huisdierReactie: huisdierReactie,
+    huisdierTotVolgende: huisdierTotVolgende,
+    huisdierVolwassen: huisdierVolwassen,
+    huisdierGezinZin: huisdierGezinZin,
+    SEIZOEN_KEUZES: SEIZOEN_KEUZES,
+    jaarVan: jaarVan,
+    seizoenKeuze: seizoenKeuze,
+    seizoengevolgenSt: seizoengevolgenSt,
+    bewaarSeizoensKeuze: bewaarSeizoensKeuze,
+    seizoensKeuzeGedaan: seizoensKeuzeGedaan,
+    seizoensGevolg: seizoensGevolg,
+    slotVoorwaarden: slotVoorwaarden,
+    slotOpen: slotOpen,
+    slotOntbreekt: slotOntbreekt,
+    slotTerugblik: slotTerugblik,
     // v4.4
     verzamelingen: verzamelingen,
     verzamelTotaal: verzamelTotaal,
@@ -3241,6 +3642,7 @@
     woordstempels: woordstempels,
     voegWoordstempelToe: voegWoordstempelToe,
     fossielen: fossielen,
+    fossielSoorten: fossielSoorten,
     voegFossielToe: voegFossielToe,
     vlinders: vlinders,
     voegVlinderToe: voegVlinderToe,

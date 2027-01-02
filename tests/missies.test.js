@@ -3217,3 +3217,164 @@ test("het spel toont de verhaallijnen op een eigen scherm en op de boekenplank",
   assert.ok(!api.boekenLijst().some((b) => b.id === "verhaal-brieven"),
     "zonder stand blijven de doorlopende verhalen weg van de boekenplank");
 });
+
+// ---------------------------------------------------------------- v5.3.0: de laatste vijf verhalen
+
+test("de legende heeft zeven stukjes die pas samen één verhaal vertellen", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.legendeLengte(), 7, "zeven stukjes van één legende");
+  // Meteen is alleen het eerste stukje open (de zwerfkei ligt op je pad).
+  let open = api.legendeStukken({ stenen: 0, fossielen: 0, kaartfragmenten: 0 }).map((s) => s.open);
+  assert.deepStrictEqual(open, [true, false, false, false, false, false, false],
+    "zonder oude vondsten is alleen het eerste stukje open");
+  // De stukjes ontgrendelen trapsgewijs met meer oude vondsten.
+  const drempels = api.LEGENDE_DREMPELS;
+  assert.strictEqual(drempels.length, 7, "zeven drempels");
+  for (let k = 0; k < 7; k++) {
+    const stukken = api.legendeStukken({ stenen: drempels[k], fossielen: 0, kaartfragmenten: 0 });
+    for (let i = 0; i < 7; i++) assert.strictEqual(stukken[i].open, i <= k,
+      `bij ${drempels[k]} vondsten hoort stuk ${i} ${i <= k ? "open" : "dicht"} te zijn`);
+  }
+  // Met alles gevonden zijn ze alle zeven open.
+  open = api.legendeStukken({ stenen: 10, fossielen: 8, kaartfragmenten: 50 }).map((s) => s.open);
+  assert.ok(open.every(Boolean), "met alles gevonden zijn alle stukjes open");
+  // Elk stukje heeft een titel, een vindplaats en een tekst.
+  for (const s of api.legendeStukken({})) {
+    assert.ok(s.titel.length > 4 && s.bron.length > 4, `stuk ${s.i} mist titel of vindplaats`);
+    assert.ok(s.tekst.length > 40, `stuk ${s.i} mist een echte tekst`);
+  }
+  // Los weet je het niet; samen klopt het met wat het spel al vertelt: de oude eik én
+  // de bewaker (de wolf) komen erin terug.
+  const samen = api.LEGENDE.map((s) => s.tekst).join(" ").toLowerCase();
+  assert.ok(samen.includes("eik"), "de legende vertelt over de oude eik");
+  assert.ok(samen.includes("wolf") && samen.includes("wachter"),
+    "en over de bewaker die als wolf door het bos gaat");
+  // Gelezen stukjes worden bewaard; pas met alle zeven is de legende compleet.
+  api.markeerLegendeGelezen(6);
+  assert.ok(api.legendeGelezen().includes(6), "een gelezen stukje hoort bewaard te blijven");
+  assert.strictEqual(api.legendeCompleet(), false, "één stuk is nog niet de hele legende");
+  for (let i = 0; i < 7; i++) api.markeerLegendeGelezen(i);
+  assert.strictEqual(api.legendeCompleet(), true, "met alle zeven is de legende compleet");
+});
+
+test("het diepe verhaal opent zijn laatste bladzijde pas met alle fossielen", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.diepteLengte(), 6, "zes bladzijden");
+  assert.strictEqual(api.DIEPTE_EIS, 8, "de voorwaarde is: alle acht fossielen");
+  // Zonder fossielen: alle bladzijden behalve de laatste.
+  let bladen = api.diepteBladen({ fossielen: 0 });
+  for (let i = 0; i < bladen.length - 1; i++) assert.strictEqual(bladen[i].open, true, `blad ${i} hoort open te zijn`);
+  assert.strictEqual(bladen[bladen.length - 1].open, false, "de laatste bladzijde is nog dicht");
+  // De telling is eerlijk: hoeveel je nog mist.
+  const on = api.diepteOntbreekt({ fossielen: 3 });
+  assert.strictEqual(on.heb, 3);
+  assert.strictEqual(on.nodig, 8);
+  assert.strictEqual(on.mist, 5);
+  assert.ok(on.tekst.includes("5"), "de telling noemt het aantal dat je nog mist");
+  // Precies één te weinig: nog dicht; met alle acht: open.
+  assert.strictEqual(api.diepteBladOpen(5, { fossielen: 7 }), false, "nét niet open");
+  bladen = api.diepteBladen({ fossielen: 8 });
+  assert.ok(bladen.every((b) => b.open), "met alle fossielen is alles open");
+  assert.strictEqual(api.diepteOpen({ fossielen: 8 }), true);
+  // De laatste bladzijde verklaart iets dat je al tegenkwam: de donkere diepte.
+  const laatste = api.DIEPTE_VERHAAL[api.DIEPTE_VERHAAL.length - 1];
+  assert.ok(laatste.slot === true && laatste.tekst.toLowerCase().includes("diepte"),
+    "de laatste bladzijde gaat over de donkere diepte die je al kende");
+  api.markeerDiepteGelezen(5);
+  assert.ok(api.diepteGelezen().includes(5), "een gelezen bladzijde hoort bewaard te blijven");
+});
+
+test("je dier groeit in vier stappen en de personages gebruiken de naam die je gaf", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.HUISDIER_STAPPEN.length, 4, "vier groeistappen");
+  const titels = api.HUISDIER_STAPPEN.map((s) => s.titel).join(" ").toLowerCase();
+  assert.ok(titels.includes("pup"), "de eerste stap is een pup");
+  assert.ok(titels.includes("volwassen"), "de laatste stap is volwassen");
+  for (const s of api.HUISDIER_STAPPEN) {
+    assert.ok(s.reactie && s.reactie.length > 3, "elke stap heeft een eigen reactie");
+    assert.ok(s.zin && s.zin.length > 20, "elke stap heeft een eigen zin");
+  }
+  // Zonder dier is er niets.
+  assert.strictEqual(api.huisdierStap({ missies: 100 }), -1, "zonder dier geen groeistap");
+  assert.strictEqual(api.huisdierAanwezig(), false);
+  // Adopteren met een eigen naam, op missie 100.
+  assert.strictEqual(api.adopteerDier("Voske", 100), true);
+  assert.strictEqual(api.huisdierNaam(), "Voske", "de naam die je gaf wordt bewaard");
+  assert.strictEqual(api.huisdierStap({ missies: 100 }), 0, "bij de adoptie is het een pup");
+  assert.strictEqual(api.huisdierStap({ missies: 100 + api.HUISDIER_DREMPELS[1] }), 1, "het dier groeit door");
+  assert.strictEqual(api.huisdierStap({ missies: 100 + api.HUISDIER_DREMPELS[3] }), 3, "uiteindelijk volwassen");
+  assert.strictEqual(api.huisdierVolwassen({ missies: 100 + api.HUISDIER_DREMPELS[3] }), true);
+  // De naam komt terug in de woorden van een personage.
+  assert.ok(api.huisdierGezinZin().includes("Voske"), "de personages gebruiken de naam van je dier");
+  // Een lege naam mag niet.
+  const api2 = laadExtra();
+  assert.strictEqual(api2.adopteerDier("   ", 0), false, "een lege naam hoort te weigeren");
+  assert.strictEqual(api2.huisdierAanwezig(), false);
+});
+
+test("wat je in een seizoen doet, komt hetzelfde seizoen een jaar later terug", () => {
+  const api = laadExtra();
+  const keuzes = api.SEIZOEN_KEUZES;
+  for (const seiz of ["lente", "zomer", "herfst", "winter"]) {
+    assert.ok(keuzes[seiz] && keuzes[seiz].opties.length === 2, `${seiz} hoort twee keuzes te hebben`);
+    for (const o of keuzes[seiz].opties) assert.ok(o.gevolg.length > 20, "elke keuze heeft een gevolg dat je later terugziet");
+  }
+  // Je kiest in de herfst van 2026.
+  assert.strictEqual(api.bewaarSeizoensKeuze("herfst", "zaai", 2026), true);
+  assert.strictEqual(api.seizoensKeuzeGedaan("herfst", 2026), "zaai", "de keuze van dit jaar wordt bewaard");
+  // Datzelfde jaar is er nog geen gevolg, en in een ander seizoen ook niet.
+  assert.strictEqual(api.seizoensGevolg("herfst", 2026), null, "in hetzelfde jaar nog geen gevolg");
+  assert.strictEqual(api.seizoensGevolg("lente", 2027), null, "het gevolg hoort bij hetzelfde seizoen");
+  // Een jaar later komt het gevolg terug, met het jaar erbij.
+  const gv = api.seizoensGevolg("herfst", 2027);
+  assert.ok(gv && gv.jaar === 2026 && gv.keuze === "zaai", "het gevolg verwijst naar de keuze van vorig jaar");
+  assert.ok(gv.tekst.toLowerCase().includes("eik"), "de jonge eik uit het vorige jaar komt terug");
+  // Een onbekende keuze mag niet doorgelaten worden.
+  assert.strictEqual(api.bewaarSeizoensKeuze("herfst", "onzin", 2027), false, "een onbekende keuze wordt geweigerd");
+});
+
+test("het slot opent alleen als de hele verhalenlijn gelezen is", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.slotOpen(), false, "zonder iets gelezen is het slot nog dicht");
+  assert.strictEqual(api.slotOntbreekt().length, 5, "vijf voorwaarden te gaan");
+  assert.ok(api.slotVoorwaarden().some((v) => v.id === "legende"), "de legende is een voorwaarde");
+  assert.ok(api.slotVoorwaarden().some((v) => v.id === "brieven"), "de brieven zijn een voorwaarde");
+  // Lees de hele verhalenlijn.
+  for (let i = 0; i < 12; i++) api.markeerJaarGelezen(i);
+  for (let i = 0; i < 5; i++) api.markeerWolfGelezen(i);
+  for (let i = 0; i < 7; i++) api.markeerLegendeGelezen(i);
+  for (let i = 0; i < 5; i++) api.zetKeuzeVerhaal(i, api.KEUZEVERHAAL[i].opties[0].sleutel);
+  for (let i = 0; i < 10; i++) api.markeerOnbekendeBrief(i);
+  assert.strictEqual(api.slotOpen(), true, "nu is het slot open");
+  assert.strictEqual(api.slotOntbreekt().length, 0);
+  // De terugblik bevat de afloop, de naam van je dier en de seizoenskeuzes.
+  const api2 = laadExtra();
+  for (let i = 0; i < 5; i++) api2.zetKeuzeVerhaal(i, api2.KEUZEVERHAAL[i].opties[0].sleutel);
+  api2.adopteerDier("Rex", 0);
+  api2.bewaarSeizoensKeuze("herfst", "zaai", 2026);
+  const blik = api2.slotTerugblik();
+  assert.ok(blik.keuzeAfloop, "de afloop van het keuzeverhaal staat in de terugblik");
+  assert.strictEqual(blik.huisdierNaam, "Rex", "de naam van je dier staat erin");
+  assert.ok(blik.seizoenskeuzes.some((k) => k.seizoen === "herfst"), "je seizoenskeuzes komen terug");
+});
+
+test("het spel toont de vijf nieuwe verhalen op eigen schermen", () => {
+  for (const fn of ["tekenVerhalen", "tekenLegendeDetail", "tekenDiepteDetail", "tekenDierDetail",
+    "tekenSeizoengevolgDetail", "tekenSlotDetail", "tekenHond", "tekenDierNaamInvoer", "dierNaamKlaar",
+    "openVerhaalReader", "verhaalLeesTik"]) {
+    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+  }
+  for (const lijst of ["legende", "diepte", "dier", "seizoengevolg", "slot"]) {
+    assert.ok(SPEL.includes('"' + lijst + '"'), `de verhaallijn ${lijst} hoort in spel.js te staan`);
+  }
+  // De verhalenlijst hoort te kunnen scrollen (tien verhalen passen niet stil op een scherm).
+  assert.ok(SPEL.includes("T.verhaalScroll") && SPEL.includes("verhaalScrollMax"),
+    "de verhalenlijst hoort te kunnen scrollen");
+  assert.ok(SPEL.includes("tien verhalen die met je meegroeien"),
+    "de kop van het verhalenscherm hoort over de tien verhalen te gaan");
+  // De nieuwe verhaallijnen horen ook op de boekenplank te komen zodra je ze las.
+  const api = laadExtra();
+  api.markeerLegendeGelezen(0);
+  const boeken = api.boekenLijst({ missies: 5, bazen: 0, eindbaas: false, dagen: 5, maand: 0, fossielen: 0, stenen: 0, kaartfragmenten: 0 });
+  assert.ok(boeken.some((b) => b.id === "verhaal-legende"), "de legende hoort op de boekenplank te staan");
+});

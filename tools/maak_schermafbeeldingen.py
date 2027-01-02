@@ -82,6 +82,16 @@ SCHERMEN = [
     ("15r-verhalen-keuze", "verhalen", "verhalenkeuze"),
     ("15s-verhalen-brieven", "verhalen", "verhalenbrieven"),
     ("15t-verhalen-lezen", "verhalen", "verhalenlezen"),
+    # v5.3.0: de vijf nieuwe verhalen.
+    ("15u-verhalen-legende", "verhalen", "verhalenlegende"),
+    ("15v-verhalen-legende-lezen", "verhalen", "verhalenlegendelezen"),
+    ("15w-verhalen-diepte", "verhalen", "verhalendiepte"),
+    ("15x-verhalen-dier-leeg", "verhalen", "verhalendierleeg"),
+    ("15y-verhalen-dier-naam", "verhalen", "verhalendiernaam"),
+    ("15z-verhalen-dier-vol", "verhalen", "verhalendier"),
+    ("15aa-verhalen-seizoengevolg", "verhalen", "verhalenseizoenkeuze"),
+    ("15ab-verhalen-slot-dicht", "verhalen", "verhalenslotdicht"),
+    ("15ac-verhalen-slot", "verhalen", "verhalenslot"),
     ("15h-intro", "intro", "intro"),
     ("15i-dagboek-geheugen", "dagboek", "dagboekgeheugen"),
     ("16-spelen", "spelen", None),
@@ -281,6 +291,36 @@ ZET = {
                  " T.verhaalLees={id:'keuze', titel:'Het keuzeverhaal', i:0, scenes:[{"
                  " tekst:'Tammi hoort een zacht gejank bij de oude molen. Onder de kap zit een magere hond met hangoren; hij heeft honger en durft niet dichterbij te komen.',"
                  " vraag:'Wat doet Tammi?', opties:[{sleutel:'deel',label:'deel je eten'},{sleutel:'door',label:'loop door'}], moment:0}]};"),
+    # v5.3.0: de vijf nieuwe verhalen.
+    "verhalenlegende": ("try { localStorage.removeItem('tammi.legende'); } catch (e) {}"
+                 " T.stand='verhalen'; T.verhaalOpen=5; var E=window.TammiExtra;"
+                 " E.markeerLegendeGelezen(0); E.markeerLegendeGelezen(1);"),
+    "verhalenlegendelezen": ("T.stand='verhalen'; T.verhaalOpen=5;"
+                 " T.verhaalLees={id:'legende', stuk:6, titel:'Het laatste briefje', i:0, scenes:[{"
+                 " tekst:'In de holte van de oude eik zit een laatste, vergeeld briefje: Ik waak nog. Wie mij s nachts alleen door het bos ziet gaan, noemt mij een wolf. Maar ik ben de wachter die nooit wegging.'}]};"),
+    "verhalendiepte": ("try { localStorage.removeItem('tammi.fossielen'); } catch (e) {}"
+                 " T.stand='verhalen'; T.verhaalOpen=6;"),
+    "verhalendierleeg": "T.stand='verhalen'; T.verhaalOpen=7;",
+    "verhalendiernaam": "T.stand='verhalen'; T.verhaalOpen=7; T.dierNaamInvoer={tekst:'Voske'};",
+    "verhalendier": ("try { localStorage.removeItem('tammi.huisdier'); } catch (e) {}"
+                 " var E=window.TammiExtra; E.adopteerDier('Voske', -100);"
+                 " T.stand='verhalen'; T.verhaalOpen=7;"),
+    "verhalenseizoenkeuze": ("var E=window.TammiExtra;"
+                 " ['lente','zomer','herfst','winter'].forEach(function(s){"
+                 "   E.bewaarSeizoensKeuze(s, E.SEIZOEN_KEUZES[s].opties[0].sleutel, 2020); });"
+                 " T.stand='verhalen'; T.verhaalOpen=8;"),
+    "verhalenslotdicht": ("try { ['tammi.jaarverhaal','tammi.wolfverhaal','tammi.legende',"
+                 " 'tammi.keuzeverhaal','tammi.onbekende-brieven'].forEach(function(k){ localStorage.removeItem(k); }); } catch (e) {}"
+                 " T.stand='verhalen'; T.verhaalOpen=9;"),
+    "verhalenslot": ("var E=window.TammiExtra;"
+                 " for (var i=0;i<12;i++) E.markeerJaarGelezen(i);"
+                 " for (var i=0;i<5;i++) E.markeerWolfGelezen(i);"
+                 " for (var i=0;i<7;i++) E.markeerLegendeGelezen(i);"
+                 " for (var i=0;i<5;i++) E.zetKeuzeVerhaal(i, E.KEUZEVERHAAL[i].opties[0].sleutel);"
+                 " for (var i=0;i<10;i++) E.markeerOnbekendeBrief(i);"
+                 " E.bewaarSeizoensKeuze('herfst','zaai',2025);"
+                 " E.adopteerDier('Voske', -50);"
+                 " T.stand='verhalen'; T.verhaalOpen=9;"),
     # De tuin met planten in verschillende groeistadia, en per seizoen.
     "tuinplanten": TUIN_PLANTEN,
     "tuinlente": "window.TammiExtra.seizoenNu = function () { return 'lente'; }; " + TUIN_PLANTEN,
@@ -657,7 +697,8 @@ def main():
         b.js("window.__fouten = [];")
         b.js("(() => { const T = window.TammiOpname.stand(); T.briefPopup = null;"
              " T.verhaalWacht = null; T.reeksTrofee = 0; T.boekOpen = null; T.infoKaart = null;"
-             " T.verhaalOpen = null; T.verhaalLees = null; " + zet + " return T.stand; })()")
+             " T.verhaalOpen = null; T.verhaalLees = null; T.verhaalScroll = 0; T.verhaalTik = null;"
+             " T.dierNaamInvoer = null; " + zet + " return T.stand; })()")
         b.wacht(0.45)
         pad = os.path.join(uitmap, naam + ".png")
         b.schermafbeelding(pad)

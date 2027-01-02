@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-5.2.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-5.3.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,34 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 5.3.0 — de laatste vijf verhalen
+
+De verhalenlijn wordt afgesloten met vijf nieuwe verhalen, achter **Meer → Verhalen**. Het
+scherm toont nu tien verhalen in een scrollbare lijst; de nieuwe vijf staan eronder de vijf
+die er al waren.
+
+* **6. De legende.** Zeven stukjes van één oude legende, gevonden in een zwerfkei, in oude
+  boeken en op stenen in het bos. Elk stukje komt vrij als je genoeg oude vondsten deed
+  (stenen, fossielen en kaartfragmenten samen). Los weet je niet waar het over gaat; samen
+  vertellen ze waarom de oude eik zo oud is en waar de bewaker van het bos vandaan komt —
+  precies wat het spel al laat zien.
+* **7. Het diepe verhaal.** Zes bladzijden over de oudste tijd van het bos. De **laatste
+  bladzijde** is pas leesbaar als je **alle acht fossielen** hebt gevonden; op die bladzijde
+  valt alles op zijn plek en begrijp je waarom de diepte zo donker is. Zolang je iets mist,
+  zie je eerlijk hoeveel fossielen er nog ontbreken.
+* **8. Een dier dat je opvoedt.** Bij de beek vind je een jong hondje. Je geeft het een
+  **eigen naam** (die je intypt). Het groeit in **vier stappen** — pup, halfwas, bijna
+  volwassen, volwassen — naarmate je missies speelt; elke stap ziet anders uit en reageert
+  anders (speels, leergierig, rustiger, trouw). Als het volwassen is loopt het met je mee
+  door het bos, en de naam die je gaf komt terug in de woorden van de personages.
+* **9. Wat je deed, komt terug.** Elk seizoen maak je één keuze, bewaard **met het jaar
+  erbij**. Begint hetzelfde seizoen een jaar later weer, dan zie je het gevolg: liet je in
+  de herfst de eikels liggen, dan staat er het volgende jaar een jonge eik bij de beek.
+* **10. Het laatste blad.** Het slot van de hele verhalenlijn. Pas als je het jaarverhaal,
+  de wolf, de legende, het keuzeverhaal én de brieven hebt gelezen, komt dit scherm vrij,
+  met je naam erin en een terugblik op de keuzes die je maakte. Daarvoor zie je een scherm
+  dat eerlijk zegt wat er nog ontbreekt.
 
 ## Wat is nieuw in 5.2.0 — vijf verhalen die blijven groeien
 

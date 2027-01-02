@@ -175,6 +175,7 @@ function laadSpel(winB, winH, opslagBegin) {
       T.stand = stand;
       T.briefPopup = null; T.verhaalWacht = null; T.reeksTrofee = 0; T.oorkonde = null; T.boekOpen = null; T.infoKaart = null;
       T.verhaalOpen = null; T.verhaalLees = null;
+      T.verhaalScroll = 0; T.verhaalTik = null; T.dierNaamInvoer = null;
       T.gastenboekOpen = false;
       if (zet) zet(T);
       if (rAF) rAF(Date.now());
@@ -230,6 +231,14 @@ function standen() {
     { naam: "brief-lezen", zet: (T) => { T.stand = "brief"; T.briefLees = 0; } },
     { naam: "verhalen" },
     { naam: "verhalen-detail", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 0; } },
+    // v5.3.0: de vijf nieuwe verhalen, elk met een eigen detailscherm.
+    { naam: "verhalen-legende", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 5; } },
+    { naam: "verhalen-legende-lezen", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 5; T.verhaalLees = { id: "legende", stuk: 6, titel: "Het laatste briefje", scenes: [{ tekst: "Er staat een regel gebeiteld in de oude zwerfkei: 'Toen het bos nog één was, liep hier een wachter tussen de bomen.'" }], i: 0 }; } },
+    { naam: "verhalen-diepte", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 6; } },
+    { naam: "verhalen-dier-leeg", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 7; } },
+    { naam: "verhalen-dier-naam", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 7; T.dierNaamInvoer = { tekst: "Rex" }; } },
+    { naam: "verhalen-seizoengevolg", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 8; } },
+    { naam: "verhalen-slot-dicht", zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 9; } },
     { naam: "momenten-blz", zet: (T) => { T.stand = "momenten"; T.momentPagina = 3; } },
     { naam: "dieren-blz2", zet: (T) => { T.stand = "dieren"; T.dierenPagina = 1; } },
     { naam: "spelen+gastenboek", zet: (T) => { T.stand = "spelen"; T.gastenboekOpen = true; } },
@@ -251,7 +260,20 @@ function standen() {
     { naam: "medailles-laatste", zet: (T) => { T.stand = "medailles"; T.medaillePagina = 99; } },
     { naam: "gehaald+keuze", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "tweedeling", titel: "De tweedeling", vraag: "De vos biedt aan zijn geheime plekken te delen. Wat doet Tammi?", opties: [{ label: "vertrouw de vos" }, { label: "blijf op je hoede" }] }]; } },
     { naam: "gehaald+droom", zet: (T) => { T.stand = "gehaald"; T.verhaalWacht = [{ soort: "droom", titel: "Tammi's droom", tekst: "In de droom gaf de maan licht en de sterren fluisterden namen van plekken die Tammi nog moest vinden." }]; } },
-    { naam: "spelen+kaart", zet: (T) => { T.stand = "spelen"; T.kaartOpen = true; } }
+    { naam: "spelen+kaart", zet: (T) => { T.stand = "spelen"; T.kaartOpen = true; } },
+    // Deze twee zetten gegevens klaar (een opgevoed dier, een voltooide verhalenlijn).
+    // Ze staan HELEMAAL achteraan, want ze beïnvloeden anders de schermen die erna komen
+    // (een gelezen brief zet Willem bijvoorbeeld in de bewonerslijst).
+    { naam: "verhalen-dier-vol", voor: (spel) => { spel.extra().adopteerDier("Rex", 0); }, zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 7; } },
+    { naam: "verhalen-slot-open", voor: (spel) => {
+        const e = spel.extra();
+        for (let i = 0; i < 12; i++) e.markeerJaarGelezen(i);
+        for (let i = 0; i < 5; i++) e.markeerWolfGelezen(i);
+        for (let i = 0; i < 7; i++) e.markeerLegendeGelezen(i);
+        for (let i = 0; i < 5; i++) e.zetKeuzeVerhaal(i, e.KEUZEVERHAAL[i].opties[0].sleutel);
+        for (let i = 0; i < 10; i++) e.markeerOnbekendeBrief(i);
+        e.bewaarSeizoensKeuze("herfst", "zaai", 2025);
+      }, zet: (T) => { T.stand = "verhalen"; T.verhaalOpen = 9; } }
   ];
 }
 
@@ -262,6 +284,7 @@ for (const [b, h] of MATEN) {
   const EB = doekB, EH = doekH;
   const problemen = [];
   for (const st of standen()) {
+    if (st.voor) st.voor(spel);
     let t;
     try { t = spel.teken(st.naam, st.zet); }
     catch (e) { problemen.push(`${st.naam}: het tekenen mislukte (${e.message})`); continue; }
