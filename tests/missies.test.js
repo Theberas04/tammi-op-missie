@@ -618,6 +618,28 @@ test("de mastercode TAMMI-ALLES blijft altijd werken", () => {
     "TAMMI-ALLES hoort ook de verjaardagsvacht te geven");
 });
 
+test("het startmenu houdt het rustig: 5 knoppen in de balk, de rest achter 'Meer'", () => {
+  // De secundaire balk hoort niet vol te staan met twaalf kleine woordjes.
+  const balk = SPEL.slice(SPEL.indexOf("function secundairKnoppen"),
+                          SPEL.indexOf("function meerKnoppen"));
+  const labels = [...balk.matchAll(/label: "([^"]+)"/g)].map((m) => m[1]);
+  assert.strictEqual(labels.length, 5, `de balk hoort vijf knoppen te hebben, niet ${labels.length}`);
+  assert.ok(labels.includes("Meer"), "de balk hoort een 'Meer'-knop te hebben");
+  assert.ok(labels.includes("Stats") && labels.includes("Dagboek") && labels.includes("Kaart"),
+    "Stats, Dagboek en Kaart horen direct bereikbaar te zijn");
+  // En 'Meer' opent een eigen scherm met de rest.
+  assert.ok(SPEL.includes("function meerKnoppen") && SPEL.includes("function tekenMeer"),
+    "'Meer' hoort een eigen scherm te hebben");
+  assert.ok(SPEL.includes('T.stand === "meer"'), "het 'Meer'-scherm hoort in de tekenlus te staan");
+  // Elk scherm achter 'Meer' moet ook echt bestaan als stand in de tekenlus.
+  const meer = SPEL.slice(SPEL.indexOf("function meerKnoppen"), SPEL.indexOf("function schattenboekKnop"));
+  const standen = [...meer.matchAll(/stand: "([a-z]+)"/g)].map((m) => m[1]);
+  assert.strictEqual(standen.length, 8, `er horen acht schermen achter 'Meer' te zitten, niet ${standen.length}`);
+  for (const st of standen) {
+    assert.ok(SPEL.includes(`T.stand === "${st}"`), `stand ${st} achter 'Meer' hoort in de tekenlus te staan`);
+  }
+});
+
 // ---------------------------------------------------------------- ronde 1: verzamelen, kaarten, uitrusting
 
 function laadExtra() {

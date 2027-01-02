@@ -445,6 +445,7 @@
     menuScroll: 0,         // scroll-offset (px) van de hoofdstukkenlijst
     menuSleep: null,       // touch-sleep voor scrollen
     menuTik: null,         // rij die op pointerup geopend wordt (tik, geen veeg)
+    meerCursor: 0,         // welke rij op het 'Meer'-scherm onder de hand ligt
     // --- ronde 2: spelmechanieken ---
     dagWeer: "droog",      // het weer van vandaag (laag over het thema-again)
     honger: 0,             // 0 (vol) tot 100 (rammelend)
@@ -536,6 +537,13 @@
     }
     if (T.stand === "stats") {
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+    }
+    if (T.stand === "meer") {
+      var mrij = meerKnoppen().length;
+      if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
+      if (k === "arrowup" || k === "w") { T.meerCursor = Math.max(0, T.meerCursor - 1); return; }
+      if (k === "arrowdown" || k === "s") { T.meerCursor = Math.min(mrij - 1, T.meerCursor + 1); return; }
+      if (k === "enter" || e.key === " ") { T.stand = meerKnoppen()[T.meerCursor].stand; return; }
     }
     if (T.stand === "dagboek") {
       if (k === "escape" || k === "backspace") { T.stand = "start"; return; }
@@ -1781,6 +1789,7 @@
     if (T.stand === "medailles") { tekenMedailles(); return; }
     if (T.stand === "kast") { tekenKast(); return; }
     if (T.stand === "stats") { tekenStats(); return; }
+    if (T.stand === "meer") { tekenMeer(); return; }
     if (T.stand === "dagboek") { tekenDagboek(); return; }
     if (T.stand === "schattenboek") { tekenSchattenboek(); return; }
     if (T.stand === "kaart") { tekenKaart(); return; }
@@ -3178,38 +3187,53 @@
     var sk = statsKnop();
     return { x: sk.x + sk.b + 6, y: sk.y, b: 86, h: sk.h };
   }
-  // De secundaire balk: de tekstknoppen onder de actieknoppen. Zes stuks, gelijk
-  // verdeeld over de breedte.
+  // De secundaire balk: de tekstknoppen onder de actieknoppen. Vijf stuks op één
+  // rij — de vier meest gebruikte plus 'Meer' voor de rest. Zo blijft het menu
+  // rustig in plaats van twee volle rijen vol kleine woorden.
   function secundairKnoppen() {
     var namen = [
       { label: "Stats", stand: "stats" },
       { label: "Dagboek", stand: "dagboek" },
       { label: "Kaart", stand: "kaart" },
-      { label: "Sterren", stand: "sterrenkaart" },
-      { label: "Agenda", stand: "agenda" },
-      { label: "Bieb", stand: "bieb" },
-      { label: "Spelletjes", stand: "spelletjes" },
-      { label: "Training", stand: "training" },
-      { label: "Thuis", stand: "thuis" },
-      { label: "Tuin", stand: "tuin" },
-      { label: "Kleurplaten", stand: "kleurplaten" },
-      { label: "Trofeeen", stand: "trofeeen" }
+      { label: "Spellen", stand: "spelletjes" },
+      { label: "Meer", stand: "meer" }
     ];
     var boven = rasterBoven();
     var hoog = menuRijBoven() - boven;
     // Rechts ruimte vrijhouden voor de medailleteller.
     var reserve = Math.max(34, Math.round(Math.min(DB, DH) * 0.085)) + 12;
-    var marge = 6, tussen = 4, perRij = 6;
-    var nRijen = Math.ceil(namen.length / perRij);
-    var rijH = (hoog - 4 - (nRijen - 1) * 3) / nRijen;
+    var marge = 6, tussen = 4;
+    var perRij = namen.length;          // alles op één rij
+    var b = (DB - reserve - 2 * marge - (perRij - 1) * tussen) / perRij;
+    // Niet de hele balk hoog maken: een knop van ongeveer 40 punten leest prettig.
+    var rijH = Math.min(hoog - 8, 40);
+    var yKnop = boven + (hoog - rijH) / 2;
     var uit = [];
     for (var i = 0; i < namen.length; i++) {
-      var rij = Math.floor(i / perRij);
-      var inRij = Math.min(perRij, namen.length - rij * perRij);
-      var kol = i % perRij;
-      var b = (DB - reserve - 2 * marge - (inRij - 1) * tussen) / inRij;
       uit.push({ label: namen[i].label, stand: namen[i].stand,
-        x: marge + kol * (b + tussen), y: boven + 2 + rij * (rijH + 3), b: b, h: rijH });
+        x: marge + i * (b + tussen), y: yKnop, b: b, h: rijH });
+    }
+    return uit;
+  }
+  // De rest van de schermen, achter 'Meer'. Elk een rij op een eigen scherm.
+  function meerKnoppen() {
+    var namen = [
+      { label: "Sterrenkaart", stand: "sterrenkaart", uitleg: "je sterren per hoofdstuk" },
+      { label: "Agenda", stand: "agenda", uitleg: "de dagmissie van elke weekdag" },
+      { label: "Bibliotheek", stand: "bieb", uitleg: "weetjes die je hebt gevonden" },
+      { label: "Training", stand: "training", uitleg: "je weekschema met oefeningen" },
+      { label: "Tammi's huis", stand: "thuis", uitleg: "haar bed, kast en vondsten" },
+      { label: "Bos-tuin", stand: "tuin", uitleg: "plant wat je vindt en zie het groeien" },
+      { label: "Kleurplaten", stand: "kleurplaten", uitleg: "om te printen en in te kleuren" },
+      { label: "Trofeeen", stand: "trofeeen", uitleg: "alles wat je hebt bereikt" }
+    ];
+    var marge = 12, tussen = 6;
+    var boven = rasterBoven(), onder = rasterOnder();
+    var h = (onder - boven - (namen.length - 1) * tussen) / namen.length;
+    var uit = [];
+    for (var i = 0; i < namen.length; i++) {
+      uit.push({ label: namen[i].label, uitleg: namen[i].uitleg, stand: namen[i].stand,
+        x: marge, y: boven + i * (h + tussen), b: DB - 2 * marge, h: h, i: i });
     }
     return uit;
   }
@@ -3248,6 +3272,21 @@
     var u = Math.floor(secs / 3600);
     var m2 = Math.floor((secs % 3600) / 60);
     return u + " uur " + m2 + " min";
+  }
+  // Het scherm achter 'Meer': de overige schermen, elk als een brede rij met een
+  // korte uitleg. Zo blijft het startscherm zelf rustig.
+  function tekenMeer() {
+    menuKop("Meer", "de rest van het bos", T.kiesHoofdstuk);
+    knopVlak(terugKnop(), "rgba(255,255,255,0.88)", "#2e6b2a", "< terug");
+    var rijen = meerKnoppen();
+    for (var i = 0; i < rijen.length; i++) {
+      var r = rijen[i];
+      tegelVlak(r, "rgba(255,255,255,0.92)", T.meerCursor === i ? "#e9a93c" : "rgba(52,90,44,0.35)");
+      tekstPassend(r.label, r.x + 14, r.y + r.h * 0.42, 14, "#20401f", 700, r.b - 28);
+      tekstPassend(r.uitleg, r.x + 14, r.y + r.h * 0.70, 11, "#5a7755", 500, r.b - 28);
+    }
+    tekstPassend(AANRAAK ? "tik een scherm aan" : "pijltjes kiezen, Enter openen",
+      DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
   }
   function tekenStats() {
     var gehaald = hoogsteGehaald() + 1;
@@ -5211,6 +5250,14 @@
     if (T.stand === "medailles") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
       if (missieMetMinstesSterren() >= 0 && inTegel(sterrenJachtKnop(), p)) { zoekSterren(); return; }
+      return;
+    }
+    if (T.stand === "meer") {
+      if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      var mkr = meerKnoppen();
+      for (var mki = 0; mki < mkr.length; mki++) {
+        if (inTegel(mkr[mki], p)) { klinkt("tik"); T.meerCursor = mki; T.stand = mkr[mki].stand; return; }
+      }
       return;
     }
     if (T.stand === "stats") {
