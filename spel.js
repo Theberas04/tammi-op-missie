@@ -1046,7 +1046,8 @@
       if (eek) { soort = "eekhoorn"; vriend = eek === "dankbaar"; }
       else if (vos) { soort = "vos"; vriend = vos === "vriend"; }
       if (soort) {
-        T.geheugenDecor = { x: tussen(r, 130, 260), y: tussen(r, 150, m.h - 150),
+        // Dicht bij Tammi's startpunt, zodat je het dier meteen tegenkomt.
+        T.geheugenDecor = { x: m.b / 2 - tussen(r, 130, 240), y: m.h / 2 + tussen(r, -50, 60),
           soort: soort, vriend: vriend };
         T.lagen.push({ y: T.geheugenDecor.y, geheugen: T.geheugenDecor });
         T.lagen.sort(function (a, b5) { return a.y - b5.y; });
@@ -1126,6 +1127,7 @@
       if (T.ruine) losVanMuur(T.ruine, 24);
       if (T.munt) losVanMuur(T.munt, 24);
       if (T.eikel) losVanMuur(T.eikel, 24);
+      if (T.geheugenDecor) losVanMuur(T.geheugenDecor, 24);
     }
 
     // --- ronde 4: modi en seizoensobjecten ---
