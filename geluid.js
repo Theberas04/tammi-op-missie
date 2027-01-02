@@ -468,6 +468,55 @@
     } catch (e) { return false; }
     return true;
   }
+  // Het afschudden van het water (v4.7): Tammi staat even te schudden en de
+  // druppels vliegen in het rond. Een paar korte, hoge ruisstootjes na elkaar,
+  // als losse waterdruppels die van de vacht spatten.
+  function waterSchud() {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    try {
+      var t0 = c.currentTime;
+      var aantal = 7 + Math.floor(Math.random() * 4);
+      for (var i = 0; i < aantal; i++) {
+        var start = t0 + i * 0.045 + Math.random() * 0.02;
+        ruisStoot(c, start, 0.03, 3200 + Math.random() * 2600, "highpass", 0.03);
+      }
+    } catch (e) { return false; }
+    return true;
+  }
+
+  // Een puffend hijgje (v4.7): Tammi is buiten adem en blaast een zachte, lage
+  // ademstoot uit. Een korte banddoorlaat-ruisstoot met een lichte toon eronder.
+  function puf() {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    try {
+      var t0 = c.currentTime + 0.01;
+      ruisStoot(c, t0, 0.12, 620 + Math.random() * 260, "bandpass", 0.045);
+      toon(c, 190 + Math.random() * 40, "sine", 0.02, t0, 0.12);
+    } catch (e) { return false; }
+    return true;
+  }
+
+  // Het geknetter van het kampvuur (v4.7): een paar droge tikjes op willekeurige
+  // momenten, als hout dat in de vlammen splijt.
+  function knetter() {
+    if (!aan || !wakkerGemaakt) return false;
+    var c = context();
+    if (!c) return false;
+    try {
+      var t0 = c.currentTime + 0.01;
+      var aantal = 2 + Math.floor(Math.random() * 3);
+      for (var i = 0; i < aantal; i++) {
+        var start = t0 + i * (0.05 + Math.random() * 0.12);
+        ruisStoot(c, start, 0.02, 2600 + Math.random() * 3200, "highpass", 0.028);
+      }
+    } catch (e) { return false; }
+    return true;
+  }
+
   // Een krekel tjirpt met een korte roffel van hoge tikjes.
   function krekelTjirp(c) {
     if (!c) return;
@@ -608,6 +657,10 @@
       beekKabbel: beekKabbel,
       // Het gepiep van de jonge vogels in het nestje.
       piep: piep,
+      // De sfeerdetails (v4.7): water afschudden, hijgen en het geknetter van het vuur.
+      waterSchud: waterSchud,
+      puf: puf,
+      knetter: knetter,
       // Baasmuziek met een eigen deuntje per baas.
       startBaasMuziek: startBaasMuziek,
       stopBaasMuziek: stopBaasMuziek,

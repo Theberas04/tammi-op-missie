@@ -137,6 +137,14 @@ SCHERMEN = [
     ("62-beek-nieuwe-loop", "spelen", "beekwereld"),
     ("63-nestje-lente", "spelen", "nestwereld"),
     ("64-schuilen-regen", "spelen", "schuilwereld"),
+    # Ronde 14: de zes sfeerdetails (v4.7). Helemaal als laatste, want ze zetten het
+    # seizoen of het uur tijdelijk vast.
+    ("70-schud-water", "spelen", "schudwereld"),
+    ("71-hijgen", "spelen", "hijgwereld"),
+    ("72-drijfbladeren", "spelen", "drijfbladerenwereld"),
+    ("73-muggen", "spelen", "muggenwereld"),
+    ("74-ademwolkjes", "spelen", "ademwereld"),
+    ("75-vuurgloed", "spelen", "vuurgloedwereld"),
 ]
 
 # De tuin met planten in verschillende groeistadia (voor de foto's per seizoen).
@@ -391,6 +399,37 @@ ZET = {
                "  for (var j=0;j<T.eenden.jongen.length;j++){ T.eenden.jongen[j].x=T.eenden.schuilx-(j+1)*15; T.eenden.jongen[j].y=T.eenden.schuily; } }"
                " T.sven={x:T.wereld.b*0.42,y:T.wereld.h*0.60,schuil:true};"
                " T.tammi.x=T.haas.x-20; T.tammi.y=T.haas.y+72;"),
+    # Ronde 14: de zes sfeerdetails (v4.7). De omstandigheden worden echt gezet.
+    "schudwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.schudWater=0.75; T.wasRegen=true;"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5;"
+               " for (var d=0; d<18; d++){ var a=d/18*Math.PI*2;"
+               "  T.waterDruppels.push({x:T.tammi.x+Math.cos(a)*8, y:T.tammi.y-44+Math.sin(a)*10,"
+               "  vx:Math.cos(a)*110, vy:Math.sin(a)*80-40, r:3, leven:0.9}); }"),
+    "hijgwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.hijg=3.0; T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.55;"),
+    "drijfbladerenwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " T.tammi.x=T.plas.x-60; T.tammi.y=T.plas.y+56;"),
+    "muggenwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " window.TammiExtra.seizoenNu=function(){return 'zomer';}; T.uurOverride=20;"
+               " window.TammiOpname.muggenStart();"
+               " T.tammi.x=T.plas.x-60; T.tammi.y=T.plas.y+56;"),
+    "ademwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " window.TammiExtra.seizoenNu=function(){return 'winter';};"
+               " T.tammi.x=T.wereld.b*0.5; T.tammi.y=T.wereld.h*0.5;"
+               " for (var q=0;q<4;q++){ T.adem.push({x:T.tammi.x+20+q*8, y:T.tammi.y-54-q*4,"
+               "  vx:10, vy:-10, leven:0.9-q*0.15, maat:3+q*1}); }"),
+    "vuurgloedwereld": ("try { var p=document.getElementById('inst-paneel'); if(p) p.classList.add('verborgen'); } catch(e) {}"
+               " window.TammiOpname.start(0); T.stand='spelen'; T.gastenboekOpen=false; T.eikel=null;"
+               " var fx=T.wereld.b*0.5, fy=T.wereld.h*0.60;"
+               " T.hutvuur.x=fx; T.hutvuur.y=fy;"
+               " T.tammi.x=fx; T.tammi.y=fy+84;"
+               " T.lagen.sort(function(a,b){return a.y-b.y;});"),
 }
 
 

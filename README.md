@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-4.6.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-4.7.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -348,6 +348,35 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 4.7.0 — zes sfeerdetails die het bos laten leven
+
+Zes kleine dingen die je in de wereld zelf ziet gebeuren. Alles is met paden getekend
+(geen plaatjes), het verschijnt alleen als de omstandigheden kloppen, verdwijnt daarna
+weer, en het heeft geen enkele invloed op de missies.
+
+* **Tammi schudt het water van zich af.** Loopt Tammi in de regen en houdt de bui op, dan
+  schudt ze het water even van zich af: een korte schudbeweging, druppeltjes vliegen in het
+  rond en je hoort ze spatten. Daarna gaat ze gewoon verder.
+* **Tammi hijgt na een lange of snelle missie.** Duurde een missie bijna de hele tijd, of
+  ging hij juist in hoog tempo, dan staat Tammi aan het begin van de volgende missie even
+  buiten adem: haar flanken gaan zichtbaar op en neer en je hoort een zacht puffend hijgje.
+  Na een paar tellen zakt het weg.
+* **Bladeren drijven op het water mee.** In de beek en op de plas drijven bladeren mee met
+  de stroming en draaien langzaam rond. Ze bewegen mee en blijven altijd op het water.
+* **Muggen dansen boven de plas.** In de zomer, 's avonds, zie je kleine muggenwolkjes boven
+  de plas. Alleen bij de plas zelf (nergens anders) en alleen in de zomer 's avonds; na een
+  tijdje lost het wolkje weer op.
+* **Ademwolkjes in de winter.** In de winter zie je bij elke stap een klein ademwolkje uit
+  Tammi's bekje komen, alsof je haar adem in de kou ziet.
+* **Een warme gloed bij het kampvuur.** Waar een vuur brandt (in de zomerkamp-sfeer of bij de
+  hut) danst een warme gloed over de grond en de struiken eromheen, met een zacht
+  knettergeluid als je in de buurt bent.
+
+De regels van deze details staan in `voortgang.js`, zodat de proeven ze zonder browser
+kunnen natrekken. De geluidjes (water afschudden, hijgen, geknetter) komen uit de bestaande
+synthesizer in `geluid.js`: nog steeds geen geluidsbestanden, en de app blijft helemaal
+offline.
 
 ## Wat is nieuw in 4.6.0 — vijf natuurverschijnselen die je echt ziet gebeuren
 

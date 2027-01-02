@@ -2435,3 +2435,109 @@ test("de vijf natuurverschijnselen staan in de wereld, de stap en de tekenlus", 
   assert.ok(SPEL.includes("it.mossteen"), "de mossteen hoort in de tekenlus te staan");
   assert.ok(SPEL.includes("it.nest"), "het nestje hoort in de tekenlus te staan");
 });
+
+// ---------------------------------------------------------------- ronde 14: de zes sfeerdetails (v4.7)
+
+test("Tammi schudt het water van zich af alleen als de bui net ophield", () => {
+  assert.strictEqual(REGELS.schudNaRegen(false, true), true,
+    "het regende net en nu niet meer: dan hoort ze te schudden");
+  assert.strictEqual(REGELS.schudNaRegen(true, false), false,
+    "als het nog regent hoort ze niet te schudden");
+  assert.strictEqual(REGELS.schudNaRegen(true, true), false,
+    "zolang het blijft regenen schudt ze niet");
+  assert.strictEqual(REGELS.schudNaRegen(false, false), false,
+    "als het al droog was is er niets om af te schudden");
+  assert.strictEqual(REGELS.schudNaRegen(false, undefined), false,
+    "zonder eerdere regen is er geen bui die ophoudt");
+});
+
+test("Tammi hijgt alleen na een lange of een snelle missie", () => {
+  const tot = 100;
+  assert.strictEqual(REGELS.hijgNaMissie(95, tot), true, "bijna de tijd vol: buiten adem");
+  assert.strictEqual(REGELS.hijgNaMissie(70, tot), true, "een lange missie: buiten adem");
+  assert.strictEqual(REGELS.hijgNaMissie(15, tot), true, "in hoog tempo afgerond: buiten adem");
+  assert.strictEqual(REGELS.hijgNaMissie(50, tot), false, "een rustig tempo: niet hijgen");
+  assert.strictEqual(REGELS.hijgNaMissie(5, 0), false, "zonder tijd is er geen missie");
+  assert.strictEqual(REGELS.hijgNaMissie(-1, tot), false, "een onmogelijke waarde telt niet");
+  assert.ok(REGELS.HIJG_SNEL < REGELS.HIJG_LANG, "het snelle aandeel hoort onder het lange te liggen");
+});
+
+test("bladeren drijven alleen op de beek en de plas mee", () => {
+  assert.strictEqual(REGELS.drijfOpWater("beek"), true);
+  assert.strictEqual(REGELS.drijfOpWater("plas"), true);
+  for (const og of ["mos", "zand", "steen", "sneeuw", "bladeren", "bossen", ""]) {
+    assert.strictEqual(REGELS.drijfOpWater(og), false, `op ${og} drijven geen bladeren`);
+  }
+});
+
+test("muggen dansen alleen in de zomer, 's avonds, bij de plas", () => {
+  assert.strictEqual(REGELS.muggenActief("zomer", 20, true), true, "zomeravond bij de plas: muggen");
+  assert.strictEqual(REGELS.muggenActief("zomer", 18, true), true, "vanaf 18 uur begint het");
+  assert.strictEqual(REGELS.muggenActief("zomer", 23, true), true, "tot 23 uur dansen ze");
+  assert.strictEqual(REGELS.muggenActief("zomer", 24, true), false, "na 23 uur is het gedaan");
+  assert.strictEqual(REGELS.muggenActief("zomer", 12, true), false, "'s middags geen muggen");
+  assert.strictEqual(REGELS.muggenActief("zomer", 20, false), false, "niet bij de plas: geen muggen");
+  for (const s of ["lente", "herfst", "winter"]) {
+    assert.strictEqual(REGELS.muggenActief(s, 20, true), false, `in de ${s} geen muggen`);
+  }
+  assert.ok(REGELS.MUGGEN_AVOND_START < REGELS.MUGGEN_AVOND_EIND, "het avondvenster moet kloppen");
+});
+
+test("ademwolkjes zie je alleen in de winter", () => {
+  assert.strictEqual(REGELS.ademWolken("winter"), true, "in de winter zie je Tammi's adem");
+  for (const s of ["lente", "zomer", "herfst"]) {
+    assert.strictEqual(REGELS.ademWolken(s), false, `in de ${s} geen ademwolkjes`);
+  }
+  assert.strictEqual(REGELS.ademWolken(undefined), false, "zonder seizoen geen ademwolkjes");
+});
+
+test("de warme gloed danst alleen waar echt een vuur brandt", () => {
+  assert.strictEqual(REGELS.kampvuurGloed(true), true, "met een vuur is er gloed");
+  assert.strictEqual(REGELS.kampvuurGloed(false), false, "zonder vuur geen gloed");
+  assert.strictEqual(REGELS.kampvuurGloed(undefined), false, "zonder vuur geen gloed");
+});
+
+test("de zes sfeerdetails staan in de wereld, de stap en de tekenlus", () => {
+  for (const veld of ["T.plas =", "T.drijfBladeren =", "T.hutvuur =", "T.adem =", "T.waterDruppels =", "T.hijg ="]) {
+    assert.ok(SPEL.includes(veld), `spel.js hoort ${veld} in maakMissie te zetten`);
+  }
+  assert.ok(SPEL.includes("function sfeerDetailsStap"), "spel.js hoort de details bij te werken");
+  assert.ok(SPEL.includes("sfeerDetailsStap(dt)"), "de details horen elke stap bijgewerkt te worden");
+  for (const fn of ["tekenPlas();", "tekenDrijfBladeren();", "tekenMuggen();", "tekenAdem();",
+    "tekenWaterDruppels();", "tekenVuurGloed();"]) {
+    assert.ok(SPEL.includes(fn), `spel.js hoort ${fn} in de tekenlus te zetten`);
+  }
+  assert.ok(SPEL.includes("function tekenPlas"), "de plas hoort met paden getekend te worden");
+  assert.ok(SPEL.includes("function muggenStart"), "de muggen horen een eigen start te hebben");
+});
+
+test("de voorwaarden van elk detail zijn echt aangesloten op het spel", () => {
+  // Water afschudden hangt aan de regel dat de bui net ophield.
+  assert.ok(/regelsSchudNaRegen\(regen, T\.wasRegen\)/.test(SPEL),
+    "het afschudden hoort aan schudNaRegen te hangen");
+  // Hijgen hangt aan de duur van de vorige missie.
+  assert.ok(/regelsHijgNaMissie\(laatsteMissieGebruikt, laatsteMissieTotaal\)/.test(SPEL),
+    "het hijgen hoort aan hijgNaMissie te hangen");
+  // Muggen hangen aan seizoen en uur, en alleen bij de plas.
+  assert.ok(/regelsMuggenActief\(seizoenHuidig\(\), uurNu\(\), true\)/.test(SPEL),
+    "de muggen horen aan seizoen, uur en de plas te hangen");
+  // Ademwolkjes hangen aan de winter.
+  assert.ok(/regelsAdemWolken\(seizoenHuidig\(\)\)/.test(SPEL),
+    "de ademwolkjes horen aan het seizoen te hangen");
+  // De vuurgloed hangt aan de regel dat er een vuur brandt.
+  assert.ok(/regelsKampvuurGloed\(true\)/.test(SPEL),
+    "de gloed hoort alleen bij een brandend vuur te komen");
+});
+
+test("de nieuwe geluidjes bestaan in de synthesizer (geen bestanden)", () => {
+  const GELUID_BRON = fs.readFileSync(path.join(WORTEL, "geluid.js"), "utf8");
+  for (const fn of ["function waterSchud", "function puf", "function knetter"]) {
+    assert.ok(GELUID_BRON.includes(fn), `geluid.js hoort ${fn} te hebben`);
+  }
+  for (const koppel of ["waterSchud: waterSchud", "puf: puf", "knetter: knetter"]) {
+    assert.ok(GELUID_BRON.includes(koppel), `geluid.js hoort ${koppel} aan te bieden`);
+  }
+  assert.ok(SPEL.includes("GELUID.waterSchud"), "het spel hoort het water-afschudden af te spelen");
+  assert.ok(SPEL.includes("GELUID.puf"), "het spel hoort het hijgen af te spelen");
+  assert.ok(SPEL.includes("GELUID.knetter"), "het spel hoort het vuurgeknetter af te spelen");
+});

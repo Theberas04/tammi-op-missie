@@ -385,6 +385,61 @@
   };
   function schuilZin(dier) { return SCHUIL[dier] || "Ik schuil tot de regen voorbij is."; }
 
+  // ---------------------------------------------------------------- de zes sfeerdetails (v4.7)
+  // Kleine dingen die het bos laten LEVEN: Tammi die het water van zich af schudt
+  // als de bui stopt, die even hijgt na een lange of snelle missie, bladeren die op
+  // het water meedrijven, muggenwolkjes boven de plas, ademwolkjes in de winter en
+  // een warme gloed bij het kampvuur. Hier staan alleen de REGELS (geen opslag en
+  // geen tekenwerk), zodat een gewone proef kan natrekken dat elk detail ALLEEN
+  // verschijnt als de omstandigheden kloppen.
+
+  // 1. Water van zich af schudden: alleen als het net ophield met regenen. Het
+  //    regende de vorige tel en nu niet meer; dan schudt Tammi het water eraf.
+  function schudNaRegen(nuRegen, netRegen) {
+    return !nuRegen && !!netRegen;
+  }
+
+  // 2. Hijgen na een missie: alleen na een missie die lang duurde (bijna de tijd
+  //    vol) of juist heel snel ging (in hoog tempo afgerond). In het rustige midden
+  //    is Tammi niet buiten adem. Het aandeel gebruikte tijd zit tussen 0 en 1.
+  var HIJG_SNEL = 0.40;   // sneller dan dit aandeel: buiten adem
+  var HIJG_LANG = 0.60;   // trager dan dit aandeel: ook buiten adem
+  function hijgNaMissie(gebruikteSeconden, totaalSeconden) {
+    var tot = Number(totaalSeconden);
+    var g = Number(gebruikteSeconden);
+    if (!(tot > 0) || !(g >= 0)) return false;
+    var deel = g / tot;
+    return deel <= HIJG_SNEL || deel >= HIJG_LANG;
+  }
+
+  // 3. Bladeren drijven alleen op het water mee: op de beek en op de plas, nergens
+  //    anders. Zo hoort een drijvend blad altijd bij een wateroppervlak.
+  function drijfOpWater(soort) {
+    return soort === "beek" || soort === "plas";
+  }
+
+  // 4. Muggen dansen alleen in de zomer, 's avonds, en alleen boven de plas zelf.
+  var MUGGEN_AVOND_START = 18;   // vanaf 18 uur
+  var MUGGEN_AVOND_EIND = 23;    // tot en met 23 uur
+  function muggenActief(seizoen, uur, bijPlas) {
+    if (!bijPlas) return false;
+    if (seizoen !== "zomer") return false;
+    var u = Number(uur);
+    if (isNaN(u)) return false;
+    return u >= MUGGEN_AVOND_START && u <= MUGGEN_AVOND_EIND;
+  }
+
+  // 5. Ademwolkjes: alleen in de winter, als het koud is, zie je Tammi's adem.
+  function ademWolken(seizoen) {
+    return seizoen === "winter";
+  }
+
+  // 6. De warme gloed danst alleen waar echt een vuur brandt. Zonder vuur is er
+  //    geen gloed en geen geknetter.
+  function kampvuurGloed(heeftVuur) {
+    return !!heeftVuur;
+  }
+
   var regels = {
     SPECHT_GEHOOR: SPECHT_GEHOOR,
     spechtVolume: spechtVolume,
@@ -418,6 +473,17 @@
     nestGroei: nestGroei,
     dierenSchuilen: dierenSchuilen,
     schuilZin: schuilZin,
+    // de zes sfeerdetails (v4.7)
+    schudNaRegen: schudNaRegen,
+    HIJG_SNEL: HIJG_SNEL,
+    HIJG_LANG: HIJG_LANG,
+    hijgNaMissie: hijgNaMissie,
+    drijfOpWater: drijfOpWater,
+    MUGGEN_AVOND_START: MUGGEN_AVOND_START,
+    MUGGEN_AVOND_EIND: MUGGEN_AVOND_EIND,
+    muggenActief: muggenActief,
+    ademWolken: ademWolken,
+    kampvuurGloed: kampvuurGloed,
     open: open,
     haalOmhoog: haalOmhoog,
     gehaaldInHoofdstuk: gehaaldInHoofdstuk,

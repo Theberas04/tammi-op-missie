@@ -634,10 +634,33 @@
     herinnerCursor: 0,     // welke regel in het gastenboek onder de hand ligt
     oudeEik: null,         // de vaste plek van de oude eik (met de plankjes)
     hut: null,             // de vaste plek van de hut (met het gastenboek)
-    standbeeldPlek: null   // de plek van het standbeeld, als het er staat
+    standbeeldPlek: null,  // de plek van het standbeeld, als het er staat
+    // --- de zes sfeerdetails (v4.7) ---
+    wasRegen: false,       // regende het in de vorige tel? (om het afschudden te merken)
+    buiVoorbij: false,     // is de bui van deze missie inmiddels opgehouden?
+    buiDuur: 0,            // na hoeveel seconden houdt de bui op (0 = blijft regenen)
+    schudWater: 0,         // seconden dat Tammi het water van zich af schudt
+    waterDruppels: [],     // de druppels die bij het afschudden wegvliegen
+    hijg: 0,               // seconden dat Tammi nog staat te hijgen
+    hijgTikker: 0,         // wachttijd tot het volgende puffende hijgje
+    plas: null,            // de plas in het bos { x, y, r }
+    drijfBladeren: [],     // bladeren die op de beek en de plas meedrijven
+    muggen: [],            // de muggenwolkjes boven de plas
+    mugLeven: 0,           // hoe lang de muggenwolkjes nog dansen
+    mugTikker: 0,          // wachttijd tot een nieuw wolkje boven de plas
+    adem: [],              // de ademwolkjes die bij elke stap uit het bekje komen
+    hutvuur: null,         // het kleine vuurtje bij de hut
+    vuurKnetterTijd: 0,    // wachttijd tot het volgende geknetter van een vuur
+    uurOverride: null      // voor de proef/screenshots: doe alsof het dit uur is
   };
 
   var toetsen = {};
+  // Onthouden hoe lang de vorige missie duurde, zodat Tammi aan het begin van de
+  // volgende missie weet of ze even moet hijgen (na een lange of snelle missie).
+  var laatsteMissieGebruikt = -1;
+  var laatsteMissieTotaal = 0;
+  var HIJG_DUUR = 3.4;         // seconden dat Tammi staat te hijgen
+  var SCHUD_DUUR = 0.9;        // seconden dat Tammi het water van zich af schudt
   // Een missie die nog bezig was (door de schil bewaard), zodat je verder kunt.
   if (VOORTGANG && VOORTGANG.bezig) T.bewaard = VOORTGANG.bezig();
   // Met de pijltjes schuif je in het menu van tegel naar tegel.
@@ -1421,6 +1444,10 @@
     T.standbeeldPlek = null;
     T.lagen.push({ y: T.oudeEik.y + 3, oudeEik: T.oudeEik });
     T.lagen.push({ y: T.hut.y + 3, hut: T.hut });
+    // Het kleine vuurtje bij de hut (v4.7): een warme gloed danst eromheen en het
+    // knettert zachtjes. De hut heeft altijd een vuurtje bij de deur.
+    T.hutvuur = { x: Math.max(40, T.hut.x - 48), y: T.hut.y + 12 };
+    T.lagen.push({ y: T.hutvuur.y, kampvuur: T.hutvuur });
     if (window.TammiExtra && window.TammiExtra.standbeeld && window.TammiExtra.standbeeld()) {
       T.standbeeldPlek = standbeeldPlek();
       T.lagen.push({ y: T.standbeeldPlek.y + 3, standbeeld: T.standbeeldPlek });
@@ -1455,6 +1482,57 @@
       T.mosStenen.push(mosSteen);
       T.lagen.push({ y: mosPlekken[mos_i].y, mossteen: mosSteen });
     }
+
+    // --- v4.7: de zes sfeerdetails ---
+    // De plas van het bos. Hij ligt in een open hoek en heeft een eigen wateroppervlak
+    // waar bladeren op meedrijven en in de zomer 's avonds muggenwolkjes boven dansen.
+    var plasR = Math.max(40, Math.min(92, Math.min(m.b, m.h) * 0.11));
+    var plasX = Math.max(plasR + 24, Math.min(m.b - plasR - 24, m.b * 0.30));
+    var plasY = Math.max(plasR + 24, Math.min(m.h - plasR - 24, m.h * 0.82));
+    T.plas = { x: plasX, y: plasY, r: plasR };
+
+    // Bladeren die op het water meedrijven: een paar op de beek, een paar op de plas.
+    // Ze bewegen mee met de stroming en draaien langzaam rond. Alleen op water dus.
+    T.drijfBladeren = [];
+    var rdb = rnd(1000 + i * 787);
+    var aantalDB = 12;
+    for (var dbi = 0; dbi < aantalDB; dbi++) {
+      var dbSoort = (dbi % 2 === 0) ? "plas" : "beek";
+      if (!regelsDrijfOpWater(dbSoort)) dbSoort = "beek";
+      T.drijfBladeren.push({
+        soort: dbSoort,
+        t: rdb(),
+        hoek: tussen(rdb, 0, 6.28),
+        rothaast: tussen(rdb, 0.25, 0.7) * (rdb() < 0.5 ? -1 : 1),
+        maat: tussen(rdb, 4.6, 7.2),
+        kleur: kies(rdb, ["#8a5a24", "#a8642a", "#7a4a1e", "#c98a3a"]),
+        plasHoek: tussen(rdb, 0, 6.28),
+        plasAf: tussen(rdb, 0.18, 0.86)
+      });
+    }
+
+    // Muggen boven de plas: alleen in de zomer, 's avonds, en alleen bij de plas.
+    T.muggen = []; T.mugLeven = 0; T.mugTikker = 0;
+    muggenStart();
+
+    // De ademwolkjes en het water afschudden beginnen schoon. Regent het, dan houdt
+    // de bui na een tijdje op: daarna schudt Tammi het water van zich af.
+    T.adem = [];
+    T.waterDruppels = [];
+    T.schudWater = 0;
+    T.buiVoorbij = false;
+    T.buiDuur = 0;
+    if (regentNu()) {
+      var rbu = rnd(1000 + i * 653);
+      T.buiDuur = tussen(rbu, 32, 78);
+    }
+    T.wasRegen = regentNu();
+    T.vuurKnetterTijd = 0;
+
+    // Hijgen: had de vorige missie veel van de tijd gekost (of ging hij juist heel
+    // snel), dan staat Tammi aan het begin even buiten adem te hijgen.
+    T.hijg = regelsHijgNaMissie(laatsteMissieGebruikt, laatsteMissieTotaal) ? HIJG_DUUR : 0;
+    T.hijgTikker = 0;
 
     // Heksenkring: een kring paddenstoelen in het mos. Alleen op mos, en in het najaar
     // vaker dan in de andere seizoenen.
@@ -1728,9 +1806,13 @@
     var kijk = t.kijk || 1;
     var loop = t.loop;
     var wip = (t.vaart > 6 ? Math.sin(loop * 1.5) * 1.8 : 0);
+    // Het water afschudden (v4.7): een korte, snelle schudbeweging van het lijf.
+    var schudx = T.schudWater > 0 ? Math.sin(T.schudWater * 46) * 3.2 : 0;
+    // Hijgen (v4.7): de flanken gaan zichtbaar op en neer.
+    var hijgBob = T.hijg > 0 ? Math.sin(loop * 6) * 1.7 : 0;
 
     s.save();
-    s.translate(t.x, t.y + wip);
+    s.translate(t.x + schudx, t.y + wip + hijgBob);
     // Schaduw
     s.fillStyle = "rgba(25,45,15,0.26)";
     s.beginPath(); s.ellipse(0, 1, 28, 8, 0, 0, 7); s.fill();
@@ -1816,6 +1898,16 @@
         var f = (loop * 0.6 + w * 0.33) % 1;
         s.globalAlpha = (1 - f) * 0.6;
         stip(nx + kijk * f * 16 + (w - 1) * 4, ny - f * 7, 2.2 + f * 3, "#eaf4ff");
+        s.globalAlpha = 1;
+      }
+    }
+    // hijgen (v4.7): puffende ademwolkjes vlak voor het bekje
+    if (T.hijg > 0) {
+      var hx = t.x + kijk * 30, hy = t.y - 58;
+      for (var hp = 0; hp < 3; hp++) {
+        var fh = (loop * 0.9 + hp * 0.33) % 1;
+        s.globalAlpha = (1 - fh) * 0.85;
+        stip(hx + kijk * fh * 24, hy - fh * 12, 3.5 + fh * 5, "#f4faff");
         s.globalAlpha = 1;
       }
     }
@@ -2036,6 +2128,148 @@
       s.stroke();
     }
     s.restore();
+  }
+
+  // ---------------------------------------------------------------- de zes sfeerdetails (v4.7)
+  // De plas van het bos: een wateroppervlak met riet en rimpelingen. Bladeren drijven
+  // erop mee en in de zomer 's avonds dansen er muggenwolkjes boven.
+  function tekenPlas() {
+    if (!T.plas) return;
+    var p = T.plas;
+    s.save();
+    s.translate(p.x, p.y);
+    // oevers: een iets lichtere rand aarde rond het water
+    s.fillStyle = "rgba(122,150,80,0.5)";
+    s.beginPath(); s.ellipse(0, 3, p.r + 8, (p.r + 8) * 0.56, 0, 0, 7); s.fill();
+    // het water zelf
+    s.fillStyle = "#3f7fa6";
+    s.beginPath(); s.ellipse(0, 0, p.r, p.r * 0.56, 0, 0, 7); s.fill();
+    s.fillStyle = "#5aa6cc";
+    s.beginPath(); s.ellipse(0, 0, p.r * 0.86, p.r * 0.46, 0, 0, 7); s.fill();
+    // rimpelingen die langzaam bewegen
+    s.strokeStyle = "rgba(214,238,250,0.6)"; s.lineWidth = 1.6;
+    for (var w = 0; w < 3; w++) {
+      var fase = Math.sin(T.tammi.loop * 0.6 + w * 1.7);
+      var rr = p.r * (0.30 + w * 0.22);
+      s.beginPath();
+      s.ellipse(0, w * 3 - 2, rr, rr * 0.5, 0, 0, 7);
+      s.globalAlpha = 0.4 + 0.3 * fase;
+      s.stroke();
+    }
+    s.globalAlpha = 1;
+    // riet aan de rand
+    for (var r2 = 0; r2 < 6; r2++) {
+      var ra = -0.6 + r2 * 0.32;
+      var rx = Math.cos(ra) * p.r * 0.92, ry = Math.sin(ra) * p.r * 0.5;
+      s.strokeStyle = "#6f8a3a"; s.lineWidth = 2;
+      s.beginPath(); s.moveTo(rx, ry); s.lineTo(rx + Math.sin(T.tammi.loop + r2) * 2, ry - 16); s.stroke();
+    }
+    s.restore();
+  }
+
+  // Een punt op een pad (de loop van de beek) op een aandeel t tussen 0 en 1.
+  function puntOpPad(pad, t) {
+    if (!pad || pad.length < 2) return { x: 0, y: 0 };
+    var n = pad.length - 1;
+    var f = Math.max(0, Math.min(1, t)) * n;
+    var i = Math.floor(f);
+    if (i >= n) i = n - 1;
+    var l = f - i;
+    return { x: pad[i].x + (pad[i + 1].x - pad[i].x) * l,
+             y: pad[i].y + (pad[i + 1].y - pad[i].y) * l };
+  }
+  // De positie van een drijvend blad op dit moment.
+  function drijfBladPos(bl) {
+    if (bl.soort === "beek" && T.beek) {
+      var nat = T.beek.nieuw ? T.beek.nieuwPad : T.beek.oud;
+      return puntOpPad(nat, bl.t);
+    }
+    if (T.plas) {
+      return { x: T.plas.x + Math.cos(bl.plasHoek) * T.plas.r * bl.plasAf,
+               y: T.plas.y + Math.sin(bl.plasHoek) * T.plas.r * bl.plasAf * 0.52 };
+    }
+    return { x: 0, y: 0 };
+  }
+  // Bladeren die op het water meedrijven: ze bewegen mee en draaien langzaam rond.
+  function tekenDrijfBladeren() {
+    for (var i = 0; i < T.drijfBladeren.length; i++) {
+      var bl = T.drijfBladeren[i];
+      var pos = drijfBladPos(bl);
+      s.save(); s.translate(pos.x, pos.y); s.rotate(bl.hoek);
+      // een klein beetje schaduw/golfje onder het blad op het water
+      s.fillStyle = "rgba(30,70,90,0.28)";
+      s.beginPath(); s.ellipse(1, 1.5, bl.maat * 1.1, bl.maat * 0.6, 0, 0, 7); s.fill();
+      s.fillStyle = bl.kleur;
+      s.beginPath(); s.ellipse(0, 0, bl.maat, bl.maat * 0.62, 0, 0, 7); s.fill();
+      s.strokeStyle = "rgba(240,246,220,0.5)"; s.lineWidth = 0.9;
+      s.beginPath(); s.ellipse(0, 0, bl.maat, bl.maat * 0.62, 0, 0, 7); s.stroke();
+      s.strokeStyle = "rgba(90,60,30,0.7)"; s.lineWidth = 0.7;
+      s.beginPath(); s.moveTo(-bl.maat, 0); s.lineTo(bl.maat, 0); s.stroke();
+      s.restore();
+    }
+  }
+  // Muggenwolkjes boven de plas: kleine donkere puntjes die om hun wolkje dansen.
+  function tekenMuggen() {
+    if (!T.muggen.length) return;
+    s.save();
+    for (var i = 0; i < T.muggen.length; i++) {
+      var mg = T.muggen[i];
+      // een fijne waas als wolkje
+      s.fillStyle = "rgba(60,60,50,0.10)";
+      s.beginPath(); s.arc(mg.cx, mg.cy, 16, 0, 7); s.fill();
+      s.fillStyle = "rgba(30,28,24,0.75)";
+      s.beginPath(); s.arc(mg.x, mg.y, mg.maat, 0, 7); s.fill();
+    }
+    s.restore();
+  }
+  // De warme gloed die om een brandend vuur danst, over de grond en de struiken.
+  function tekenVuurGloed() {
+    var vuurtjes = [];
+    if (T.kampvuur) vuurtjes.push(T.kampvuur);
+    if (T.hutvuur) vuurtjes.push(T.hutvuur);
+    if (!vuurtjes.length || !regelsKampvuurGloed(true)) return;
+    s.save();
+    s.globalCompositeOperation = "lighter";
+    for (var i = 0; i < vuurtjes.length; i++) {
+      var v = vuurtjes[i];
+      var flikker = 0.82 + Math.sin(T.tammi.loop * 7 + i) * 0.18;
+      var str = 175 * flikker;
+      var gl = s.createRadialGradient(v.x, v.y - 6, 3, v.x, v.y - 6, str);
+      gl.addColorStop(0, "rgba(255,180,80," + (0.50 * flikker).toFixed(3) + ")");
+      gl.addColorStop(0.5, "rgba(255,140,60," + (0.22 * flikker).toFixed(3) + ")");
+      gl.addColorStop(1, "rgba(255,120,40,0)");
+      s.fillStyle = gl;
+      s.beginPath(); s.arc(v.x, v.y - 6, str, 0, 7); s.fill();
+      // kleine vonkjes die van het vuur opstijgen
+      for (var s2 = 0; s2 < 4; s2++) {
+        var fv = ((T.tammi.loop * 0.5 + s2 * 0.27) % 1);
+        var vx = v.x + Math.sin(T.tammi.loop * 3 + s2 * 2) * 6;
+        var vy = v.y - 10 - fv * 40;
+        s.fillStyle = "rgba(255,196,90," + (0.55 * (1 - fv)).toFixed(3) + ")";
+        s.beginPath(); s.arc(vx, vy, 1.4, 0, 7); s.fill();
+      }
+    }
+    s.restore();
+  }
+  // De uitademwolkjes in de winter (komen bij elke stap uit Tammi's bekje).
+  function tekenAdem() {
+    for (var i = 0; i < T.adem.length; i++) {
+      var p = T.adem[i];
+      s.globalAlpha = Math.max(0, Math.min(0.6, p.leven * 0.6));
+      s.fillStyle = "#f4f8ff";
+      s.beginPath(); s.arc(p.x, p.y, p.maat, 0, 7); s.fill();
+      s.globalAlpha = 1;
+    }
+  }
+  // De waterdruppels die bij het afschudden wegvliegen.
+  function tekenWaterDruppels() {
+    for (var i = 0; i < T.waterDruppels.length; i++) {
+      var dr = T.waterDruppels[i];
+      s.globalAlpha = Math.max(0, dr.leven);
+      s.fillStyle = "#dff2ff";
+      s.beginPath(); s.arc(dr.x, dr.y, dr.r, 0, 7); s.fill();
+      s.globalAlpha = 1;
+    }
   }
 
   // De heksenkring: een kring paddenstoelen met daaronder het mycelium als een fijne
@@ -2370,14 +2604,45 @@
   }
   function regelsSchuilZin(dier) { return (REGELS && REGELS.schuilZin) ? REGELS.schuilZin(dier) : "Ik schuil even tot de regen voorbij is."; }
   function heksenkringUitleg() { return (REGELS && REGELS.HEKSENKRING_UITLEG) ? REGELS.HEKSENKRING_UITLEG : "Een kring paddenstoelen in het mos."; }
+  // --- v4.7: de zes sfeerdetails ---
+  function regelsSchudNaRegen(nuRegen, netRegen) {
+    return (REGELS && REGELS.schudNaRegen) ? REGELS.schudNaRegen(nuRegen, netRegen) : (!nuRegen && !!netRegen);
+  }
+  function regelsHijgNaMissie(gebruikt, totaal) {
+    return (REGELS && REGELS.hijgNaMissie) ? REGELS.hijgNaMissie(gebruikt, totaal) : false;
+  }
+  function regelsDrijfOpWater(soort) {
+    return (REGELS && REGELS.drijfOpWater) ? REGELS.drijfOpWater(soort) : (soort === "beek" || soort === "plas");
+  }
+  function regelsMuggenActief(seizoen, uur, bijPlas) {
+    return (REGELS && REGELS.muggenActief) ? REGELS.muggenActief(seizoen, uur, bijPlas) : false;
+  }
+  function regelsAdemWolken(seizoen) {
+    return (REGELS && REGELS.ademWolken) ? REGELS.ademWolken(seizoen) : (seizoen === "winter");
+  }
+  function regelsKampvuurGloed(heeftVuur) {
+    return (REGELS && REGELS.kampvuurGloed) ? REGELS.kampvuurGloed(heeftVuur) : !!heeftVuur;
+  }
+  // Het seizoen van nu (via extra.js), en het uur van de dag (of een nagebootst uur
+  // voor de proef en de schermafbeeldingen).
+  function seizoenHuidig() {
+    return (window.TammiExtra && window.TammiExtra.seizoenNu) ? window.TammiExtra.seizoenNu() : "zomer";
+  }
+  function uurNu() {
+    if (typeof T.uurOverride === "number") return T.uurOverride;
+    return new Date().getHours();
+  }
   // Het weer van een dag geleden (0 = vandaag, -1 = gisteren). Nodig om te weten of
   // het net geregend heeft, zodat de beek zijn loop kan kiezen.
   function dagWeerVoor(offset) {
     if (!REGELS || !REGELS.dagNummer || !REGELS.dagWeer) return "droog";
     return REGELS.dagWeer(REGELS.dagNummer(Date.now()) + (offset | 0));
   }
-  // Regent het nu? Het weer van vandaag of het thema van dit hoofdstuk.
+  // Regent het nu? Het weer van vandaag of het thema van dit hoofdstuk. In de loop
+  // van een missie kan een bui ophouden (T.buiVoorbij): dan is het droog en schudt
+  // Tammi het water van zich af.
   function regentNu() {
+    if (T.buiVoorbij) return false;
     if (T.dagWeer === "regen") return true;
     var th = themaNu();
     return !!(th && th.weer === "regen");
@@ -2455,6 +2720,117 @@
         T.beekKabbelTijd = 1.6;
         if (GELUID && GELUID.beekKabbel) GELUID.beekKabbel(T.beek.nieuw);
       }
+    }
+  }
+
+  // Muggenwolkjes boven de plas starten: alleen in de zomer, 's avonds, bij de plas.
+  function muggenStart() {
+    T.muggen = [];
+    if (!T.plas) return;
+    if (!regelsMuggenActief(seizoenHuidig(), uurNu(), true)) return;
+    var aantal = 14 + Math.floor(Math.random() * 8);
+    for (var i = 0; i < aantal; i++) {
+      var cx = T.plas.x + tussen(Math.random, -22, 22);
+      var cy = T.plas.y - tussen(Math.random, 6, 34);
+      T.muggen.push({
+        cx: cx, cy: cy, x: cx, y: cy,
+        bx: tussen(Math.random, 8, 36), by: tussen(Math.random, 5, 18),
+        fase: tussen(Math.random, 0, 6.28), maat: tussen(Math.random, 0.7, 1.4)
+      });
+    }
+    T.mugLeven = tussen(Math.random, 18, 30);
+    T.mugTikker = tussen(Math.random, 6, 16);
+  }
+
+  // De zes sfeerdetails bijwerken (v4.7): water afschudden na de regen, hijgen na een
+  // zware missie, de drijvende bladeren, de muggen, de ademwolkjes en het geknetter
+  // van het vuur. Dit raakt de missie zelf niet aan.
+  function sfeerDetailsStap(dt) {
+    var t = T.tammi;
+    // De bui houdt na een tijdje op; daarna schudt Tammi het water van zich af.
+    if (!T.buiVoorbij && T.buiDuur > 0) {
+      var mm = MISSIES[T.mi];
+      if (mm && (mm.tijd - T.tijd) >= T.buiDuur) T.buiVoorbij = true;
+    }
+    // 1. water afschudden als het net ophield met regenen
+    var regen = regentNu();
+    if (regelsSchudNaRegen(regen, T.wasRegen)) {
+      T.schudWater = SCHUD_DUUR;
+      for (var d = 0; d < 18; d++) {
+        var a = d / 18 * Math.PI * 2;
+        T.waterDruppels.push({
+          x: t.x + Math.cos(a) * 8, y: t.y - 44 + Math.sin(a) * 10,
+          vx: Math.cos(a) * tussen(Math.random, 60, 140),
+          vy: Math.sin(a) * tussen(Math.random, 50, 110) - 40,
+          r: tussen(Math.random, 2.2, 3.4), leven: 1
+        });
+      }
+      if (GELUID && GELUID.waterSchud) GELUID.waterSchud();
+    }
+    T.wasRegen = regen;
+    if (T.schudWater > 0) T.schudWater = Math.max(0, T.schudWater - dt);
+
+    // 2. hijgen na een lange of snelle missie
+    if (T.hijg > 0) {
+      T.hijg = Math.max(0, T.hijg - dt);
+      T.hijgTikker = Math.max(0, T.hijgTikker - dt);
+      if (T.hijgTikker <= 0) {
+        T.hijgTikker = 0.7;
+        if (GELUID && GELUID.puf) GELUID.puf();
+      }
+    }
+
+    // 3. de drijvende bladeren bewegen mee met het water en draaien langzaam rond
+    for (var b = 0; b < T.drijfBladeren.length; b++) {
+      var bl = T.drijfBladeren[b];
+      bl.hoek += bl.rothaast * dt;
+      if (bl.soort === "beek") {
+        bl.t += dt * 0.012;
+        if (bl.t > 1) bl.t -= 1;
+      } else {
+        bl.plasHoek += dt * 0.05 * (bl.rothaast < 0 ? -1 : 1);
+      }
+    }
+
+    // 4. muggen: ze dansen een tijdje en verdwijnen dan; later komen ze terug
+    if (T.muggen.length > 0) {
+      T.mugLeven = Math.max(0, T.mugLeven - dt);
+      if (T.mugLeven <= 0) T.muggen = [];
+    } else {
+      T.mugTikker = Math.max(0, (T.mugTikker || 0) - dt);
+      if (T.mugTikker <= 0) muggenStart();
+    }
+    for (var m = 0; m < T.muggen.length; m++) {
+      var mg = T.muggen[m];
+      mg.fase += dt * 3.5;
+      mg.x = mg.cx + Math.cos(mg.fase) * mg.bx;
+      mg.y = mg.cy + Math.sin(mg.fase * 1.7) * mg.by;
+    }
+
+    // 5. ademwolkjes en waterdruppels vervagen
+    for (var a2 = T.adem.length - 1; a2 >= 0; a2--) {
+      var p = T.adem[a2];
+      p.x += p.vx * dt; p.y += p.vy * dt;
+      p.leven -= dt * 0.9; p.maat += dt * 12;
+      if (p.leven <= 0) T.adem.splice(a2, 1);
+    }
+    for (var w = T.waterDruppels.length - 1; w >= 0; w--) {
+      var dr = T.waterDruppels[w];
+      dr.x += dr.vx * dt; dr.y += dr.vy * dt; dr.vy += 160 * dt;
+      dr.leven -= dt * 0.8;
+      if (dr.leven <= 0) T.waterDruppels.splice(w, 1);
+    }
+
+    // 6. het geknetter van een vuur als Tammi er in de buurt is
+    var vuurDichtbij = false;
+    var vuurtjes = [T.kampvuur, T.hutvuur];
+    for (var v = 0; v < vuurtjes.length; v++) {
+      if (vuurtjes[v] && afstand(t.x, t.y, vuurtjes[v].x, vuurtjes[v].y) < 240) { vuurDichtbij = true; break; }
+    }
+    T.vuurKnetterTijd = Math.max(0, (T.vuurKnetterTijd || 0) - dt);
+    if (vuurDichtbij && T.vuurKnetterTijd <= 0 && bosgeluidAan() && regelsKampvuurGloed(true)) {
+      T.vuurKnetterTijd = tussen(Math.random, 0.9, 2.0);
+      if (GELUID && GELUID.knetter) GELUID.knetter();
     }
   }
 
@@ -3338,6 +3714,9 @@
     if (T.bodem) s.drawImage(T.bodem, 0, 0);
     // De beek ligt op de bodem, onder al het andere (met zijn drooggevallen oude bedding).
     tekenBeek();
+    // De plas met de bladeren die erop meedrijven (v4.7).
+    tekenPlas();
+    tekenDrijfBladeren();
     // Tammi's pootafdrukken liggen op de bodem, onder al het andere.
     if (T.voetsporen && T.voetsporen.length) tekenVoetsporen();
     // Je oude voetstappen van een vorige keer liggen er ook, maar bleek.
@@ -3530,6 +3909,13 @@
 
     // natuur: bladeren, pluisjes, kevers en de vogel
     tekenNatuur();
+
+    // de zes sfeerdetails (v4.7): de warme gloed bij het vuur, de muggen boven de
+    // plas, de ademwolkjes en de waterdruppels van het afschudden.
+    tekenVuurGloed();
+    tekenMuggen();
+    tekenAdem();
+    tekenWaterDruppels();
 
     // vonken bij een vondst
     for (var vk = 0; vk < T.vonken.length; vk++) {
@@ -8572,6 +8958,14 @@
         if (GELUID && GELUID.stap) GELUID.stap(og);
         T.voetsporen.push({ x: t.x, y: t.y + 6, hoek: t.hoek, leven: 1, kleur: ondergrondKleur(og) });
         if (T.voetsporen.length > 44) T.voetsporen.shift();
+        // In de winter zie je bij elke stap een klein ademwolkje uit Tammi's bekje.
+        if (regelsAdemWolken(seizoenHuidig())) {
+          var aRicht = t.kijk || 1;
+          T.adem.push({ x: t.x + aRicht * 20, y: t.y - 54,
+            vx: aRicht * tussen(Math.random, 6, 16), vy: tussen(Math.random, -18, -8),
+            leven: 1, maat: tussen(Math.random, 2.6, 4) });
+          if (T.adem.length > 60) T.adem.shift();
+        }
       }
       // Je gelopen route onthouden (een handvol punten). Speel je deze missie later
       // opnieuw, dan zie je je eigen voetstappen van de vorige keer terug.
@@ -8860,6 +9254,9 @@
     dierenStap(dt);
     // De vijf natuurverschijnselen (v4.6).
     natuurVerschijnselenStap(dt);
+    // De zes sfeerdetails (v4.7): afschudden, hijgen, drijfbladeren, muggen,
+    // ademwolkjes en het vuurgeknetter.
+    sfeerDetailsStap(dt);
 
     // Natuur: bladeren dwarrelen, pluisjes zweven, kevers schieten weg, vogel vliegt.
     for (var bli = 0; bli < T.bladeren.length; bli++) {
@@ -9938,6 +10335,14 @@
     }
   }
   function eindeMissie() {
+    // Onthoud hoe lang deze missie duurde (v4.7): een lange of juist heel snelle
+    // missie laat Tammi even buiten adem hijgen aan het begin van de volgende.
+    var mh = MISSIES[T.mi];
+    if (mh && mh.tijd > 0) {
+      laatsteMissieGebruikt = Math.max(0, mh.tijd - T.tijd);
+      laatsteMissieTotaal = mh.tijd;
+      T.hijg = regelsHijgNaMissie(laatsteMissieGebruikt, laatsteMissieTotaal) ? HIJG_DUUR : 0;
+    }
     if (GELUID && GELUID.stopMelodie) GELUID.stopMelodie();
     if (GELUID && GELUID.stopBosgeluid) GELUID.stopBosgeluid();
     if (GELUID && GELUID.stopBaasMuziek) GELUID.stopBaasMuziek();
@@ -10091,6 +10496,16 @@
     // De schil meldt hiermee dat de missie zojuist bewaard is (auto-opslaanstand).
     bewaard: function () { T.bewaardKort = 2.2; return true; },
     zet: function (n) { T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0)); },
+    // De zes sfeerdetails (v4.7): de proef kan de stap aandrijven en de omstandigheden
+    // natrekken (plas, drijvende bladeren, muggen, adem en het afschudden).
+    detailStap: function (dt) { sfeerDetailsStap(typeof dt === "number" ? dt : 0.1); return true; },
+    muggenStart: function () { muggenStart(); return T.muggen.length; },
+    muggenActief: function (seizoen, uur) { return regelsMuggenActief(seizoen, uur, true); },
+    hijg: function () { return T.hijg; },
+    schud: function () { return T.schudWater; },
+    plas: function () { return T.plas; },
+    drijfBladeren: function () { return T.drijfBladeren; },
+    adem: function () { return T.adem; },
     start: function (n) {
       if (typeof n === "number") T.gekozen = Math.max(0, Math.min(MISSIES.length - 1, n | 0));
       begin();
