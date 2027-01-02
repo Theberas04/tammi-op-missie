@@ -22,6 +22,7 @@ const HOOGTE = {
   "varen": 46, "paddestoel": 30, "bosje": 40, "bloem": 26,
   "tammi-loop": 82, "tammi-snuffel": 82, "tammi-front": 220, mayra: 78, bodem: 0,
   "schat-bot": 40, "schat-bal": 40, "schat-speelgoed": 40,
+  "tammi-verjaardag-loop": 82, "tammi-verjaardag-snuffel": 82, "tammi-verjaardag-front": 82,
 };
 
 function leesMissies() {
@@ -142,7 +143,7 @@ test("de pagina laadt de onderdelen in de juiste volgorde", () => {
 test("de beeldbundel is compleet", () => {
   const namen = SPEL.slice(SPEL.indexOf("var BEELDNAMEN"), SPEL.indexOf("];", SPEL.indexOf("var BEELDNAMEN")));
   const gevraagd = [...namen.matchAll(/"([a-z0-9-]+)"/g)].map((m) => m[1]);
-  assert.strictEqual(gevraagd.length, 16, "het spel hoort zestien beelden te vragen");
+  assert.strictEqual(gevraagd.length, 19, "het spel hoort negentien beelden te vragen (16 basis + 3 verjaardag)");
   for (const naam of gevraagd) {
     assert.ok(BEELDEN.includes(`"${naam}":`), `beelden.js mist ${naam}`);
     assert.ok(Object.prototype.hasOwnProperty.call(HOOGTE, naam), `onbekende beeldnaam in de proef: ${naam}`);
@@ -485,6 +486,7 @@ test("de kast heeft vachten en spullen met eerlijke prijzen", () => {
   assert.strictEqual(new Set(namen).size, namen.length, "vachten horen een eigen naam te hebben");
   for (const v of WINKEL.VACHTEN) {
     if (v.prijs === 0) continue;
+    if (v.sprites) continue;  // eigen-sprite-vachten (verjaardag) hoeven geen tint te hebben
     assert.ok(/^\d+,\d+,\d+$/.test(v.kleur), `vacht ${v.naam} heeft geen geldige kleur`);
     assert.ok(v.sterkte > 0 && v.sterkte <= 0.7, `vacht ${v.naam}: sterkte ${v.sterkte} valt buiten de band`);
   }

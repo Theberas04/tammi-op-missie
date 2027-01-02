@@ -26,11 +26,17 @@ MIN_DOORZICHTIG = 2  # procent van het beeld dat leeg hoort te zijn
 # eigen rand horen paarse pixels te staan. Voor de rest hoort het aantal nul te zijn.
 UITZONDERING = {
     "schat-speelgoed": "deze schat is zelf paars",
+    # De verjaardagsvacht heeft een roze-geel feesthoedje en confetti:
+    # die kleuren horen erbij en mogen als 'paars' worden geteld.
+    "tammi-verjaardag-loop": "confetti en feesthoedje bevatten roze",
+    "tammi-verjaardag-snuffel": "confetti en feesthoedje bevatten roze",
+    "tammi-verjaardag-front": "confetti en feesthoedje bevatten roze",
 }
 VERWACHT = {
     "bloem", "bodem", "boom-den", "boom-loof", "bosje", "mayra", "paddestoel", "rots",
     "schat-bal", "schat-bot", "schat-speelgoed", "strunk", "tammi-front", "tammi-loop",
     "tammi-snuffel", "varen",
+    "tammi-verjaardag-loop", "tammi-verjaardag-snuffel", "tammi-verjaardag-front",
 }
 
 

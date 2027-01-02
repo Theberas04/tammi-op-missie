@@ -56,11 +56,14 @@
     "tammi-loop", "tammi-snuffel", "tammi-front", "mayra",
     "boom-loof", "boom-den", "strunk", "rots", "varen", "paddestoel", "bosje", "bloem",
     "schat-bot", "schat-bal", "schat-speelgoed", "bodem",
+    "tammi-verjaardag-loop", "tammi-verjaardag-snuffel", "tammi-verjaardag-front",
   ];
   // hoe hoog elk beeld in de wereld hoort te zijn
   var HOOGTE = {
     "boom-loof": 232, "boom-den": 252, "strunk": 64, "rots": 52,
     "varen": 46, "paddestoel": 30, "bosje": 40, "bloem": 26,
+    // De verjaardagsvacht gebruikt dezelfde wereld-hoogte als de gewone Tammi.
+    "tammi-verjaardag-loop": 82, "tammi-verjaardag-snuffel": 82, "tammi-verjaardag-front": 82,
   };
   var beeldMap = (function () {
     // Gebruik window.location zodat dit altijd klopt, ook via Cloudflare of
@@ -389,12 +392,19 @@
 
   var vachtCache = {};
   // Een vacht is een gekleurde laag over het bont van Tammi. We maken die laag één
-  // keer per vacht en per beeld, en bewaren hem.
+  // keer per vacht en per beeld, en bewaren hem. Vachten met eigen sprites (zoals de
+  // verjaardagsvacht) gebruiken een apart beeld in plaats van een kleuroverlay.
   function vachtBeeld(sleutel, naam) {
     var welke = naam || vachtNaam();
+    var vacht = WINKEL ? WINKEL.vindVacht(welke) : null;
+    // Eigen sprites: de verjaardag-vacht heeft een ander beeld per stand.
+    if (vacht && vacht.sprites) {
+      var eigenSleutel = vacht.sprites[sleutel === "tammi-snuffel" ? "snuffel"
+                        : sleutel === "tammi-front" ? "front" : "loop"];
+      if (eigenSleutel && BEELDEN[eigenSleutel]) return BEELDEN[eigenSleutel];
+    }
     var bron = BEELDEN[sleutel];
     if (!WINKEL || !bron) return bron;
-    var vacht = WINKEL.vindVacht(welke);
     if (!vacht || !vacht.sterkte) return bron;
     var id = welke + "|" + sleutel;
     if (vachtCache[id]) return vachtCache[id];

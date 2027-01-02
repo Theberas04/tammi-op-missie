@@ -398,6 +398,7 @@
     { code: "TAMMI-STER",    soort: "vacht",   waarde: "sterrenvacht", tekst: "Sterrenvacht verdiend!" },
     { code: "TAMMI-2025",    soort: "munten",  waarde: 2025, tekst: "+2025 munten! Gelukkig nieuwjaar!" },
     { code: "TAMMI-FAMILIE", soort: "alles",   tekst: "Alles ontgrendeld voor de familie!" },
+    { code: "TAMMI-JARIG",   soort: "verjaardag", tekst: "Gefeliciteerd! De verjaardagsvacht is van jou." },
   ];
 
   function vindCode(ingevoerd) {
@@ -470,6 +471,17 @@
       }
       schrijf(S_SPULLEN, JSON.stringify(voorraad));
       berichten.push(n + "x elk spul");
+    }
+    // Verjaardagsvacht: 200 munten + de speciale vacht met het feesthoedje.
+    if (gevonden.soort === "verjaardag") {
+      munten += 200;
+      bewaarMunten();
+      berichten.push("+200 munten");
+      if (vachten.indexOf("verjaardag") < 0) {
+        vachten.push("verjaardag");
+        schrijf(S_VACHTEN, JSON.stringify(vachten));
+        berichten.push("verjaardagsvacht met feesthoedje");
+      }
     }
     if (eenmalig) markeerCodeGebruikt(gevonden.code);
     verversMedailles();

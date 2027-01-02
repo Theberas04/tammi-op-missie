@@ -17,7 +17,12 @@
     { naam: "schaduw", titel: "Schaduw", prijs: 200, kleur: "70,80,92", sterkte: 0.45 },
     { naam: "bos", titel: "Bosgroen", prijs: 320, kleur: "108,190,110", sterkte: 0.40 },
     { naam: "zonsondergang", titel: "Zonsondergang", prijs: 500, kleur: "255,142,92", sterkte: 0.42 },
-    { naam: "sterrenvacht", titel: "Sterrenvacht", prijs: -1, kleur: "150,205,255", sterkte: 0.62 }
+    { naam: "sterrenvacht", titel: "Sterrenvacht", prijs: -1, kleur: "150,205,255", sterkte: 0.62 },
+    // De verjaardagsvacht heeft eigen sprites (met het feesthoedje) en is niet te
+    // kopen: alleen via de actiecode TAMMI-JARIG te krijgen.
+    { naam: "verjaardag", titel: "Verjaardag", prijs: -1, kleur: "255,220,50", sterkte: 0,
+      sprites: { loop: "tammi-verjaardag-loop", snuffel: "tammi-verjaardag-snuffel",
+                 front: "tammi-verjaardag-front" } }
   ];
 
   var SPULLEN = [
