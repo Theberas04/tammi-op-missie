@@ -473,6 +473,386 @@
     return uit;
   }
 
+  // ================================================================ ronde 3: verhaal en beloningen
+
+  // ---------------------------------------------------------------- seizoenen
+  // Het seizoen hangt af van de maand. Alles wat met seizoen te maken heeft
+  // (de verhaalkleur en de seizoensbadge) komt hier vandaan.
+  var SEIZOENEN = ["lente", "zomer", "herfst", "winter"];
+  function seizoenVan(maand) {
+    var m = (((maand | 0) % 12) + 12) % 12;
+    if (m >= 2 && m <= 4) return "lente";
+    if (m >= 5 && m <= 7) return "zomer";
+    if (m >= 8 && m <= 10) return "herfst";
+    return "winter";
+  }
+  function seizoenNu(nu) {
+    var d = new Date(typeof nu === "number" ? nu : Date.now());
+    return seizoenVan(d.getMonth());
+  }
+  var SEIZOEN_KLEUR = { lente: "#6aa32e", zomer: "#d99a24", herfst: "#c06a2a", winter: "#5f8fc4" };
+  var SEIZOEN_ZIN = {
+    lente: "Het bos staat in knop en de vogels zingen weer.",
+    zomer: "De zon staat hoog en iets zoemt tussen de bloemen.",
+    herfst: "Bladeren dwarrelen neer in rood en goud.",
+    winter: "Een dun laagje rijp ligt op het mos.",
+  };
+
+  // ---------------------------------------------------------------- verhaallijnen
+  // Elk verhaal is een reeks korte scenes. Stuk voor stuk kom je ze tegen als je
+  // ver genoeg bent met missies. De tekst staat hier zodat hij na te rekenen is.
+  var VERHALEN = [
+    {
+      naam: "De kikkerprins", sleutel: "tammi.verhaal.kikkerprins",
+      scenes: [
+        { n: 100, tekst: "Bij de oude plas zat een kikker. Elke keer als Tammi voorbij kwam, sprong hij een stukje mee. Hij leek iets te willen zeggen." },
+        { n: 250, tekst: "De kikker zat nu elke dag op dezelfde steen. Tammi blafte vriendelijk en de kikker knikte terug. Een kikker die knikt, dat is niet gewoon." },
+        { n: 400, tekst: "De kikker wees met zijn poot naar een eik vol mos. Daar, leek hij te zeggen. Tammi snuffelde en vond een klein gouden kroontje." },
+        { n: 550, tekst: "Tammi legde het kroontje bij de kikker neer. Even gebeurde er niets. Toen glimlachte de kikker, heel even." },
+        { n: 700, tekst: "De kikker vertelde dat hij ooit een prins was, maar dat hij niet terug wilde. Het bos is fijner dan een paleis, zei hij zacht." },
+        { n: 850, tekst: "Voor het laatst zat de kikker op zijn steen. Zoek jij je schatten, Tammi, ik zoek mijn rust. Twee goede dingen. Toen sprong hij het riet in." },
+      ]
+    },
+    {
+      naam: "Tammi's droom", sleutel: "tammi.verhaal.droom", dromerig: true,
+      scenes: [
+        { n: 200, tekst: "Tammi droomde van een paarse lucht vol zachte sterren. Ze liep en de grond veerde zacht mee, als dik mos." },
+        { n: 400, tekst: "In de droom gaf de maan licht en de sterren fluisterden namen van plekken die Tammi nog moest vinden." },
+        { n: 600, tekst: "Tammi droomde dat alle schatten van het bos tegelijk oplichtten. Elk plekje glinsterde. Ze wist niet waar ze eerst moest kijken." },
+        { n: 800, tekst: "De droom werd stil. Een zachte stem zei dat het bos van iedereen is die er goed voor zorgt." },
+        { n: 1000, tekst: "Tammi werd wakker met sterren in haar kop. De echte lucht was grijs, maar ze voelde zich warm." },
+      ]
+    },
+    {
+      naam: "De slechterik onthult zich", sleutel: "tammi.verhaal.sjacherik",
+      scenes: [
+        { n: 1200, tekst: "Er liep een vos door het bos die niet van plan was te spelen. Overal waar hij kwam, verdorde het mos een beetje." },
+        { n: 1300, tekst: "De vos bleek geheime plekken te kennen die Tammi nog nooit geroken had. Hij was sluw, maar hij wist veel." },
+        { n: 1400, tekst: "Bij de grootste eik zei de vos: Jij en ik verschillen minder dan je denkt. Tammi gromde zachtjes.",
+          tekstKies: { vertrouw: "De vos hield woord en deelde zijn plekken met Tammi. Misschien was hij niet helemaal slecht.", hoede: "Tammi vertrouwde de vos niet. Ze hield hem in de gaten, elke stap." } },
+        { n: 1500, tekst: "De vos probeerde Tammi weg te lokken van een schat. Zijn glimlach verraadde hem." },
+        { n: 1600, tekst: "Tammi stond stevig op haar poten. Het bos is geen plek om te stelen, blafte ze. De vos deed een stap terug." },
+        { n: 1700, tekst: "De vos verdween tussen de struiken. Het bos zou zijn voetstappen nog lang onthouden.",
+          tekstKies: { volg: "Omdat Tammi hem ooit volgde, kende ze nu zijn schuilplaats. Ze wist waar hij terug zou komen.", eigen: "Tammi ging altijd haar eigen weg. De vos zou haar niet meer verrassen." } },
+      ]
+    },
+    {
+      naam: "Verloren pup", sleutel: "tammi.verhaal.pup",
+      scenes: [
+        { n: 300, tekst: "Onder een stronk zat een klein hondje te bibberen. Het had een witte vlek op zijn kop. Tammi rook dat hij verdwaald was." },
+        { n: 450, tekst: "De pup heette Vlek en liep met Tammi mee. Elke keer als Tammi snuffelde deed Vlek het ook, maar dan precies de verkeerde kant op." },
+        { n: 600, tekst: "Vlek huilde zachtjes. Tammi volgde het spoor van een grote hond die langs de beek liep, helemaal naar het noorden." },
+        { n: 750, tekst: "Bij de beek stond een grote teef. Vlek sprong in haar richting. Tammi keek tevreden toe en zwaaide met haar staart." },
+      ]
+    },
+    {
+      naam: "De bosmoeder", sleutel: "tammi.verhaal.bosmoeder",
+      scenes: [
+        { n: 500, tekst: "De oudste boom van dit deel van het bos had een gezicht in de schors. Kom gerust dichterbij, leek de stam te zeggen." },
+        { n: 650, tekst: "De Bosmoeder vertelde: Wie rustig snuffelt, vindt meer dan wie haast heeft. Tammi probeerde het en het klopte." },
+        { n: 800, tekst: "De Bosmoeder wees met een tak. Kijk naar de schaduw van een steen. Daar verstoppen de mensen hun schatten." },
+        { n: 950, tekst: "De Bosmoeder zuchtte: Elk jaar verlies ik mijn bladeren, maar ik geef nooit op. Tammi vond dat een mooie gedachte." },
+        { n: 1100, tekst: "Voor ze verder ging gaf de Bosmoeder Tammi een stukje schors. Voor als je de weg kwijt bent. Tammi bewaarde het goed." },
+      ]
+    },
+    {
+      naam: "Hertengeheim", sleutel: "tammi.verhaal.hert",
+      scenes: [
+        { n: 900, tekst: "Tussen de bomen stond een wit hert. Het keek Tammi aan, liep een paar stappen weg en bleef toen staan." },
+        { n: 1050, tekst: "Het hert wachtte altijd tot Tammi bij was. Zo wees het de weg naar plekken waar de geur sterker hing." },
+        { n: 1200, tekst: "Bij een open plek bleef het hert staan. Tammi snuffelde en vond een schat die ze anders nooit gezien had." },
+        { n: 1350, tekst: "Het witte hert verdween in de mist. Tammi wist nu: als je goed oplet, wijst het bos je altijd de weg." },
+      ]
+    },
+    {
+      naam: "De gevallen beuk", sleutel: "tammi.verhaal.beuk",
+      scenes: [
+        { n: 150, tekst: "Er lag een grote beuk over het pad, omgevallen in de storm. Tammi kroop eronderdoor om te kijken wat erachter zat." },
+        { n: 300, tekst: "In de stam van de beuk zaten kleine gaatjes. Er woonden kevers in. Tammi liet ze rustig zitten en liep verder." },
+        { n: 450, tekst: "Achter de beuk lag een schat die de boom al die jaren had bewaakt. Nu was hij voor Tammi." },
+      ]
+    },
+    {
+      naam: "Mysterie van de lege schat", sleutel: "tammi.verhaal.leeg",
+      scenes: [
+        { n: 600, tekst: "Tammi vond een kist. Haar poten trilden van plezier. Maar toen ze hem opende, was hij helemaal leeg." },
+        { n: 750, tekst: "Er lag alleen een klein veertje in de kist. Iemand was Tammi voor geweest, en niet lang geleden." },
+        { n: 900, tekst: "Tammi volgde het spoor van het veertje. Het rook oud, maar ook een beetje naar de das met de rookbommen." },
+        { n: 1050, tekst: "Bij een hol vond Tammi de lege kist terug, netjes opgeruimd. Er lag een briefje in: Sorry, volgende keer samen." },
+      ]
+    },
+    {
+      naam: "De bos-legende", sleutel: "tammi.verhaal.legende",
+      scenes: [
+        { n: 1000, tekst: "Oude bomen fluisteren over een zoeker die ooit het hele bos doorkruiste. Niemand wist wie het was geweest." },
+        { n: 1100, tekst: "De legende zegt dat de zoeker een schat verborg op de plek waar alle paden samenkomen." },
+        { n: 1200, tekst: "Tammi zocht de plek waar de paden samenkwamen. Daar vond ze een steen met een klein teken erin gekrast." },
+        { n: 1300, tekst: "Het teken leek op een pootafdruk. Tammi legde haar eigen poot ernaast. Hij paste precies." },
+        { n: 1400, tekst: "Toen wist Tammi het: de zoeker van de legende was familie van haar. Ze was niet de eerste, maar wel de dapperste." },
+      ]
+    },
+    {
+      naam: "Brief van de vorige zoeker", sleutel: "tammi.verhaal.zoeker", brieven: true,
+      scenes: [
+        { n: 400, tekst: "Aan een boom hing een briefje. Als je dit leest, ben je net zo ver als ik was. Groetjes, de vorige zoeker." },
+        { n: 700, tekst: "De vorige zoeker schreef: Graaf nooit in de regen bij de beek, de modder zuigt je poten vast. Tammi grinnikte." },
+        { n: 1000, tekst: "Een derde brief hing aan een den. Het bos is groot, maar je neus is groter. Vertrouw hem." },
+        { n: 1300, tekst: "Brief vier was kort: Pas op voor de vos. Hij lacht als hij iets van plan is." },
+        { n: 1600, tekst: "De laatste brief zei: Ik ben nu aan de andere kant van het bos. Het is er mooi. Zoek jij verder? Groet, de zoeker." },
+      ]
+    },
+    {
+      naam: "De bosboswachter spreekt", sleutel: "tammi.verhaal.wachter", tips: true,
+      scenes: [
+        { n: 100, tekst: "Probeer eens te snuffelen bij de dikke bomen; daar verstoppen mensen graag iets." },
+        { n: 200, tekst: "Graaf rustig. Een lange tik werkt beter dan tien korte." },
+        { n: 300, tekst: "De dagelijkse missie geeft dubbele munten. Sla hem niet over." },
+        { n: 400, tekst: "Zeven dagen achter elkaar de dagmissie geeft je de sterrenvacht." },
+        { n: 500, tekst: "Kijk naar de schaduw van een rots; daar ligt vaak een schat." },
+        { n: 600, tekst: "In het diepe bos zijn de schatten dubbel zoveel punten waard." },
+        { n: 700, tekst: "Als de regenboogbel rinkelt, verdien je tijdelijk dubbele punten." },
+        { n: 800, tekst: "Houd je honger in het oog en eet bessen langs het pad." },
+        { n: 900, tekst: "Vind je schatten kort na elkaar, dan krijg je een combinatiebonus." },
+        { n: 1000, tekst: "De zaklamp laat je kaars langer branden. Handig in het donker." },
+        { n: 1100, tekst: "De spoorhond rekt je geur. Zo ruik je schatten van ver." },
+        { n: 1200, tekst: "Een baasmissie vraagt geduld. Neem de tijd voor de grote schatten." },
+        { n: 1300, tekst: "Bewaar je munten voor de boswachterspet; hij staat Tammi goed." },
+        { n: 1400, tekst: "Vlinders zijn zeldzaam. Tik ze aan als je er een ziet." },
+        { n: 1500, tekst: "Elk hoofdstuk heeft zijn eigen deuntje. Luister maar eens goed." },
+      ]
+    },
+  ];
+
+  // De opslagsleutel per verhaal houdt bij welke stukken je al gezien hebt.
+  function verhaalGezien(sleutel, idx) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(sleutel) || "[]");
+      return Object.prototype.toString.call(lijst) === "[object Array]" && lijst.indexOf(idx | 0) >= 0;
+    } catch (e) { return false; }
+  }
+  function markeerVerhaalGezien(sleutel, idx) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(sleutel) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") lijst = [];
+      if (lijst.indexOf(idx | 0) < 0) { lijst.push(idx | 0); localStorage.setItem(sleutel, JSON.stringify(lijst)); }
+    } catch (e) { /* niets */ }
+  }
+  // De tweedeling-keuzes (missie 700, 1100, 1500) worden apart bewaard.
+  var S_TWEEDELING = "tammi.tweedeling";
+  function tweedeling() {
+    try {
+      var data = JSON.parse(localStorage.getItem(S_TWEEDELING) || "{}");
+      return (data && typeof data === "object") ? data : {};
+    } catch (e) { return {}; }
+  }
+  function zetTweedeling(moment, keuze) {
+    try {
+      var data = tweedeling();
+      data[String(moment)] = keuze;
+      localStorage.setItem(S_TWEEDELING, JSON.stringify(data));
+      return true;
+    } catch (e) { return false; }
+  }
+  // Op drie momenten moet Tammi kiezen. De keuze verandert het latere verhaal.
+  var TWEEDELING = [
+    { moment: 0, n: 700, vraag: "Op het pad zit een jonge vos hulpeloos te kijken. Wat doet Tammi?",
+      opties: [{ sleutel: "help", label: "help de vos" }, { sleutel: "jaag", label: "jaag hem weg" }] },
+    { moment: 1, n: 1100, vraag: "De vos biedt aan zijn geheime plekken te delen. Wat doet Tammi?",
+      opties: [{ sleutel: "vertrouw", label: "vertrouw de vos" }, { sleutel: "hoede", label: "blijf op je hoede" }] },
+    { moment: 2, n: 1500, vraag: "De vos wil Tammi de weg wijzen. Volgt ze hem?",
+      opties: [{ sleutel: "volg", label: "volg de vos" }, { sleutel: "eigen", label: "ga je eigen weg" }] }
+  ];
+  function kiesTekst(scene, keuzes) {
+    if (scene && scene.tekstKies && keuzes) {
+      for (var m in scene.tekstKies) {
+        if (Object.prototype.hasOwnProperty.call(scene.tekstKies, m)) {
+          for (var i = 0; i < TWEEDELING.length; i++) {
+            var opt = TWEEDELING[i].opties;
+            if ((opt[0].sleutel === m && keuzes[String(TWEEDELING[i].moment)] === m) ||
+                (opt[1].sleutel === m && keuzes[String(TWEEDELING[i].moment)] === m)) {
+              return scene.tekstKies[m];
+            }
+          }
+        }
+      }
+    }
+    return scene.tekst;
+  }
+
+  // De scenes die nu vrij zijn: eentje per verhaal op zijn hoogst, zodat je niet
+  // in één keer alles te lezen krijgt. Markeert ze meteen als gezien.
+  function verhaalVoor(missieIndex) {
+    var idx = missieIndex | 0;
+    var keuzes = tweedeling();
+    var uit = [];
+    for (var v = 0; v < VERHALEN.length; v++) {
+      var ver = VERHALEN[v];
+      for (var i = 0; i < ver.scenes.length; i++) {
+        var sc = ver.scenes[i];
+        if ((sc.n - 1) > idx) continue;
+        if (verhaalGezien(ver.sleutel, i)) continue;
+        markeerVerhaalGezien(ver.sleutel, i);
+        var droom = !!ver.dromerig;
+        uit.push({
+          soort: droom ? "droom" : "verhaal",
+          titel: ver.naam,
+          tekst: kiesTekst(sc, keuzes),
+          seizoen: seizoenNu()
+        });
+        break; // één stuk per verhaal per keer
+      }
+    }
+    return uit;
+  }
+  // De twist-momenten die nu aan de beurt zijn (nog niet gekozen).
+  function tweedelingVoor(missieIndex) {
+    var idx = missieIndex | 0;
+    var keuzes = tweedeling();
+    var uit = [];
+    for (var i = 0; i < TWEEDELING.length; i++) {
+      var t = TWEEDELING[i];
+      if ((t.n - 1) <= idx && !Object.prototype.hasOwnProperty.call(keuzes, String(t.moment))) {
+        uit.push({ soort: "tweedeling", moment: t.moment, titel: "Een keuze", vraag: t.vraag, opties: t.opties });
+      }
+    }
+    return uit;
+  }
+  // De actiecode TAMMI-VERHAAL zet alles open.
+  function ontgrendelVerhaal() {
+    for (var v = 0; v < VERHALEN.length; v++) {
+      var ver = VERHALEN[v];
+      for (var i = 0; i < ver.scenes.length; i++) markeerVerhaalGezien(ver.sleutel, i);
+    }
+    try {
+      var brieven = [];
+      var br = window.TammiExtra && window.TammiExtra.GEHEIME_BRIEVEN;
+      if (br) for (var b = 0; b < br.length; b++) brieven.push(br[b].na);
+      localStorage.setItem("tammi.brieven-gezien", JSON.stringify(brieven));
+    } catch (e) { /* niets */ }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- geboortedag
+  var GEBOORTEDAG_CADEAU = 25;
+  var GEBOORTEDAG = "Vandaag is het feest: Tammi is jarig of jij bent jarig! Het bos stuurt je een kleine verrassing.";
+  function ddmm(nu) {
+    var d = new Date(typeof nu === "number" ? nu : Date.now());
+    var m = d.getMonth() + 1;
+    return (d.getDate() < 10 ? "0" : "") + d.getDate() + "-" + (m < 10 ? "0" : "") + m;
+  }
+  function geboorteVandaag(nu, eigenVerjaardag) {
+    var vandaag = ddmm(nu);
+    if (vandaag === "03-02") return true;                       // Tammi's verjaardag
+    return !!(eigenVerjaardag && eigenVerjaardag === vandaag);  // jouw verjaardag uit de instellingen
+  }
+
+  // ---------------------------------------------------------------- de vijftig afsluitzinnen
+  // Eén zin per hoofdstuk, voor het einde-van-een-hoofdstuk-scherm.
+  var EINDE_ZINNEN = [
+    "Het mosbos groet je en laat je verdergaan.",
+    "De varenvallei ruist nog lang na als je wegloopt.",
+    "De rotsenpas was ruw, maar jij was sterker.",
+    "Het dennenscherm sluit zich zacht achter je.",
+    "De beekzoom kabbelde, jij zocht en je vond.",
+    "Het nachtegalenbos zong je hele tocht mee.",
+    "De paddestoelenkring liet je even rondkijken.",
+    "De oude eik knipoogde en jij ging verder.",
+    "De nevelvlakte gaf bijna niets prijs, maar jij vond het toch.",
+    "Het hart van het woud heeft je leren kennen.",
+    "De moerasweide was zompig, jouw poten bleven stevig.",
+    "Het berkenbos wapperde je uit met witte blaadjes.",
+    "De steile kloof kon je niet tegenhouden.",
+    "Het schemerwoud was donker, jouw neus wees de weg.",
+    "De eikenlaan strekte zich uit als een lang verhaal.",
+    "Het kraaienwoud hield je gezelschap met zijn geroep.",
+    "De zandduinen gloeiden, jij groef door.",
+    "Het mistdal verborg veel, maar niet voor jou.",
+    "De stormvlakte raasde en jij bleef rustig.",
+    "Op de wolvenheuvel voelde je je thuis.",
+    "De wilgenweide boog mee met de wind, jij ook.",
+    "Het eikendal gaf je de eikels en de schatten.",
+    "De koude bron verfriste je bij elke stap.",
+    "Het vossenbos leerde je slim te zijn.",
+    "De hoge heide lag open voor je uitgestrekt.",
+    "Het regenwoud drupte op je rug, jij lachte.",
+    "De stenenkring stond stil en jij liep door.",
+    "Het uilenbos wachtte tot de schemer voor het geheim.",
+    "De grijze duinen gaven je een mooi uitzicht.",
+    "De einder kwam dichterbij met elke schat.",
+    "Het wilgenbroek was nat, jouw neus bleef scherp.",
+    "De blauwe heuvels lagen te glimmen in de verte.",
+    "Het sparrenwoud ruisde een lied voor je.",
+    "Het klaterdal speelde watermuziek terwijl jij zocht.",
+    "Het varenwoud was oud en groen, net als jij werd.",
+    "De kale vlakte verstopte weinig, jij vond het alsnog.",
+    "Het dennenmeer spiegelde je trots.",
+    "De zandverstuiving joeg de stof op, jij bleef staan.",
+    "Het dichte struikgewas gaf je een doorbraak.",
+    "De rotswanden kraakten en jij groef verder.",
+    "Het schemerdal was zacht paars, bijna als een droom.",
+    "De wilde weide bruiste van het leven.",
+    "Het nestenbos zat vol kleine geheimen.",
+    "De koude toendra was streng, maar jij warm.",
+    "Het hoge woud gaf je de wijde blik.",
+    "De steenwoestijn was dor, jouw vondsten des te mooier.",
+    "Het laatste licht zette alles in goud.",
+    "De verre verten riepen en jij antwoordde.",
+    "Het einde van het bos is eigenlijk een begin.",
+    "De grote stilte wacht op iemand zoals jij. En dan verder.",
+  ];
+
+  // ---------------------------------------------------------------- punten voor het bos (boompje)
+  // Elk punt dat je haalt laat je eigen boompje groeien: per 500 punten een stadium.
+  var S_BOSBOOM = "tammi.bosboom";
+  function bosboomPunten() {
+    try { var n = parseInt(localStorage.getItem(S_BOSBOOM), 10); return isFinite(n) && n >= 0 ? n : 0; }
+    catch (e) { return 0; }
+  }
+  function voegBosboomPunten(n) {
+    var bij = Math.max(0, n | 0);
+    if (!bij) return bosboomPunten();
+    var nieuw = bosboomPunten() + bij;
+    try { localStorage.setItem(S_BOSBOOM, String(nieuw)); } catch (e) { /* niets */ }
+    return nieuw;
+  }
+  function bosboomStadium() {
+    return Math.min(5, Math.floor(bosboomPunten() / 500));
+  }
+
+  // ---------------------------------------------------------------- persoonlijke records
+  var S_RECORDS = "tammi.records";
+  function records() {
+    try {
+      var data = JSON.parse(localStorage.getItem(S_RECORDS) || "{}");
+      if (!data || typeof data !== "object") data = {};
+      return {
+        hoogsteScore: data.hoogsteScore | 0,
+        hoogsteMissie: data.hoogsteMissie | 0,
+        snelsteSeconden: data.snelsteSeconden | 0,
+        snelsteMissie: data.snelsteMissie | 0,
+        meesteSchatten: data.meesteSchatten | 0,
+        schattenMissie: data.schattenMissie | 0,
+      };
+    } catch (e) {
+      return { hoogsteScore: 0, hoogsteMissie: 0, snelsteSeconden: 0, snelsteMissie: 0, meesteSchatten: 0, schattenMissie: 0 };
+    }
+  }
+  function bewaarRecords(data) {
+    try { localStorage.setItem(S_RECORDS, JSON.stringify(data)); } catch (e) { /* niets */ }
+  }
+  // Werkt de records bij met de uitslag van deze missie (1-gebaseerde nummers).
+  function werkRecordsBij(missieNr, score, seconden, schatten) {
+    var r = records();
+    var veranderd = false;
+    if ((score | 0) > r.hoogsteScore) { r.hoogsteScore = score | 0; r.hoogsteMissie = missieNr | 0; veranderd = true; }
+    if ((seconden | 0) > 0 && (r.snelsteSeconden === 0 || (seconden | 0) < r.snelsteSeconden)) {
+      r.snelsteSeconden = seconden | 0; r.snelsteMissie = missieNr | 0; veranderd = true;
+    }
+    if ((schatten | 0) > r.meesteSchatten) { r.meesteSchatten = schatten | 0; r.schattenMissie = missieNr | 0; veranderd = true; }
+    if (veranderd) bewaarRecords(r);
+    return r;
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -521,5 +901,29 @@
     trainingDezeWeek: trainingDezeWeek,
     weekdagVan: weekdagVan,
     weekSleutel: weekSleutel,
+    // Ronde 3: verhaal en beloningen
+    SEIZOENEN: SEIZOENEN,
+    seizoenVan: seizoenVan,
+    seizoenNu: seizoenNu,
+    SEIZOEN_KLEUR: SEIZOEN_KLEUR,
+    SEIZOEN_ZIN: SEIZOEN_ZIN,
+    VERHALEN: VERHALEN,
+    verhaalVoor: verhaalVoor,
+    verhaalGezien: verhaalGezien,
+    markeerVerhaalGezien: markeerVerhaalGezien,
+    tweedelingVoor: tweedelingVoor,
+    tweedeling: tweedeling,
+    zetTweedeling: zetTweedeling,
+    TWEEDELING: TWEEDELING,
+    ontgrendelVerhaal: ontgrendelVerhaal,
+    GEBOORTEDAG: GEBOORTEDAG,
+    GEBOORTEDAG_CADEAU: GEBOORTEDAG_CADEAU,
+    geboorteVandaag: geboorteVandaag,
+    EINDE_ZINNEN: EINDE_ZINNEN,
+    bosboomPunten: bosboomPunten,
+    voegBosboomPunten: voegBosboomPunten,
+    bosboomStadium: bosboomStadium,
+    records: records,
+    werkRecordsBij: werkRecordsBij,
   };
 })();

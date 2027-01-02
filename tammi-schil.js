@@ -151,6 +151,22 @@
 
   function bewaarMunten() { schrijf(S_MUNTEN, String(munten)); }
 
+  // Verjaardagscadeau: op Tammi's verjaardag (3 februari) of op je eigen
+  // verjaardag uit de instellingen krijg je één keer per dag een klein cadeau.
+  (function () {
+    try {
+      var eigen = (window.TammiInst && window.TammiInst.verjaardag) ? window.TammiInst.verjaardag() : "";
+      var vandaag = (window.TammiExtra && window.TammiExtra.geboorteVandaag)
+        ? window.TammiExtra.geboorteVandaag(Date.now(), eigen) : false;
+      if (!vandaag) return;
+      var dagN = String(Math.floor(Date.now() / 86400000));
+      if (window.localStorage.getItem("tammi.geboorteGift") === dagN) return;
+      window.localStorage.setItem("tammi.geboorteGift", dagN);
+      munten += (window.TammiExtra && window.TammiExtra.GEBOORTEDAG_CADEAU) || 25;
+      bewaarMunten();
+    } catch (e) { /* geen opslag: geen ramp */ }
+  })();
+
   // ------------------------------------------------- de dagreeks en de medailles
   // De reeks loopt mee zolang je de dagelijkse missie elke dag speelt. De stand
   // hieronder is wat de medaillemuur te zien krijgt; de grenzen zelf staan in
@@ -166,6 +182,43 @@
   var dagTeller = leesGetal(S_DAGMISSIES, 0);
   var medailleGehad = leesLijst(S_MEDAILLES, []);
   var sterrenvachtGehad = leesGetal(S_STERRENVACHT, 0) === 1;
+
+  // Seizoensmissies: hoeveel missies je per seizoen gehaald hebt, voor de
+  // seizoensbadge. De seizoensnaam komt uit extra.js (op de maand).
+  var S_SEIZOEN = "tammi.seizoenmissies";
+  function seizoenNaam() {
+    if (window.TammiExtra && window.TammiExtra.seizoenNu) return window.TammiExtra.seizoenNu();
+    return "lente";
+  }
+  function leesSeizoen() {
+    try {
+      var data = JSON.parse(window.localStorage.getItem(S_SEIZOEN) || "{}");
+      if (!data || typeof data !== "object") data = {};
+      return {
+        lente: data.lente | 0, zomer: data.zomer | 0,
+        herfst: data.herfst | 0, winter: data.winter | 0
+      };
+    } catch (e) { return { lente: 0, zomer: 0, herfst: 0, winter: 0 }; }
+  }
+  var seizoenTeller = leesSeizoen();
+  function telSeizoen() {
+    var s = seizoenNaam();
+    seizoenTeller[s] = (seizoenTeller[s] | 0) + 1;
+    schrijf(S_SEIZOEN, JSON.stringify(seizoenTeller));
+    return seizoenTeller;
+  }
+
+  // Speelouderdom: de datum waarop de app voor het eerst opende.
+  var S_EERSTEKEER = "tammi.eersteKeer";
+  var eersteKeer = (function () {
+    try {
+      var n = parseInt(window.localStorage.getItem(S_EERSTEKEER), 10);
+      if (isFinite(n) && n > 0) return n;
+      var nu = Date.now();
+      window.localStorage.setItem(S_EERSTEKEER, String(nu));
+      return nu;
+    } catch (e) { return Date.now(); }
+  })();
 
   // Hoeveel de reeks nu is: een gemiste dag breekt hem ook als je niets doet.
   function reeksNu() {
@@ -207,7 +260,8 @@
       besteReeks: Math.max(besteReeks, reeksNu()),
       dagmissies: dagTeller,
       vachten: vachten.length,
-      sterrenvacht: sterrenvachtGehad
+      sterrenvacht: sterrenvachtGehad,
+      seizoen: seizoenTeller
     };
   }
 
@@ -375,6 +429,8 @@
         uitslagen[String(i)] = [s, sc];
         bewaarUitslagen();
       }
+      // Alleen de eerste keer dat deze missie gehaald wordt telt mee voor het seizoen.
+      if (((oud[0] | 0) === 0) && s > 0) telSeizoen();
       toonVoortgang();
     },
     // Alleen voor de rooktest op het toestel: iets openzetten zonder te bewaren.
@@ -403,6 +459,7 @@
     { code: "TAMMI-2025",    soort: "munten",  waarde: 2025, tekst: "+2025 munten! Gelukkig nieuwjaar!" },
     { code: "TAMMI-FAMILIE", soort: "alles",   tekst: "Alles ontgrendeld voor de familie!" },
     { code: "TAMMI-JARIG",   soort: "verjaardag", tekst: "Gefeliciteerd! De verjaardagsvacht is van jou." },
+    { code: "TAMMI-VERHAAL", soort: "verhaal", tekst: "Alle verhalen en geheime brieven ontgrendeld!" },
   ];
 
   function vindCode(ingevoerd) {
@@ -487,6 +544,13 @@
         vachten.push("verjaardag");
         schrijf(S_VACHTEN, JSON.stringify(vachten));
         berichten.push("verjaardagsvacht met feesthoedje");
+      }
+    }
+    // TAMMI-VERHAAL: alle verhaalscènes en geheime brieven in één keer open.
+    if (gevonden.soort === "verhaal" || gevonden.soort === "alles") {
+      if (window.TammiExtra && window.TammiExtra.ontgrendelVerhaal) {
+        window.TammiExtra.ontgrendelVerhaal();
+        berichten.push("alle verhalen en brieven open");
       }
     }
     if (eenmalig) markeerCodeGebruikt(gevonden.code);
@@ -619,6 +683,11 @@
   };
   // Bostijd: hoeveel seconden er in totaal gespeeld is.
   window.TammiVoortgang.bostijd = function () { return leesGetal("tammi.bostijd", 0); };
+  // Speelouderdom: sinds wanneer je dit spel speelt en hoeveel dagen dat is.
+  window.TammiVoortgang.eersteKeer = function () { return eersteKeer; };
+  window.TammiVoortgang.speeldagen = function () {
+    return Math.max(1, Math.floor((Date.now() - eersteKeer) / 86400000) + 1);
+  };
 
   // Het scherm mag aanblijven zolang je speelt: een missie duurt minuten en de
   // telefoon hoort niet midden in het graven in slaap te vallen. Buiten een missie
@@ -753,6 +822,8 @@
           if (snap && String(snap.o || "").indexOf("1") >= 0 && VOORTGANG.bewaarBezig) {
             VOORTGANG.bewaarBezig(snap);
           }
+          // De auto-opslaanstand in de HUD: laat even zien dat het bewaard is.
+          if (snap && spel.bewaard) spel.bewaard();
           // Bostijd bijhouden: 2 seconden per interval als je speelt en niet gepauzeerd bent.
           if (!spel.gepauzeerd || !spel.gepauzeerd()) {
             schrijf("tammi.bostijd", String(leesGetal("tammi.bostijd", 0) + 2));

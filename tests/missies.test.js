@@ -381,7 +381,8 @@ test("de medaillemuur valt niet stil om", () => {
   // Een grote stand haalt alles, een kleine bijna niets.
   const groot = { aantal: 2000, perHoofdstuk: 40, missies: 2000, sterren: 6000, drieSterren: 2000, bazen: 50,
     beste: 99999, schatten: 99999, munten: 99999, reeks: 365, besteReeks: 365,
-    dagmissies: 999, vachten: 9, sterrenvacht: true };
+    dagmissies: 999, vachten: 9, sterrenvacht: true,
+    seizoen: { lente: 99, zomer: 99, herfst: 99, winter: 99 } };
   const alles = REGELS.medailles(groot, []);
   for (const m of alles) assert.ok(m.gehaald, `medaille ${m.naam} hoort bij een volle stand gehaald te zijn`);
   // Wat je eenmaal hebt, raak je niet kwijt: een grotere stand haalt alles wat een
@@ -829,4 +830,177 @@ test("de vier mini-spelletjes en de natuur zitten in het spel", () => {
   }
   assert.ok(SPEL.includes("Sleep om te lopen") || SPEL.includes("spelletjes"),
     "de spellijst hoort bereikbaar te zijn vanaf het startscherm");
+});
+
+// ---------------------------------------------------------------- ronde 3: verhaal en beloningen
+
+test("extra.js levert de verhaallijnen, seizoenen en beloningshulpjes", () => {
+  const api = laadExtra();
+  assert.ok(Array.isArray(api.VERHALEN) && api.VERHALEN.length >= 11, "er horen minstens elf verhaallijnen te zijn");
+  for (const v of api.VERHALEN) {
+    assert.ok(v.naam && v.sleutel, "elk verhaal hoort een naam en een opslagsleutel te hebben");
+    assert.ok(v.sleutel.startsWith("tammi.verhaal."), `verhaal ${v.naam} hoort onder tammi.verhaal. te vallen`);
+    assert.ok(Array.isArray(v.scenes) && v.scenes.length >= 3, `verhaal ${v.naam} heeft te weinig scenes`);
+    let vorige = 0;
+    for (const s of v.scenes) {
+      assert.ok(typeof s.n === "number" && s.n > 0, `verhaal ${v.naam}: scene zonder missienummer`);
+      assert.ok(typeof s.tekst === "string" && s.tekst.length > 15, `verhaal ${v.naam}: scene zonder tekst`);
+      assert.ok(s.n > vorige, `verhaal ${v.naam}: de missienummers lopen niet op`);
+      vorige = s.n;
+    }
+  }
+  assert.ok(api.VERHALEN.some((v) => v.dromerig), "Tammi's droom hoort een droomverhaal te zijn");
+  assert.strictEqual(api.EINDE_ZINNEN.length, 50, "er horen vijftig afsluitzinnen te zijn, een per hoofdstuk");
+  assert.deepStrictEqual(api.SEIZOENEN, ["lente", "zomer", "herfst", "winter"]);
+  for (const fn of ["verhaalVoor", "verhaalGezien", "markeerVerhaalGezien", "tweedelingVoor",
+    "tweedeling", "zetTweedeling", "ontgrendelVerhaal", "geboorteVandaag", "bosboomStadium",
+    "voegBosboomPunten", "records", "werkRecordsBij", "seizoenVan", "seizoenNu"]) {
+    assert.strictEqual(typeof api[fn], "function", `extra.js mist ${fn}`);
+  }
+});
+
+test("de seizoenen hangen aan de maand", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.seizoenVan(2), "lente");
+  assert.strictEqual(api.seizoenVan(3), "lente");
+  assert.strictEqual(api.seizoenVan(6), "zomer");
+  assert.strictEqual(api.seizoenVan(9), "herfst");
+  assert.strictEqual(api.seizoenVan(0), "winter");
+  assert.strictEqual(api.seizoenVan(11), "winter");
+  // Elke maand valt in precies één seizoen.
+  const gezien = new Set();
+  for (let m = 0; m < 12; m++) gezien.add(api.seizoenVan(m));
+  assert.strictEqual(gezien.size, 4, "alle vier seizoenen horen voor te komen");
+});
+
+test("verhaalscenes komen vrij bij hun missie en maar één keer", () => {
+  const api = laadExtra();
+  // Ver voor de eerste grens: niets.
+  assert.strictEqual(api.verhaalVoor(50).length, 0);
+  // Missie 100 (index 99): de kikkerprins begint.
+  const eerste = api.verhaalVoor(99);
+  assert.ok(eerste.some((s) => s.titel === "De kikkerprins"), "na missie 100 hoort de kikkerprins te beginnen");
+  assert.ok(eerste.every((s) => s.tekst && s.seizoen), "elke scene hoort tekst en een seizoen te hebben");
+  // Dezelfde missie nog eens: de kikkerprins is nu gezien.
+  const tweede = api.verhaalVoor(99);
+  assert.ok(!tweede.some((s) => s.titel === "De kikkerprins"), "een scene hoort maar één keer te komen");
+  // De droomscène is gemarkeerd als droom.
+  const droom = api.verhaalVoor(1199).find((s) => s.titel === "Tammi's droom");
+  assert.ok(droom, "de droom hoort vrij te komen");
+  assert.strictEqual(droom.soort, "droom", "een droomscène hoort als droom gemarkeerd te zijn");
+});
+
+test("de tweedeling-keuze verandert het latere verhaal", () => {
+  const api = laadExtra();
+  // Op missie 700 moet er gekozen worden.
+  const k = api.tweedelingVoor(699);
+  assert.strictEqual(k.length, 1, "op missie 700 hoort er één keuzemoment te zijn");
+  assert.ok(k[0].opties.length === 2, "een keuze hoort twee opties te hebben");
+  // Kies 'help de vos'.
+  api.zetTweedeling(0, "help");
+  assert.deepStrictEqual(api.tweedeling(), { "0": "help" });
+  // Nu hetzelfde moment nog eens: niet meer aan de beurt.
+  assert.strictEqual(api.tweedelingVoor(699).length, 0, "een gekozen moment hoort niet terug te komen");
+  // Kies het tweede moment en kijk of het latere verhaal de keuze gebruikt.
+  api.zetTweedeling(1, "vertrouw");
+  // Elke aanroep levert één stuk per verhaal; de scene op missie 1400 is het derde.
+  api.verhaalVoor(1399); // stuk 1 (missie 1200)
+  api.verhaalVoor(1399); // stuk 2 (missie 1300)
+  const derde = api.verhaalVoor(1399);
+  const sjach = derde.find((s) => s.titel === "De slechterik onthult zich");
+  assert.ok(sjach, "de scene na de keuze hoort te komen");
+  assert.ok(/hield woord/.test(sjach.tekst), "de keuze 'vertrouw' hoort in de latere scene te klinken");
+});
+
+test("de brief-code ontgrendelt alle verhalen en brieven", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.verhaalVoor(1999).length > 0, true, "er zijn nog scenes te lezen");
+  api.ontgrendelVerhaal();
+  assert.strictEqual(api.verhaalVoor(1999).length, 0, "na de code is alles gezien");
+});
+
+test("de geboortedag valt op drie februari en op je eigen datum", () => {
+  const api = laadExtra();
+  const feb3 = new Date(2027, 1, 3, 12, 0, 0).getTime();
+  const feb4 = new Date(2027, 1, 4, 12, 0, 0).getTime();
+  assert.strictEqual(api.geboorteVandaag(feb3, ""), true, "3 februari is Tammi's verjaardag");
+  assert.strictEqual(api.geboorteVandaag(feb4, ""), false, "4 februari is geen verjaardag");
+  assert.strictEqual(api.geboorteVandaag(feb4, "04-02"), true, "je eigen verjaardag uit de instellingen telt ook");
+});
+
+test("het boompje voor het bos groeit per vijfhonderd punten", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.bosboomStadium(), 0, "een nieuw spel begint met een kiemplantje");
+  api.voegBosboomPunten(499);
+  assert.strictEqual(api.bosboomStadium(), 0, "onder de vijfhonderd punten groeit er nog niets");
+  api.voegBosboomPunten(1);
+  assert.strictEqual(api.bosboomStadium(), 1, "bij vijfhonderd punten komt het eerste stadium");
+  api.voegBosboomPunten(5000);
+  assert.strictEqual(api.bosboomStadium(), 5, "het boompje groeit tot maximaal vijf stadia");
+});
+
+test("de persoonlijke records worden eerlijk bijgewerkt", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.records().hoogsteScore, 0);
+  api.werkRecordsBij(5, 900, 40, 8);
+  let r = api.records();
+  assert.strictEqual(r.hoogsteScore, 900);
+  assert.strictEqual(r.hoogsteMissie, 5);
+  assert.strictEqual(r.snelsteSeconden, 40);
+  assert.strictEqual(r.meesteSchatten, 8);
+  // Een slechtere ronde verandert niets, een betere wel.
+  api.werkRecordsBij(6, 500, 50, 3);
+  assert.strictEqual(api.records().hoogsteScore, 900, "een lagere score haalt het record niet");
+  api.werkRecordsBij(7, 1200, 25, 12);
+  r = api.records();
+  assert.strictEqual(r.hoogsteScore, 1200);
+  assert.strictEqual(r.snelsteSeconden, 25, "de snelste missie hoort bijgewerkt te worden");
+  assert.strictEqual(r.meesteSchatten, 12);
+});
+
+test("de medaillemuur heeft vier seizoensbadges", () => {
+  const namen = REGELS.MEDAILLES.map((m) => m.naam);
+  for (const b of ["badge-lente", "badge-zomer", "badge-herfst", "badge-winter"]) {
+    assert.ok(namen.includes(b), `de medaillemuur mist ${b}`);
+  }
+  // Zonder seizoensteller valt de badge niet; met vijftig missies wel.
+  const zonder = REGELS.medailles({ aantal: 2000, missies: 2000 }, []);
+  assert.ok(!zonder.find((m) => m.naam === "badge-lente").gehaald, "zonder seizoensteller valt de badge niet");
+  const met = REGELS.medailles({ aantal: 2000, seizoen: { lente: 50, zomer: 0, herfst: 0, winter: 0 } }, []);
+  assert.ok(met.find((m) => m.naam === "badge-lente").gehaald, "vijftig lentemissies horen de lentebadge te geven");
+  assert.ok(!met.find((m) => m.naam === "badge-zomer").gehaald, "zonder zomermissies valt de zomerbadge niet");
+});
+
+test("het spel bouwt het verhaal, de records en het certificaat", () => {
+  for (const fn of ["tekenVerhaalPopup", "tekenHoofdstukEinde", "tekenRecords",
+    "tekenCertificaat", "tekenReeksTrofee", "tekenBostboom", "bewaarCertificaat",
+    "kiesTweedeling", "tweedelingKnopA", "certificaatOpslaanKnop"]) {
+    assert.ok(SPEL.includes("function " + fn), `spel.js mist ${fn}`);
+  }
+  for (const stand of ["records", "certificaat"]) {
+    assert.ok(SPEL.includes('T.stand === "' + stand + '"'), `de stand ${stand} ontbreekt in spel.js`);
+  }
+  assert.ok(SPEL.includes("verhaalVoor"), "het spel hoort de verhaalscenes op te halen");
+  assert.ok(SPEL.includes("tweedelingVoor"), "het spel hoort de keuzemomenten op te halen");
+  assert.ok(SPEL.includes("T.verhaalWacht"), "de wachtrij met verhaalpopups hoort in het spel te zitten");
+  assert.ok(SPEL.includes("werkRecordsBij"), "een gehaalde missie hoort de records bij te werken");
+  assert.ok(SPEL.includes("voegBosboomPunten"), "een gehaalde missie hoort het boompje te laten groeien");
+  assert.ok(SPEL.includes("doek.toDataURL"), "het certificaat hoort als afbeelding opgeslagen te kunnen worden");
+  assert.ok(SPEL.includes("reeksTrofee"), "de reekstrofee hoort in het spel te zitten");
+});
+
+test("de schil kent de brief-code, de seizoenen en de speelouderdom", () => {
+  assert.ok(SCHIL.includes('code: "TAMMI-VERHAAL"'), "de code TAMMI-VERHAAL hoort te bestaan");
+  assert.ok(SCHIL.includes("ontgrendelVerhaal"), "de schil hoort de verhalen te ontgrendelen");
+  assert.ok(SCHIL.includes("tammi.seizoenmissies"), "de schil hoort de seizoensmissies te bewaren");
+  assert.ok(SCHIL.includes("tammi.eersteKeer"), "de schil hoort sinds wanneer je speelt te bewaren");
+  assert.ok(SCHIL.includes("speeldagen"), "de schil hoort het aantal speeldagen te kennen");
+  assert.ok(SCHIL.includes("seizoen:"), "de stand hoort het seizoen mee te geven aan de medaillemuur");
+  assert.ok(SCHIL.includes("geboorteVandaag"), "de schil hoort het verjaardagscadeau te kennen");
+});
+
+test("de HUD laat de auto-opslaanstand zien", () => {
+  assert.ok(SPEL.includes("bewaardKort"), "het spel hoort de bewaard-stand bij te houden");
+  assert.ok(SPEL.includes('tekst("bewaard"'), "de HUD hoort het woord bewaard te tonen");
+  assert.ok(SCHIL.includes("spel.bewaard"), "de schil hoort de bewaard-stand te melden na het opslaan");
 });

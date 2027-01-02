@@ -201,7 +201,16 @@
     { naam: "jaarstempel", titel: "Jaarstempel", uitleg: "700 missies",
       haal: function (s) { return s.missies >= 700; } },
     { naam: "bosarchivaris", titel: "Bosarchivaris", uitleg: "voltooi elke missie met 3 sterren",
-      haal: function (s) { return s.aantal > 0 && s.drieSterren >= s.aantal; } }
+      haal: function (s) { return s.aantal > 0 && s.drieSterren >= s.aantal; } },
+    // Seizoensbadges (ronde 3): haal in dat seizoen vijftig missies.
+    { naam: "badge-lente", titel: "Lentebadge", uitleg: "50 missies in de lente",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.lente | 0) >= 50; } },
+    { naam: "badge-zomer", titel: "Zomerbadge", uitleg: "50 missies in de zomer",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.zomer | 0) >= 50; } },
+    { naam: "badge-herfst", titel: "Herfstbadge", uitleg: "50 missies in de herfst",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.herfst | 0) >= 50; } },
+    { naam: "badge-winter", titel: "Winterbadge", uitleg: "50 missies in de winter",
+      haal: function (s) { return !!s.seizoen && (s.seizoen.winter | 0) >= 50; } }
   ];
 
   // Welke medailles horen bij deze stand? "nieuw" staat op de medailles die er nog

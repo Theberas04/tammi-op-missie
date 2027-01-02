@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-3.2.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-3.3.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -18,7 +18,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-3.2.0.apk` van de
+Download `Tammi-op-missie-Android-3.3.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -337,6 +337,40 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 3.3.0 — verhaal en beloningen
+
+* **Elf verhaallijnen.** Korte scènes die je stukje bij stukje tegenkomt naarmate je
+  verder komt: de kikkerprins, Tammi's droom (met eigen paarse droomsfeer), de
+  slechterik die zich onthult, de verloren pup Vlek, de bosmoeder, het hertgeheim, de
+  gevallen beuk, het mysterie van de lege schat, de bos-legende, brieven van de vorige
+  zoeker en de 15 tips van de bosboswachter. Ze verschijnen in een popup, net als de
+  geheime brieven, en worden per verhaal bewaard.
+* **Tweedeling.** Op missie 700, 1100 en 1500 kies je tussen twee opties; die keuze
+  verandert het latere verhaal echt (je ziet de gevolgen terug in een latere scène).
+* **Seizoensverhaal en -badge.** Elke scène toont het seizoen in kleur en tekst. Haal
+  je vijftig missies in een seizoen, dan krijg je de bijbehorende seizoensbadge in de
+  medaillemuur. Tammi's droom heeft een eigen paarse sfeer met zwevende sterren.
+* **Einde-van-een-hoofdstuk-scherm.** Haal je de laatste missie van een hoofdstuk, dan
+  krijg je een eigen afsluitend scherm met de hoofdstuknaam, het aantal sterren en een
+  afsluitende zin (vijftig zinnen, één per hoofdstuk).
+* **Printbaar certificaat.** Nieuw scherm (via Statistieken) met een certificaat
+  "Tammi en [naam bos] hebben alle 2000 missies gehaald" en een knop **Opslaan als
+  afbeelding** die het canvas als PNG bewaart.
+* **Punten voor het bos.** Een virtueel boompje dat groeit van kiemplant tot grote
+  boom, per 500 punten die je in totaal haalt. Te zien in het statistiekenscherm.
+* **Reekstrofee.** Bij een mijlpaal in de dagelijkse reeks (7, 20, 50 of 100 dagen)
+  verschijnt een gouden trofee met vonken op het "Missie gehaald"-scherm.
+* **Persoonlijk record-scherm.** Je hoogste score, snelste missie, meeste schatten in
+  één missie, langste reeks en beste hoofdstuk op één scherm (via Statistieken).
+* **Zichtbare auto-opslaanstand.** Tijdens het spelen laat een klein teken in de HUD
+  even "bewaard" zien als je missie is opgeslagen.
+* **Verjaardagsherinnering.** Op Tammi's verjaardag (3 februari) of je eigen verjaardag
+  uit de instellingen krijg je een korte herinnering plus een klein cadeau in munten.
+* **Nieuwe actiecode `TAMMI-VERHAAL`.** Ontgrendelt in één keer alle verhaalscènes en
+  geheime brieven.
+* **Speelouderdom.** Het statistiekenscherm laat zien sinds wanneer je dit spel speelt
+  en hoeveel dagen dat al is.
 
 ## Wat is nieuw in 3.2.0 — spelmechanieken en mini-spelletjes
 
