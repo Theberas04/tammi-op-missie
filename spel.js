@@ -338,7 +338,9 @@
     oorkonde: null,        // oorkonde popup na hoofdstuk-voltooiing
     intro: null,           // tussenfilmpje popup (wacht op tik)
     briefPopup: null,      // geheime brief popup
-    dagboekTab: 0          // 0=dagboek, 1=avontuurlogboek
+    dagboekTab: 0,         // 0=dagboek, 1=avontuurlogboek
+    menuScroll: 0,         // scroll-offset (px) van de hoofdstukkenlijst
+    menuSleep: null        // touch-sleep voor scrollen
   };
 
   var toetsen = {};
@@ -1412,28 +1414,48 @@
   }
   function rasterBoven() { return Math.round(DH * 0.20); }
   function rasterOnder() { return Math.round(DH * 0.90); }
-  function hoofdstukTegels() { return raster(HOOFDSTUKKEN.length, 3, rasterBoven(), rasterOnder()); }
+  // Scrollbare rijlijst voor het startscherm
+  function menuRijBoven() { return Math.round(DH * 0.285); }
+  function menuRijOnder() { return Math.round(DH * 0.93); }
+  function menuRijHoogte() { return Math.max(46, Math.round(DH * 0.072)); }
+  function menuScrollMax() {
+    return Math.max(0, HOOFDSTUKKEN.length * menuRijHoogte() - (menuRijOnder() - menuRijBoven()));
+  }
+  function hoofdstukRijen() {
+    var boven = menuRijBoven(), rij = menuRijHoogte();
+    var mx = 12, mb = DB - 24, scroll = Math.round(T.menuScroll || 0);
+    return HOOFDSTUKKEN.map(function (naam, i) {
+      return { x: mx, y: boven + i * rij - scroll, b: mb, h: rij - 3, i: i };
+    }).filter(function (t) {
+      return t.y + t.h > boven - rij && t.y < menuRijOnder() + rij;
+    });
+  }
+  function hoofdstukTegels() { return hoofdstukRijen(); }
   function missieTegels() { return raster(PER_HOOFDSTUK, 5, rasterBoven(), rasterOnder()); }
   function inTegel(t, p) {
     return p.x >= t.x && p.x <= t.x + t.b && p.y >= t.y && p.y <= t.y + t.h;
+  }
+  function inMenuRij(t, p) {
+    // Rijen zijn alleen aantikbaar als ze volledig in het scrollvenster zitten.
+    return inTegel(t, p) && t.y >= menuRijBoven() - 4 && t.y + t.h <= menuRijOnder() + 4;
   }
   // De knoppenrij bovenaan het startscherm: verder spelen (of doorgaan met een
   // bewaarde missie), de dagelijkse missie en de kast.
   function startKnoppen() {
     var marge = Math.max(10, Math.round(DB * 0.035));
-    var y = rasterBoven() - 51;
+    var y = rasterBoven() - 48;
     var binnen = DB - 2 * marge;
     if (!VOORTGANG) {
       return { verder: { x: marge, y: y, b: binnen, h: 34 }, dag: null, kast: null };
     }
-    var tussen = 7;
+    var tussen = 8;
     var breed = binnen - 2 * tussen;
-    var b1 = Math.round(breed * 0.47), b2 = Math.round(breed * 0.20);
+    var b1 = Math.round(breed * 0.50), b2 = Math.round(breed * 0.22);
     var b3 = breed - b1 - b2;
     return {
       verder: { x: marge, y: y, b: b1, h: 34 },
-      dag: { x: marge + b1 + tussen, y: y, b: b2, h: 34 },
-      kast: { x: marge + b1 + tussen + b2 + tussen, y: y, b: b3, h: 34 }
+      dag:    { x: marge + b1 + tussen, y: y, b: b2, h: 34 },
+      kast:   { x: marge + b1 + tussen + b2 + tussen, y: y, b: b3, h: 34 }
     };
   }
   function verderKnop() { return startKnoppen().verder; }
@@ -1530,6 +1552,7 @@
     if (hs < 0 || hs >= HOOFDSTUKKEN.length) return;
     if (!missieOpen(hs * PER_HOOFDSTUK)) { klinkt("tik"); return; }   // nog dicht
     klinkt("tik");
+    T.menuScroll = 0;
     T.kiesHoofdstuk = hs;
     T.cursor = Math.max(0, Math.min(PER_HOOFDSTUK - 1, volgendeMissie() - hs * PER_HOOFDSTUK));
     // Tussenfilmpje: eerste keer dat de speler dit hoofdstuk opent
@@ -1603,6 +1626,8 @@
     var nodig = (REGELS && REGELS.REEKS_VOOR_VACHT) || 7;
     if (reeks > 0) onder += "  \u00b7  reeks " + reeks + (reeks >= nodig ? " \u2713" : "/" + nodig);
     menuKop("Tammi op missie", onder, T.cursor);
+
+    // Actieknoppen: Verder, Dag, Kast
     var knoppen = startKnoppen();
     knopVlak(knoppen.verder, "#2e6b2a", "#fff", VOORTGANG
       ? (T.bewaard ? "Doorgaan: missie " + (T.bewaard.i + 1) : "Verder: missie " + (volgendeMissie() + 1))
@@ -1617,66 +1642,116 @@
       knopVlak(knoppen.kast, "rgba(255,255,255,0.9)", "#2e6b2a", "\uD83D\uDCB0 " + muntenVan());
     }
 
-    var tegels = hoofdstukTegels();
-    for (var i = 0; i < tegels.length; i++) tekenHoofdstukTegel(tegels[i]);
+    // Secundaire balk: Stats | Dagboek | medailleteller
+    s.fillStyle = "rgba(255,255,255,0.10)";
+    s.fillRect(0, rasterBoven(), DB, menuRijBoven() - rasterBoven());
 
-    // De medaillemuur in de hoek, met hoeveel je er al hebt.
-    if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0) {
-      var mk = medailleKnop();
-      tekenMedaille(mk.x + mk.b / 2, mk.y + mk.h / 2, mk.b * 0.46, true);
-      var gehad = VOORTGANG.medaillesGehaald ? VOORTGANG.medaillesGehaald() : 0;
-      tekst(gehad + "/" + VOORTGANG.medaillesTotaal(), mk.x + mk.b / 2, mk.y + mk.h + 10, 10, "#3c5a37", 700, "center");
-    }
-
-    // Statistieken-knop (linksboven, spiegelbeeldig aan de medailleknop)
     if (VOORTGANG) {
       var sk = statsKnop();
-      s.fillStyle = "rgba(255,255,255,0.90)";
-      rond(sk.x + sk.b / 2, sk.y + sk.h / 2, sk.b / 2, sk.h / 2, 12); s.fill();
-      s.strokeStyle = "rgba(52,90,44,0.5)"; s.lineWidth = 1.5;
-      rond(sk.x + sk.b / 2, sk.y + sk.h / 2, sk.b / 2, sk.h / 2, 12); s.stroke();
-      tekstPassend("Stats", sk.x + sk.b / 2, sk.y + sk.h / 2 + 4, Math.min(12, sk.b * 0.26), "#3c5a37", 700, sk.b - 4);
-    }
-    // Dagboek-knop (rechts van stats)
-    if (VOORTGANG) {
+      tekst("Stats", sk.x + sk.b / 2, sk.y + sk.h / 2 + 5, Math.min(13, sk.h * 0.40),
+        "rgba(255,255,255,0.90)", 700, "center");
+
       var dk = dagboekKnop();
-      s.fillStyle = "rgba(255,255,255,0.90)";
-      rond(dk.x + dk.b / 2, dk.y + dk.h / 2, dk.b / 2, dk.h / 2, 12); s.fill();
-      s.strokeStyle = "rgba(52,90,44,0.5)"; s.lineWidth = 1.5;
-      rond(dk.x + dk.b / 2, dk.y + dk.h / 2, dk.b / 2, dk.h / 2, 12); s.stroke();
-      tekstPassend("Dagboek", dk.x + dk.b / 2, dk.y + dk.h / 2 + 4, Math.min(10, dk.b * 0.24), "#3c5a37", 700, dk.b - 4);
+      tekst("Dagboek", dk.x + dk.b / 2, dk.y + dk.h / 2 + 5, Math.min(13, dk.h * 0.40),
+        "rgba(255,255,255,0.90)", 700, "center");
+
+      // Medailleteller rechts in de secundaire balk
+      if (VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0) {
+        var gehad = VOORTGANG.medaillesGehaald ? VOORTGANG.medaillesGehaald() : 0;
+        var mk = medailleKnop();
+        var myc = rasterBoven() + (menuRijBoven() - rasterBoven()) / 2;
+        tekenMedaille(mk.x + mk.b / 2, myc, Math.min(mk.b * 0.38, 12), true);
+        tekst(gehad + "/" + VOORTGANG.medaillesTotaal(),
+          mk.x + mk.b / 2, myc + 15, 10, "rgba(255,255,255,0.80)", 600, "center");
+      }
+    }
+
+    // Canvas clipt naar het scrollvenster voor de hoofdstukrijen
+    s.save();
+    s.beginPath();
+    s.rect(0, menuRijBoven(), DB, menuRijOnder() - menuRijBoven());
+    s.clip();
+    var rijen = hoofdstukRijen();
+    for (var i = 0; i < rijen.length; i++) tekenHoofdstukRij(rijen[i]);
+    s.restore();
+
+    // Scroll-indicator (dunne balk rechts) als er meer rijen zijn dan passen
+    var scrollMax = menuScrollMax();
+    if (scrollMax > 0) {
+      var vensterH = menuRijOnder() - menuRijBoven();
+      var barH = Math.max(28, vensterH * vensterH / (vensterH + scrollMax));
+      var barY = menuRijBoven() + (T.menuScroll / scrollMax) * (vensterH - barH);
+      s.fillStyle = "rgba(52,90,44,0.35)";
+      s.beginPath(); s.arc(DB - 4, barY + barH / 2, 3, 0, Math.PI * 2); s.fill();
+      s.fillRect(DB - 5.5, barY, 3, barH);
     }
 
     tekstPassend(AANRAAK ? "tik een hoofdstuk aan" : "pijltjes kiezen, Enter openen",
       DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
   }
 
-  function tekenHoofdstukTegel(t) {
+  function tekenHoofdstukRij(t) {
     var hs = t.i;
     var open = missieOpen(hs * PER_HOOFDSTUK);
     var gedaan = gehaaldIn(hs);
-    var rand = T.cursor === hs ? "#e9a93c" : "rgba(52,90,44,0.4)";
-    tegelVlak(t, open ? "rgba(255,255,255,0.9)" : "rgba(126,138,124,0.34)", rand);
-    var mx = t.x + t.b / 2;
+    var volledig = gedaan >= PER_HOOFDSTUK;
+
+    // Achtergrond
+    var achtergrond = open ? "rgba(255,255,255,0.90)" : "rgba(126,138,124,0.34)";
+    s.fillStyle = achtergrond;
+    rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 8); s.fill();
+
+    // Oranje rand als cursor op deze rij staat
+    if (T.cursor === t.i) {
+      s.strokeStyle = "#e9a93c"; s.lineWidth = 2.5;
+      rond(t.x + t.b / 2, t.y + t.h / 2, t.b / 2, t.h / 2, 8); s.stroke();
+    }
+
+    // Cirkelbadge met hoofdstuknummer
+    var cr = Math.min(t.h * 0.38, 20);
+    var cx = t.x + cr + 10, cy = t.y + t.h / 2;
+    s.beginPath(); s.arc(cx, cy, cr, 0, Math.PI * 2);
+    s.fillStyle = open ? "#2e6b2a" : "rgba(58,72,56,0.60)"; s.fill();
+    tekst(String(hs + 1), cx, cy + 5, Math.min(14, cr * 0.85), "#fff", 800, "center");
+
+    // Naam (links, na badge)
+    var naamX = t.x + cr * 2 + 18;
+    var maxB = t.b - cr * 2 - 18 - 70; // ruimte rechts voor voortgang
+    tekstPassend(HOOFDSTUKKEN[hs], naamX + maxB / 2, cy + 5,
+      open ? 14 : 13,
+      open ? "#20401f" : "rgba(50,64,48,0.80)",
+      open ? 700 : 600, maxB);
+
     if (!open) {
-      tekenSlot(mx, t.y + t.h * 0.44, Math.min(t.b, t.h) * 0.42, "rgba(58,72,56,0.8)");
-      tekstPassend("Hoofdstuk " + (hs + 1), mx, t.y + t.h - 10, 11, "rgba(50,64,48,0.85)", 600, t.b - 8);
-      return;
+      // Slotpictogram rechts
+      tekenSlot(t.x + t.b - 20, cy, Math.min(t.h * 0.30, 14), "rgba(58,72,56,0.80)");
+    } else if (VOORTGANG) {
+      if (volledig) {
+        // Groen vinkje rechts (drie lijnstukken, geen emoji)
+        var vx = t.x + t.b - 26, vy = cy;
+        s.strokeStyle = "#2e6b2a"; s.lineWidth = 2.5; s.lineCap = "round"; s.lineJoin = "round";
+        s.beginPath();
+        s.moveTo(vx - 9, vy);
+        s.lineTo(vx - 3, vy + 7);
+        s.lineTo(vx + 9, vy - 7);
+        s.stroke();
+      } else {
+        // Dunne voortgangsbalk rechts (52px breed, 5px hoog)
+        var bw = 52, bh = 5;
+        var bx = t.x + t.b - bw - 10, by = cy - bh / 2;
+        s.fillStyle = "rgba(46,107,42,0.18)";
+        rond(bx + bw / 2, by + bh / 2, bw / 2, bh / 2, bh / 2); s.fill();
+        if (gedaan > 0) {
+          var deel = bw * (gedaan / PER_HOOFDSTUK);
+          s.fillStyle = "#7fd14f";
+          rond(bx + deel / 2, by + bh / 2, deel / 2, bh / 2, bh / 2); s.fill();
+        }
+      }
     }
-    tekst(String(hs + 1), mx, t.y + t.h * 0.34, Math.min(24, t.h * 0.30), "#20401f", 800, "center");
-    tekstPassend(HOOFDSTUKKEN[hs], mx, t.y + Math.min(t.h * 0.60, t.h - 23), 11, "#3c5a37", 600, t.b - 8);
-    if (!VOORTGANG) return;                      // zonder voortgang geen balkje
-    var bw = t.b - 18, bx = t.x + 9, by = t.y + t.h - 14;
-    s.fillStyle = "rgba(46,107,42,0.16)";
-    rond(bx + bw / 2, by, bw / 2, 3.5, 3.5); s.fill();
-    if (gedaan > 0) {
-      var deel = bw * (gedaan / PER_HOOFDSTUK);
-      s.fillStyle = gedaan >= PER_HOOFDSTUK ? "#2e6b2a" : "#7fd14f";
-      rond(bx + deel / 2, by, deel / 2, 3.5, 3.5); s.fill();
-    }
-    // Op een kort tegel past het getal niet meer boven het balkje; dan zegt het
-    // balkje zelf genoeg.
-    if (t.h >= 58) tekst(gedaan + "/" + PER_HOOFDSTUK, mx, by - 7, 10, "#5a7755", 600, "center");
+
+    // Dunne scheidslijn onderaan
+    s.strokeStyle = "rgba(52,90,44,0.10)"; s.lineWidth = 1;
+    s.beginPath(); s.moveTo(t.x + 8, t.y + t.h + 1); s.lineTo(t.x + t.b - 8, t.y + t.h + 1); s.stroke();
   }
 
   function sterrenInHoofdstuk(hs) {
@@ -1946,13 +2021,13 @@
 
   // ---------------------------------------------------------------- statistieken-scherm
   function statsKnop() {
-    var maat = Math.max(30, Math.round(Math.min(DB, DH) * 0.085));
-    return { x: Math.max(10, Math.round(DB * 0.035)),
-      y: Math.round(DH * 0.085) - maat / 2, b: maat, h: maat };
+    var h = Math.round(DH * 0.072) - 4;
+    var y = rasterBoven() + 4;
+    return { x: 12, y: y, b: 78, h: h };
   }
   function dagboekKnop() {
     var sk = statsKnop();
-    return { x: sk.x + sk.b + 4, y: sk.y, b: sk.b, h: sk.h };
+    return { x: sk.x + sk.b + 6, y: sk.y, b: 86, h: sk.h };
   }
   function schattenboekKnop() {
     // Kleine knop rechtsonder in het statistiekenscherm
@@ -2736,13 +2811,17 @@
       if (inTegel(knoppen.verder, p)) { startVolgende(); return; }
       if (knoppen.dag && inTegel(knoppen.dag, p)) { startDag(); return; }
       if (VOORTGANG && knoppen.kast && inTegel(knoppen.kast, p)) { klinkt("tik"); T.stand = "kast"; return; }
-      if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0 &&
-          inTegel(medailleKnop(), p)) { klinkt("tik"); T.stand = "medailles"; return; }
       if (VOORTGANG && inTegel(statsKnop(), p)) { klinkt("tik"); T.stand = "stats"; return; }
       if (VOORTGANG && inTegel(dagboekKnop(), p)) { klinkt("tik"); T.stand = "dagboek"; return; }
+      if (VOORTGANG && VOORTGANG.medaillesTotaal && VOORTGANG.medaillesTotaal() > 0 &&
+          inTegel(medailleKnop(), p)) { klinkt("tik"); T.stand = "medailles"; return; }
+      // Scroll registreren als de aanraak in het scrollvenster valt
+      if (p.y >= menuRijBoven() && p.y <= menuRijOnder()) {
+        T.menuSleep = { y: p.y, start: T.menuScroll, bewogen: false };
+      }
       var ht = hoofdstukTegels();
       for (var i = 0; i < ht.length; i++) {
-        if (inTegel(ht[i], p)) { openHoofdstuk(ht[i].i); return; }
+        if (inMenuRij(ht[i], p)) { openHoofdstuk(ht[i].i); return; }
       }
       return;
     }
@@ -2825,6 +2904,14 @@
     T.stuur = { aan: true, bx: p.x, by: p.y, dx: 0, dy: 0, id: e.pointerId };
   });
   doek.addEventListener("pointermove", function (e) {
+    if (T.stand === "start" && T.menuSleep) {
+      var dy = T.menuSleep.y - doekPunt(e).y;
+      if (Math.abs(dy) > 6) T.menuSleep.bewogen = true;
+      if (T.menuSleep.bewogen) {
+        T.menuScroll = Math.max(0, Math.min(menuScrollMax(), T.menuSleep.start + dy));
+        return;  // geen game-stuur terwijl we scrollen
+      }
+    }
     if (!T.stuur || !T.stuur.aan || T.stuur.id !== e.pointerId) return;
     var p = doekPunt(e);
     var dx = p.x - T.stuur.bx, dy = p.y - T.stuur.by;
@@ -2833,6 +2920,7 @@
     T.stuur.dx = dx / l * m; T.stuur.dy = dy / l * m;
   });
   doek.addEventListener("pointerup", function () {
+    T.menuSleep = null;
     T.stuur = null;
   });
   doek.addEventListener("pointercancel", function () { T.stuur = null; });
