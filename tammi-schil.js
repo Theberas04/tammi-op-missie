@@ -383,6 +383,103 @@
     }
   };
 
+  // ---------------------------------------------------------------- actiecodes
+  // Codes die je in Tammi's kast kunt invoeren om speciale dingen te ontgrendelen.
+  // De master-code ontgrendelt alles in één keer.
+  //
+  // GEHEIM: de codes staan hier als eenvoudige strings. Ze zijn bedoeld als
+  // cadeaucode voor familie en vrienden, niet als beveiliging.
+  var CODES = [
+    { code: "TAMMI-ALLES",   soort: "alles",   tekst: "Alles ontgrendeld!" },
+    { code: "TAMMI-RIJK",    soort: "munten",  waarde: 999, tekst: "+999 munten!" },
+    { code: "TAMMI-BOOST",   soort: "spullen", waarde: 5,   tekst: "5x elk spul in je zak!" },
+    { code: "TAMMI-VRIJ",    soort: "missies", tekst: "Alle missies open!" },
+    { code: "TAMMI-VACHT",   soort: "vacht",   waarde: "bos", tekst: "Bosgroen vacht verdiend!" },
+    { code: "TAMMI-STER",    soort: "vacht",   waarde: "sterrenvacht", tekst: "Sterrenvacht verdiend!" },
+    { code: "TAMMI-2025",    soort: "munten",  waarde: 2025, tekst: "+2025 munten! Gelukkig nieuwjaar!" },
+    { code: "TAMMI-FAMILIE", soort: "alles",   tekst: "Alles ontgrendeld voor de familie!" },
+  ];
+
+  function vindCode(ingevoerd) {
+    var schoon = (ingevoerd || "").toUpperCase().trim();
+    for (var i = 0; i < CODES.length; i++) {
+      if (CODES[i].code === schoon) return CODES[i];
+    }
+    return null;
+  }
+
+  var gebruikteCodeSleutel = "tammi.codes-gebruikt";
+  function codeAlGebruikt(code) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(gebruikteCodeSleutel) || "[]");
+      return lijst.indexOf(code) >= 0;
+    } catch (e) { return false; }
+  }
+  function markeerCodeGebruikt(code) {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(gebruikteCodeSleutel) || "[]");
+      if (lijst.indexOf(code) < 0) {
+        lijst.push(code);
+        localStorage.setItem(gebruikteCodeSleutel, JSON.stringify(lijst));
+      }
+    } catch (e) { /* niets */ }
+  }
+
+  function losCodes(ingevoerd) {
+    var gevonden = vindCode(ingevoerd);
+    if (!gevonden) return { ok: false, tekst: "Onbekende code. Probeer het opnieuw." };
+    // Eénmalige codes (niet 'munten') mogen maar één keer gebruikt worden.
+    var eenmalig = gevonden.soort !== "munten";
+    if (eenmalig && codeAlGebruikt(gevonden.code)) return { ok: false, tekst: "Deze code is al gebruikt." };
+
+    var berichten = [gevonden.tekst];
+
+    if (gevonden.soort === "munten" || gevonden.soort === "alles") {
+      var bedrag = gevonden.soort === "alles" ? 9999 : (gevonden.waarde || 500);
+      munten += bedrag;
+      bewaarMunten();
+      if (gevonden.soort === "alles") berichten.push("+9999 munten");
+    }
+    if (gevonden.soort === "vacht" || gevonden.soort === "alles") {
+      var teGevenVachten = gevonden.soort === "alles"
+        ? ["goud", "sneeuw", "schaduw", "bos", "zonsondergang", "sterrenvacht"]
+        : [gevonden.waarde];
+      for (var v = 0; v < teGevenVachten.length; v++) {
+        var vn = teGevenVachten[v];
+        if (vn && vachten.indexOf(vn) < 0) {
+          vachten.push(vn);
+          berichten.push(vn + " vacht");
+        }
+      }
+      schrijf(S_VACHTEN, JSON.stringify(vachten));
+    }
+    if (gevonden.soort === "missies" || gevonden.soort === "alles") {
+      var nieuwHoogste = aantalMissies() - 1;
+      if (nieuwHoogste > hoogste) {
+        hoogste = nieuwHoogste;
+        window.TammiVoortgang.hoogste = hoogste;
+        bewaarHoogste(hoogste);
+        berichten.push("alle " + aantalMissies() + " missies open");
+      }
+    }
+    if (gevonden.soort === "spullen" || gevonden.soort === "alles") {
+      var n = gevonden.waarde || 9;
+      var srt = WINKEL ? WINKEL.SPULLEN : [];
+      for (var sp2 = 0; sp2 < srt.length; sp2++) {
+        voorraad[srt[sp2].naam] = n;
+      }
+      schrijf(S_SPULLEN, JSON.stringify(voorraad));
+      berichten.push(n + "x elk spul");
+    }
+    if (eenmalig) markeerCodeGebruikt(gevonden.code);
+    verversMedailles();
+    toonVoortgang();
+    return { ok: true, tekst: berichten.join(" · ") };
+  }
+
+  window.TammiVoortgang.losCodes = losCodes;
+  window.TammiVoortgang.vindCode = vindCode;
+
   // ---------------------------------------------------------------- het contract
   window.Speelhal = {
     bezig: function (score) {
@@ -744,5 +841,68 @@
       var h = document.getElementById("hud-melding");
       if (h) h.textContent = "Update: " + tekst;
     };
+
+    // --------------------------------------------------- data-export en -import
+    // De voortgang wordt geëxporteerd als een base64-gecodeerde JSON-string.
+    // Die string kun je kopiëren en op een ander apparaat importeren.
+    var EXPORT_SLEUTELS = [
+      "tammi.hoogste-missie", "tammi.uitslagen", "tammi.munten",
+      "tammi.vacht", "tammi.vachten", "tammi.spullen",
+      "tammi.dag", "tammi.reeks", "tammi.reeksdag", "tammi.bestereeks",
+      "tammi.schatten", "tammi.dagmissies", "tammi.medailles",
+      "tammi.sterrenvacht", "tammi.codes-gebruikt", "tammi.bostijd"
+    ];
+    function exporteerVoortgang() {
+      var data = {};
+      for (var i = 0; i < EXPORT_SLEUTELS.length; i++) {
+        try {
+          var v = localStorage.getItem(EXPORT_SLEUTELS[i]);
+          if (v !== null) data[EXPORT_SLEUTELS[i]] = v;
+        } catch (e) { /* niets */ }
+      }
+      data["tammi.exportdatum"] = new Date().toISOString().slice(0, 10);
+      try { return btoa(unescape(encodeURIComponent(JSON.stringify(data)))); }
+      catch (e) { return ""; }
+    }
+    function importeerVoortgang(code) {
+      try {
+        var tekst = decodeURIComponent(escape(atob(code.trim())));
+        var data = JSON.parse(tekst);
+        if (!data || typeof data !== "object") return "Ongeldige code.";
+        for (var sleutel in data) {
+          if (Object.prototype.hasOwnProperty.call(data, sleutel) &&
+              sleutel.indexOf("tammi.") === 0) {
+            localStorage.setItem(sleutel, data[sleutel]);
+          }
+        }
+        return "Gegevens geïmporteerd! Herstart de app om ze te laden.";
+      } catch (e) {
+        return "Kon de code niet lezen: " + e.message;
+      }
+    }
+
+    var exportKnop = document.getElementById("inst-exporteer");
+    var exportTekst = document.getElementById("inst-export-tekst");
+    var importKnop = document.getElementById("inst-importeer");
+    var importTekst = document.getElementById("inst-import-tekst");
+    var importStatus = document.getElementById("inst-import-status");
+
+    if (exportKnop && exportTekst) {
+      exportKnop.addEventListener("click", function () {
+        var code = exporteerVoortgang();
+        exportTekst.value = code;
+        exportTekst.select();
+        try { document.execCommand("copy"); } catch (e) { /* niets */ }
+        exportKnop.textContent = "Gekopieerd!";
+        setTimeout(function () { exportKnop.textContent = "Exporteer mijn voortgang"; }, 2000);
+      });
+    }
+    if (importKnop && importTekst && importStatus) {
+      importKnop.addEventListener("click", function () {
+        var code = importTekst.value.trim();
+        if (!code) { importStatus.textContent = "Plak eerst een exportcode."; return; }
+        importStatus.textContent = importeerVoortgang(code);
+      });
+    }
   })();
 })();

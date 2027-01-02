@@ -292,6 +292,19 @@ body.volledig .vlak { padding: 0; }
   border: 0; border-radius: 12px; cursor: pointer;
 }
 .inst-sluiten:active { background: #214d29; }
+.inst-actie-knop {
+  display: block; width: 100%; margin: .4rem 0 .2rem;
+  padding: .5rem; font-size: .9rem; font-weight: 600;
+  background: rgba(47,107,58,0.12); color: #2f6b3a;
+  border: 1px solid #c8ddc9; border-radius: 10px; cursor: pointer;
+}
+.inst-actie-knop:active { background: rgba(47,107,58,0.25); }
+.inst-tekstvak {
+  display: block; width: 100%; font-size: .75rem;
+  border: 1px solid #c8c0a8; border-radius: 8px;
+  padding: .35rem .55rem; background: #fff; color: #1e2a18;
+  resize: vertical; font-family: monospace;
+}
 
 /* ---------------------------------------------------------------- opa-modus */
 .opa-modus { font-size: 19px !important; }

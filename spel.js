@@ -1656,6 +1656,7 @@
   function kastSpulTegels() {
     return raster(spullenLijst().length, 3, Math.round(DH * 0.71), Math.round(DH * 0.87));
   }
+  function kastCodeKnop() { return { x: DB / 2 - 72, y: DH - 20, b: 144, h: 18 }; }
   function kiesOfKoopVacht(vacht) {
     if (!vacht || !VOORTGANG) { klinkt("tik"); return; }
     if (vachtLijst().indexOf(vacht.naam) >= 0) {
@@ -1722,7 +1723,12 @@
     }
 
     tekstPassend(AANRAAK ? "tik een vacht of een spul aan" : "tik aan om te kopen; Escape gaat terug",
-      DB / 2, DH - 14, 13, "#3c5a37", 500, DB - 16);
+      DB / 2, DH - 36, 13, "#3c5a37", 500, DB - 16);
+    // Code invoeren: kleine knop onderaan
+    var codeKnop = kastCodeKnop();
+    s.fillStyle = "rgba(52,90,44,0.12)";
+    rond(codeKnop.x + codeKnop.b / 2, codeKnop.y + codeKnop.h / 2, codeKnop.b / 2, codeKnop.h / 2, 10); s.fill();
+    tekstPassend("Code invoeren", codeKnop.x + codeKnop.b / 2, codeKnop.y + codeKnop.h / 2 + 4, 12, "#2e6b2a", 600, codeKnop.b - 8);
   }
 
   function tekenGehaald() {
@@ -2122,6 +2128,17 @@
     }
     if (T.stand === "kast") {
       if (inTegel(terugKnop(), p)) { klinkt("tik"); T.stand = "start"; return; }
+      // Code invoeren via een native prompt (werkt in WebView)
+      if (inTegel(kastCodeKnop(), p)) {
+        klinkt("tik");
+        var ingevoerd = window.prompt("Voer een actiecode in:", "");
+        if (ingevoerd && VOORTGANG && VOORTGANG.losCodes) {
+          var uitkomst = VOORTGANG.losCodes(ingevoerd);
+          meldKort(uitkomst.tekst);
+          if (uitkomst.ok) klinkt("medaille"); else klinkt("tik");
+        }
+        return;
+      }
       var vt = kastVachtTegels();
       for (var v = 0; v < vt.length; v++) {
         if (inTegel(vt[v], p)) { kiesOfKoopVacht(vachtenLijst()[v]); return; }

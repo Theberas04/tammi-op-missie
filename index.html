@@ -88,7 +88,15 @@
       </label>
     </section>
 
-    <div id="inst-weetje" class="inst-weetje"></div>
+    <section>
+      <h3>Gegevens delen</h3>
+      <p style="font-size:.82rem;color:#5a7755;margin:.2rem 0 .5rem">Exporteer je voortgang als een code en importeer die op een ander apparaat.</p>
+      <button id="inst-exporteer" class="inst-actie-knop">Exporteer mijn voortgang</button>
+      <textarea id="inst-export-tekst" class="inst-tekstvak" placeholder="Je exportcode verschijnt hier..." rows="3" readonly></textarea>
+      <button id="inst-importeer" class="inst-actie-knop">Importeer voortgang</button>
+      <textarea id="inst-import-tekst" class="inst-tekstvak" placeholder="Plak hier een exportcode van een ander apparaat..." rows="3"></textarea>
+      <p id="inst-import-status" style="font-size:.8rem;color:#2f6b3a;margin:.3rem 0 0"></p>
+    </section>
 
     <button id="inst-sluiten" class="inst-sluiten">Opslaan en sluiten</button>
   </div>
