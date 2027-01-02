@@ -3,7 +3,7 @@
 ![Missies](https://img.shields.io/badge/missies-2000%20in%2050%20hoofdstukken-2f6b3a)
 ![Platform](https://img.shields.io/badge/platform-Android%207%2B-3ddc84)
 ![Internet](https://img.shields.io/badge/internet-niet%20nodig-0f9d58)
-![Versie](https://img.shields.io/badge/versie-3.3.0-1b1f2a)
+![Versie](https://img.shields.io/badge/versie-3.4.0-1b1f2a)
 ![Licentie](https://img.shields.io/badge/licentie-alle%20rechten%20voorbehouden-c0272d)
 
 Het zoekspel **Tammi op missie** uit de Speelhal, als app voor op de telefoon.
@@ -18,7 +18,7 @@ manifest; de spellenbundel (code én de zestien beelden) zit in de APK.
 
 ## Installeren
 
-Download `Tammi-op-missie-Android-3.3.0.apk` van de
+Download `Tammi-op-missie-Android-3.4.0.apk` van de
 [laatste uitgave](../../releases/latest) en open hem op de telefoon. Android
 vraagt dan om "onbekende bronnen" toe te staan voor de app die hem opent — dat is
 normaal voor een APK die niet uit de Play Store komt.
@@ -337,6 +337,41 @@ of iemand met zwart langs de stenen was gegaan. Die ondergrens is nu weg, de toe
 happen uit het mos genomen: witte spikkels), en de roze gloed wordt nu voor driekwart
 weggehaald en voor een kwart omgezet in groen — anders wordt een steen dof grijs in
 plaats van dat hij het groen van het bos opneemt.
+
+## Wat is nieuw in 3.4.0 — modi, seizoenen en verzamelingen
+
+* **Rustige modus.** Nieuwe instelling: de klok loopt wel mee voor de sterren, maar de
+  missie gaat nooit meer af op de tijd. In de HUD staat dan "rustig" in plaats van de tijd.
+* **Donkere modus.** Nieuwe instelling los van de nacht-modus: de wereld is donker op een
+  lichtcirkel rond Tammi na. Verre schatten lichten heel zwak op, en de cirkel wordt groter
+  met de zaklamp.
+* **Eindbaas.** Na alle 2000 missies wacht de eindbaasmissie: de grote schaduwwolf met drie
+  fases. Bij elke gevonden schat lost een deel van de schaduw op. Er is een eigen
+  eindscherm en de medaille/trofee **Eindbaas verslagen**.
+* **Tammi's huis.** Nieuw scherm (knop in de secundaire balk) met Tammi's bed, de kast met
+  de gekozen vacht en een plank met haar mooiste vondsten. De knop **Uitrusten** geeft
+  eenmalig per dag 20 munten.
+* **Bos-tuin.** Nieuw scherm waar je plant wat je vindt (eikel, bes, zaadje). Elke plant
+  groeit per dag een stap: zaadje, spruit, plant, boom, grote boom. Bewaard in `tammi.tuin`.
+* **Printbare kleurplaten.** Nieuw scherm met zes kleurplaten (Tammi, schat, boom, vlinder,
+  eekhoorn, huisje), allemaal met paden getekend. Een knop bewaart het doek als PNG.
+* **Verjaardagsmodus.** Automatisch op Tammi's verjaardag (3 februari) of je eigen dag:
+  slingers in het menu, een feestmuts bij Tammi, een taart in de wereld en eenmalig 50 munten.
+* **Winterevenement.** In december: sneeuw in menu en wereld, een kerstboom bij missies en
+  een sneeuwpop die je kunt aantikken voor een weetje. Eenmalig 30 munten.
+* **Paaseieren.** In maart en april liggen er soms verstopte eieren in een missie. Ze worden
+  geteld in `tammi.eieren`, staan op het statistiekenscherm en geven bij tien een medaille.
+* **Zomerkamp.** In juni, juli en augustus: een kampvuur in de wereld en een tent in het
+  menu. Eenmalig 30 munten.
+* **Bladerenjacht.** In september tot november waaien er extra bladeren. Vang er vijftien in
+  één missie voor bonuspunten; het totaal staat in `tammi.bladeren`.
+* **Mysterieuze vacht.** Zilvergrijs met een zachte gloed. Niet te koop; je krijgt hem pas
+  als je alle vijftig baasmissies hebt verslagen.
+* **Trofeeenkast.** Nieuw scherm met alle trofeeen op een plank (eindbaas, records, reeksen,
+  perfecte hoofdstukken, de bosboom, eieren), elk met een tekening en uitleg, grijs als je
+  hem nog niet hebt.
+* **Vogels en wind.** Nieuwe instelling: een zachte achtergrondlaag met vogelgeluiden en wind,
+  helemaal door de browser gemaakt (geen bestanden). Speelt alleen tijdens het spelen.
 
 ## Wat is nieuw in 3.3.0 — verhaal en beloningen
 

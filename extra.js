@@ -853,6 +853,133 @@
     return r;
   }
 
+  // ---------------------------------------------------------------- seizoenen (ronde 4)
+  // De maand van vandaag bepaalt welk evenement er loopt: winter in december,
+  // lente in maart/april, zomer in juni/juli/augustus, herfst in september tot
+  // november. Zo kan een gewone proef met een vaste datum natrekken wat er hoort
+  // te gebeuren.
+  function maandIndex(nu) { return new Date(typeof nu === "number" ? nu : Date.now()).getMonth(); }
+  function isWinter(nu) { return seizoenVan(maandIndex(nu)) === "winter"; }
+  function isLente(nu) { return seizoenVan(maandIndex(nu)) === "lente"; }
+  function isZomer(nu) { return seizoenVan(maandIndex(nu)) === "zomer"; }
+  function isHerfst(nu) { return seizoenVan(maandIndex(nu)) === "herfst"; }
+  // December: het winterevenement met sneeuw en de sneeuwpop.
+  function isDecember(nu) { return maandIndex(nu) === 11; }
+  // Maart of april: de paaseieren liggen in het bos.
+  function isPaastijd(nu) { var m = maandIndex(nu); return m === 2 || m === 3; }
+  // Juni, juli of augustus: het zomerkamp.
+  function isZomerkamp(nu) { var m = maandIndex(nu); return m === 5 || m === 6 || m === 7; }
+  // September tot en met november: de bladerenjacht.
+  function isBladerjacht(nu) { var m = maandIndex(nu); return m >= 8 && m <= 10; }
+  // De verjaardagsmodus: Tammi's verjaardag (3 februari) of jouw eigen datum.
+  function verjaardagsmodus(nu, eigenVerjaardag) { return geboorteVandaag(nu, eigenVerjaardag); }
+
+  // ---------------------------------------------------------------- paaseieren
+  // Tijdens het paasseizoen liggen er soms eieren verstopt in een missie. Elke
+  // geraapt ei telt mee in één doorlopende teller.
+  var S_EIEREN = "tammi.eieren";
+  function eieren() {
+    try { var n = parseInt(localStorage.getItem(S_EIEREN), 10); return isFinite(n) && n >= 0 ? n : 0; }
+    catch (e) { return 0; }
+  }
+  function voegEiToe() {
+    var n = eieren() + 1;
+    try { localStorage.setItem(S_EIEREN, String(n)); } catch (e) { /* geen opslag */ }
+    return n;
+  }
+
+  // ---------------------------------------------------------------- bladerenjacht
+  // In het najaar waaien er extra bladeren rond. Hoeveel je er in totaal gevangen
+  // hebt, staat in één teller.
+  var S_BLADEREN = "tammi.bladeren";
+  function bladeren() {
+    try { var n = parseInt(localStorage.getItem(S_BLADEREN), 10); return isFinite(n) && n >= 0 ? n : 0; }
+    catch (e) { return 0; }
+  }
+  function voegBladerenToe(aantal) {
+    var bij = Math.max(0, aantal | 0);
+    var n = bladeren() + bij;
+    try { localStorage.setItem(S_BLADEREN, String(n)); } catch (e) { /* geen opslag */ }
+    return n;
+  }
+
+  // ---------------------------------------------------------------- bos-tuin
+  // Je plant wat je vindt (eikel, bes of zaadje). Elke plant groeit per dag één
+  // stap: zaadje, spruit, plant, boom, grote boom. Bijgehouden onder tammi.tuin.
+  var S_TUIN = "tammi.tuin";
+  var TUIN_SOORTEN = ["eikel", "bes", "zaadje"];
+  var TUIN_STADIA = ["zaadje", "spruit", "plant", "boom", "grote boom"];
+  var TUIN_MAX = 12;
+  function tuin() {
+    try {
+      var lijst = JSON.parse(localStorage.getItem(S_TUIN) || "[]");
+      if (Object.prototype.toString.call(lijst) !== "[object Array]") return [];
+      return lijst.filter(function (p) {
+        return p && TUIN_SOORTEN.indexOf(p.soort) >= 0 && typeof p.dag === "number";
+      }).map(function (p) { return { soort: p.soort, dag: p.dag | 0 }; });
+    } catch (e) { return []; }
+  }
+  function tuinBewaar(lijst) {
+    try { localStorage.setItem(S_TUIN, JSON.stringify(lijst)); } catch (e) { /* geen opslag */ }
+    return lijst;
+  }
+  function plantZet(soort, nu) {
+    if (TUIN_SOORTEN.indexOf(soort) < 0) return false;
+    var lijst = tuin();
+    if (lijst.length >= TUIN_MAX) return false;
+    var dag = Math.floor((nu || Date.now()) / 86400000);
+    if (lijst.some(function (p) { return p.dag === dag; })) return false;  // één plant per dag
+    lijst.push({ soort: soort, dag: dag });
+    tuinBewaar(lijst);
+    return true;
+  }
+  // In welk groeistadium staat deze plant vandaag? (0 zaadje t/m 4 grote boom)
+  function tuinStap(plant, nu) {
+    if (!plant || typeof plant.dag !== "number") return 0;
+    var dagen = Math.floor((nu || Date.now()) / 86400000) - plant.dag;
+    return Math.max(0, Math.min(TUIN_STADIA.length - 1, dagen | 0));
+  }
+  // De hele tuin met het stadium van vandaag erbij.
+  function tuinMetStadium(nu) {
+    return tuin().map(function (p) { return { soort: p.soort, stap: tuinStap(p, nu), dag: p.dag }; });
+  }
+
+  // ---------------------------------------------------------------- thuis uitrusten
+  // In Tammi's huis mag je één keer per dag uitrusten voor twintig munten.
+  var S_Uitgerust = "tammi.uitgerust";
+  function uitgerustVandaag(nu) {
+    try {
+      var dag = String(Math.floor((nu || Date.now()) / 86400000));
+      return localStorage.getItem(S_Uitgerust) === dag;
+    } catch (e) { return false; }
+  }
+  function markeerUitgerust(nu) {
+    try { localStorage.setItem(S_Uitgerust, String(Math.floor((nu || Date.now()) / 86400000))); }
+    catch (e) { /* geen opslag */ }
+    return true;
+  }
+
+  // ---------------------------------------------------------------- trofeeenkast
+  // Alle trofeeën bij elkaar, met een korte uitleg. Wat je nog niet hebt, staat
+  // grijs. De stand komt van de schil; een gewone proef kan de grenzen narekenen.
+  function trofeeLijst(stand) {
+    var s = stand || {};
+    return [
+      { naam: "eindbaas", titel: "Eindbaas verslagen", uitleg: "versloeg de grote schaduwwolf in drie fases",
+        gehaald: !!s.eindbaas },
+      { naam: "records", titel: "Records", uitleg: "zette een persoonlijk record neer",
+        gehaald: (s.beste | 0) > 0 },
+      { naam: "reeksen", titel: "Reeksen", uitleg: "speelde zeven dagen achter elkaar",
+        gehaald: (s.besteReeks | 0) >= 7 },
+      { naam: "perfecte-hoofdstukken", titel: "Perfecte hoofdstukken", uitleg: "haalde elk hoofdstuk met drie sterren",
+        gehaald: (s.perfecteHoofdstukken | 0) >= 1 },
+      { naam: "bosboom", titel: "De bosboom", uitleg: "liet het boompje tot de volle grootte groeien",
+        gehaald: (s.bosboom | 0) >= 5 },
+      { naam: "eieren", titel: "Eierenzoeker", uitleg: "vond tien paaseieren in het bos",
+        gehaald: (s.eieren | 0) >= 10 }
+    ];
+  }
+
   window.TammiExtra = {
     weetje: weetje,
     dagboekZin: dagboekZin,
@@ -925,5 +1052,29 @@
     bosboomStadium: bosboomStadium,
     records: records,
     werkRecordsBij: werkRecordsBij,
+    // Ronde 4: seizoenen, verzamelingen, bos-tuin en de trofeeenkast.
+    maandIndex: maandIndex,
+    isWinter: isWinter,
+    isLente: isLente,
+    isZomer: isZomer,
+    isHerfst: isHerfst,
+    isDecember: isDecember,
+    isPaastijd: isPaastijd,
+    isZomerkamp: isZomerkamp,
+    isBladerjacht: isBladerjacht,
+    verjaardagsmodus: verjaardagsmodus,
+    eieren: eieren,
+    voegEiToe: voegEiToe,
+    bladeren: bladeren,
+    voegBladerenToe: voegBladerenToe,
+    TUIN_SOORTEN: TUIN_SOORTEN,
+    TUIN_STADIA: TUIN_STADIA,
+    tuin: tuin,
+    plantZet: plantZet,
+    tuinStap: tuinStap,
+    tuinMetStadium: tuinMetStadium,
+    uitgerustVandaag: uitgerustVandaag,
+    markeerUitgerust: markeerUitgerust,
+    trofeeLijst: trofeeLijst
   };
 })();

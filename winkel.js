@@ -27,7 +27,12 @@
     { naam: "verjaardag", titel: "Verjaardag", prijs: -1, kleur: "255,220,50", sterkte: 0,
       verborgen: true,
       sprites: { loop: "tammi-verjaardag-loop", snuffel: "tammi-verjaardag-snuffel",
-                 front: "tammi-verjaardag-front" } }
+                 front: "tammi-verjaardag-front" } },
+    // De mysterieuze vacht: zilvergrijs met een zachte gloed. Niet te koop; je
+    // verdient hem pas als je alle vijftig baasmissies hebt verslagen. verborgen:true
+    // houdt hem uit de kast tot je hem echt hebt.
+    { naam: "mysterieus", titel: "Mysterieus", prijs: -1, kleur: "198,206,220", sterkte: 0.55,
+      gloed: true, verborgen: true }
   ];
 
   var SPULLEN = [

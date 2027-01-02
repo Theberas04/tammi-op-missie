@@ -184,6 +184,84 @@
     return true;
   }
 
+  // ------------------------------------------------------------ bosgeluid
+  // Een zachte achtergrondlaag met wind en vogelgeluiden, helemaal uit de browser
+  // zelf gemaakt (geen bestanden, dus de app blijft offline). De wind is gefilterde
+  // ruis, de vogels zijn korte fluitjes op willekeurige momenten.
+  var bosTikker = null;
+  var windBron = null;
+  var windVersterker = null;
+  function maakRuis(c, seconden) {
+    var n = Math.floor(c.sampleRate * seconden);
+    var buffer = c.createBuffer(1, n, c.sampleRate);
+    var data = buffer.getChannelData(0);
+    var laatste = 0;
+    for (var i = 0; i < n; i++) {
+      // Bruine ruis klinkt als wind in plaats van als statisch gekraak.
+      var wit = Math.random() * 2 - 1;
+      laatste = (laatste + 0.02 * wit) / 1.02;
+      data[i] = laatste * 3.5;
+    }
+    return buffer;
+  }
+  function vogelFluit(c) {
+    if (!c) return;
+    var aantal = 2 + Math.floor(Math.random() * 3);
+    var grond = 1700 + Math.random() * 1500;
+    var t0 = c.currentTime + 0.05;
+    for (var i = 0; i < aantal; i++) {
+      var osc = c.createOscillator();
+      var g = c.createGain();
+      osc.type = "sine";
+      var f = grond * (1 + (i % 2) * 0.18);
+      var start = t0 + i * 0.14;
+      osc.frequency.setValueAtTime(f, start);
+      osc.frequency.exponentialRampToValueAtTime(f * 1.15, start + 0.08);
+      g.gain.setValueAtTime(0.0001, start);
+      g.gain.exponentialRampToValueAtTime(0.045, start + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, start + 0.11);
+      osc.connect(g); g.connect(c.destination);
+      osc.start(start); osc.stop(start + 0.13);
+    }
+  }
+  function startBosgeluid() {
+    var c = context();
+    if (!c) return false;
+    stopBosgeluid();
+    try {
+      windBron = c.createBufferSource();
+      windBron.buffer = maakRuis(c, 3);
+      windBron.loop = true;
+      var lp = c.createBiquadFilter();
+      lp.type = "lowpass"; lp.frequency.value = 380;
+      windVersterker = c.createGain();
+      windVersterker.gain.setValueAtTime(0.0001, c.currentTime);
+      windVersterker.gain.exponentialRampToValueAtTime(0.05, c.currentTime + 1.2);
+      windBron.connect(lp); lp.connect(windVersterker); windVersterker.connect(c.destination);
+      windBron.start();
+    } catch (e) { windBron = null; }
+    if (window.setInterval) {
+      bosTikker = window.setInterval(function () {
+        if (Math.random() < 0.55) vogelFluit(context());
+      }, 2800);
+    }
+    return true;
+  }
+  function stopBosgeluid() {
+    if (bosTikker && window.clearInterval) window.clearInterval(bosTikker);
+    bosTikker = null;
+    try {
+      if (windVersterker && context()) {
+        windVersterker.gain.exponentialRampToValueAtTime(0.0001, context().currentTime + 0.4);
+      }
+      if (windBron) { windBron.stop(context().currentTime + 0.5); }
+    } catch (e) { /* de bron was al gestopt */ }
+    windBron = null;
+    windVersterker = null;
+    return true;
+  }
+  function speeltBosgeluid() { return !!bosTikker; }
+
   var inBrowser = typeof window !== "undefined" && !!window.addEventListener;
   if (inBrowser) {
     window.TammiGeluid = {
@@ -200,7 +278,11 @@
       startMelodie: startMelodie,
       stopMelodie: stopMelodie,
       speeltMuziek: function () { return !!muziekTikker; },
-      muziekHoofdstuk: function () { return muziekHoofdstuk; }
+      muziekHoofdstuk: function () { return muziekHoofdstuk; },
+      // Bosgeluid: vogels en wind tijdens het spelen.
+      startBosgeluid: startBosgeluid,
+      stopBosgeluid: stopBosgeluid,
+      speeltBosgeluid: speeltBosgeluid
     };
 
     // Zodra de speler iets aanraakt mag er geluid zijn.

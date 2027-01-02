@@ -17,7 +17,10 @@
     BRIL:       "tammi.bril",
     VERJAARDAG: "tammi.verjaardag",   // "DD-MM"
     SPIEGEL:    "tammi.spiegel",
-    KOMPAS:     "tammi.kompas"
+    KOMPAS:     "tammi.kompas",
+    RUSTIG_SPELEN: "tammi.rustig-spelen",  // timer loopt niet door / geen straf
+    DONKER_SPEL:   "tammi.donker-spel",    // donkere wereld met een lichtcirkel
+    BOSGELUID:     "tammi.bosgeluid"       // vogels en wind tijdens het spelen
   };
 
   function lees(sleutel, standaard) {
@@ -101,6 +104,16 @@
     zetSpiegel: function (b) { schrijf(S.SPIEGEL, b ? "1" : "0"); },
     kompas:    function ()  { return leesB(S.KOMPAS, true); },
     zetKompas: function (b) { schrijf(S.KOMPAS, b ? "1" : "0"); },
+    // Rustig spelen: de timer loopt wel mee voor de sterren, maar de missie gaat
+    // nooit af op de tijd. Je speelt op je gemak door tot je alles gevonden hebt.
+    rustigSpelen:    function ()  { return leesB(S.RUSTIG_SPELEN, false); },
+    zetRustigSpelen: function (b) { schrijf(S.RUSTIG_SPELEN, b ? "1" : "0"); },
+    // Donker spel: een donkere wereld met alleen een lichtcirkel rond Tammi.
+    donkerSpel:    function ()  { return leesB(S.DONKER_SPEL, false); },
+    zetDonkerSpel: function (b) { schrijf(S.DONKER_SPEL, b ? "1" : "0"); },
+    // Bosgeluid: een zachte laag met vogelgeluiden en wind tijdens het spelen.
+    bosgeluid:    function ()  { return leesB(S.BOSGELUID, false); },
+    zetBosgeluid: function (b) { schrijf(S.BOSGELUID, b ? "1" : "0"); },
     verjaardag:    function ()  { return lees(S.VERJAARDAG, ""); },
     zetVerjaardag: function (v) { schrijf(S.VERJAARDAG, String(v).replace(/[^0-9-]/g, "").slice(0, 5)); },
     isVerjaardag:       function ()  { return isJaardag(lees(S.VERJAARDAG, "")); },

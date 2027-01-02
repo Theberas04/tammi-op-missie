@@ -381,7 +381,7 @@ test("de medaillemuur valt niet stil om", () => {
   // Een grote stand haalt alles, een kleine bijna niets.
   const groot = { aantal: 2000, perHoofdstuk: 40, missies: 2000, sterren: 6000, drieSterren: 2000, bazen: 50,
     beste: 99999, schatten: 99999, munten: 99999, reeks: 365, besteReeks: 365,
-    dagmissies: 999, vachten: 9, sterrenvacht: true,
+    dagmissies: 999, vachten: 9, sterrenvacht: true, eindbaas: true, eieren: 12, bladeren: 20,
     seizoen: { lente: 99, zomer: 99, herfst: 99, winter: 99 } };
   const alles = REGELS.medailles(groot, []);
   for (const m of alles) assert.ok(m.gehaald, `medaille ${m.naam} hoort bij een volle stand gehaald te zijn`);
@@ -1003,4 +1003,179 @@ test("de HUD laat de auto-opslaanstand zien", () => {
   assert.ok(SPEL.includes("bewaardKort"), "het spel hoort de bewaard-stand bij te houden");
   assert.ok(SPEL.includes('tekst("bewaard"'), "de HUD hoort het woord bewaard te tonen");
   assert.ok(SCHIL.includes("spel.bewaard"), "de schil hoort de bewaard-stand te melden na het opslaan");
+});
+
+// ---------------------------------------------------------------- ronde 4: modi, seizoenen en verzamelingen
+
+const INST_BRON = fs.readFileSync(path.join(WORTEL, "instellingen.js"), "utf8");
+const GELUID_BRON = fs.readFileSync(path.join(WORTEL, "geluid.js"), "utf8");
+
+test("rustige modus: de klok loopt mee maar de missie gaat nooit af", () => {
+  assert.ok(INST_BRON.includes("rustigSpelen"), "instellingen.js hoort rustigSpelen te kennen");
+  assert.ok(INST_BRON.includes("tammi.rustig-spelen"), "de instelling hoort onder tammi.rustig-spelen te staan");
+  assert.ok(PAGINA.includes('id="inst-rustig-spelen"'), "de pagina hoort een rustig-spelen-schakelaar te hebben");
+  assert.ok(SPEL.includes("function rustigModus"), "spel.js hoort de rustige modus te lezen");
+  assert.ok(SPEL.includes("T.rustig = rustigModus()"), "een missie hoort de rustige modus te zetten");
+  assert.ok(SPEL.includes("if (!T.rustig)"), "de tijd mag in rustige modus niet afgaan");
+  assert.ok(SPEL.includes('T.rustig ? "rustig"'), "de HUD hoort rustig te tonen in plaats van de tijd");
+});
+
+test("donkere modus: donkere wereld met een lichtcirkel rond Tammi", () => {
+  assert.ok(INST_BRON.includes("donkerSpel"), "instellingen.js hoort donkerSpel te kennen");
+  assert.ok(INST_BRON.includes("tammi.donker-spel"), "de instelling hoort onder tammi.donker-spel te staan");
+  assert.ok(PAGINA.includes('id="inst-donker"'), "de pagina hoort een donker-spel-schakelaar te hebben");
+  assert.ok(SPEL.includes("function donkerModus"), "spel.js hoort de donkere modus te lezen");
+  assert.ok(SPEL.includes("function tekenDonker"), "spel.js hoort de donkere wereld te tekenen");
+  assert.ok(SPEL.includes("donkerModus()) tekenDonker"), "de donkere wereld hoort echt getekend te worden");
+  assert.ok(SPEL.includes("T.voorraad.zaklamp"), "de zaklamp hoort de lichtcirkel te vergroten");
+});
+
+test("de eindbaas is een schaduwwolf met drie fases en een eigen medaille", () => {
+  assert.ok(SPEL.includes("function tekenEindbaasWolf"), "spel.js hoort de schaduwwolf te tekenen");
+  assert.ok(SPEL.includes("function startEindbaas"), "spel.js hoort de eindbaasmissie te starten");
+  assert.ok(SPEL.includes("function eindbaasToegankelijk"), "de eindbaas hoort pas na alle missies bereikbaar te zijn");
+  assert.ok(SPEL.includes("T.eindbaasActief"), "het spel hoort de eindbaasstand bij te houden");
+  assert.ok(SPEL.includes("markeerEindbaas"), "de eindbaas hoort onthouden te worden");
+  assert.ok(SPEL.includes("T.eindbaasWin"), "er hoort een aparte eindbaasoverwinning te zijn");
+  assert.ok(REGELS.MEDAILLES.some((m) => m.naam === "eindbaas-verslagen"), "er hoort een medaille Eindbaas verslagen te zijn");
+});
+
+test("Tammi's huis toont bed, kast en vondsten met uitrusten", () => {
+  assert.ok(SPEL.includes("function tekenThuis"), "spel.js hoort Tammi's huis te tekenen");
+  assert.ok(SPEL.includes('T.stand === "thuis"'), "het huis hoort een eigen stand te hebben");
+  assert.ok(SPEL.includes("thuisUitrustenKnop"), "er hoort een uitrusten-knop te zijn");
+  assert.ok(SPEL.includes("Uitrusten"), "de knop hoort Uitrusten te heten");
+  assert.ok(EXTRA_BRON.includes("uitgerustVandaag"), "extra.js hoort het uitrusten per dag bij te houden");
+  assert.ok(EXTRA_BRON.includes("tammi.uitgerust"), "het uitrusten hoort onder tammi.uitgerust te staan");
+  const api = laadExtra();
+  assert.strictEqual(api.uitgerustVandaag(0), false, "een verse dag is nog niet uitgerust");
+  api.markeerUitgerust(0);
+  assert.strictEqual(api.uitgerustVandaag(0), true, "na uitrusten is de dag gemarkeerd");
+  assert.strictEqual(api.uitgerustVandaag(86400000), false, "de volgende dag begint weer schoon");
+});
+
+test("de bos-tuin groeit per dag een stap en wordt bewaard", () => {
+  assert.ok(SPEL.includes("function tekenTuin"), "spel.js hoort de tuin te tekenen");
+  assert.ok(SPEL.includes('T.stand === "tuin"'), "de tuin hoort een eigen stand te hebben");
+  assert.ok(EXTRA_BRON.includes("tammi.tuin"), "de tuin hoort onder tammi.tuin te staan");
+  const api = laadExtra();
+  assert.deepStrictEqual(api.TUIN_STADIA, ["zaadje", "spruit", "plant", "boom", "grote boom"], "vijf groeistadia");
+  const dag0 = 100 * 86400000;
+  assert.strictEqual(api.plantZet("eikel", dag0), true, "een eikel planten lukt");
+  assert.strictEqual(api.plantZet("bes", dag0), false, "maar één plant per dag");
+  assert.strictEqual(api.plantZet("bestaat-niet", dag0), false, "een onbekende soort wordt niet geplant");
+  assert.strictEqual(api.tuinMetStadium(dag0)[0].stap, 0, "op de dag van planten is het een zaadje");
+  assert.strictEqual(api.tuinMetStadium(dag0 + 2 * 86400000)[0].stap, 2, "na twee dagen is het een plant");
+  assert.strictEqual(api.tuinMetStadium(dag0 + 9 * 86400000)[0].stap, 4, "hij groeit nooit voorbij de grote boom");
+  assert.strictEqual(api.plantZet("zaadje", dag0 + 86400000), true, "een nieuwe dag mag weer planten");
+});
+
+test("de printbare kleurplaten worden met paden getekend en opgeslagen als PNG", () => {
+  assert.ok(SPEL.includes("function tekenKleurplaten"), "spel.js hoort de kleurplaten te tekenen");
+  assert.ok(SPEL.includes("function tekenKleurplaat"), "spel.js hoort de losse platen te tekenen");
+  assert.ok(SPEL.includes('T.stand === "kleurplaten"'), "de kleurplaten horen een eigen stand te hebben");
+  assert.ok(SPEL.includes("function bewaarKleurplaat"), "de plaat hoort opgeslagen te kunnen worden");
+  assert.ok(SPEL.includes("doek.toDataURL"), "opslaan hoort via doek.toDataURL te gaan");
+  assert.ok(/\ba\.download\b/.test(SPEL), "de download hoort via een a-tag met download te gaan");
+  const k = SPEL.slice(SPEL.indexOf("function kleurKeuzeKnoppen"), SPEL.indexOf("function kleurOpslaanKnop"));
+  assert.ok(/namen\s*=\s*\[/.test(k), "er hoort een lijst met plaatnamen te zijn");
+});
+
+test("de verjaardagsmodus viert feest op drie februari en op je eigen dag", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.verjaardagsmodus(new Date(2027, 1, 3).getTime(), ""), true, "3 februari is feest");
+  assert.strictEqual(api.verjaardagsmodus(new Date(2027, 1, 4).getTime(), ""), false, "4 februari is geen feest");
+  assert.strictEqual(api.verjaardagsmodus(new Date(2027, 5, 1).getTime(), "01-06"), true, "je eigen datum telt ook");
+  assert.ok(SPEL.includes("function feestNu"), "spel.js hoort de feestmodus te kennen");
+  assert.ok(SPEL.includes("T.feest"), "een missie hoort de feestmodus te zetten");
+  assert.ok(SPEL.includes("Er is iets te vieren!"), "het menu hoort de feestregel te tonen");
+  assert.ok(SPEL.includes("tekenMenuSeizoen"), "het menu hoort versierd te worden");
+  assert.ok(SCHIL.includes("tammi.feestGift"), "de schil hoort het feestcadeau één keer per dag te geven");
+});
+
+test("het winterevenement loopt in december met sneeuw en een kerstboom", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.isDecember(new Date(2027, 11, 1).getTime()), true, "december is wintertijd");
+  assert.strictEqual(api.isDecember(new Date(2027, 0, 1).getTime()), false, "januari is geen december");
+  assert.ok(SPEL.includes("function winterNu"), "spel.js hoort het winterevenement te kennen");
+  assert.ok(SPEL.includes("T.winter"), "een missie hoort het winterevenement te zetten");
+  assert.ok(SPEL.includes("function tekenKerstboom"), "er hoort een kerstboom te zijn");
+  assert.ok(SPEL.includes("function tekenSneeuwpop"), "er hoort een sneeuwpop te zijn");
+  assert.ok(SCHIL.includes("tammi.winterGift"), "de schil hoort het wintercadeau te geven");
+});
+
+test("de paaseieren liggen in het voorjaar en geven bij tien een medaille", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.isPaastijd(new Date(2027, 2, 15).getTime()), true, "maart is paastijd");
+  assert.strictEqual(api.isPaastijd(new Date(2027, 3, 15).getTime()), true, "april is paastijd");
+  assert.strictEqual(api.isPaastijd(new Date(2027, 8, 1).getTime()), false, "september niet");
+  assert.strictEqual(api.voegEiToe(), 1, "het eerste ei telt");
+  assert.strictEqual(api.voegEiToe(), 2, "en het tweede ook");
+  assert.ok(EXTRA_BRON.includes("tammi.eieren"), "de eieren horen onder tammi.eieren te staan");
+  assert.ok(SPEL.includes("T.eieren"), "spel.js hoort de eieren in de missie te leggen");
+  assert.ok(SPEL.includes("voegEiToe"), "een geraapt ei hoort geteld te worden");
+  assert.ok(SPEL.indexOf("Paaseieren") >= 0, "het statistiekenscherm hoort de eieren te tonen");
+  assert.ok(REGELS.MEDAILLES.some((m) => m.naam === "eieren-tien"), "bij tien eieren hoort een medaille");
+});
+
+test("het zomerkamp loopt in juni, juli en augustus met kampvuur en tent", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.isZomerkamp(new Date(2027, 5, 1).getTime()), true, "juni hoort bij het zomerkamp");
+  assert.strictEqual(api.isZomerkamp(new Date(2027, 7, 1).getTime()), true, "augustus ook");
+  assert.strictEqual(api.isZomerkamp(new Date(2027, 4, 1).getTime()), false, "mei niet");
+  assert.ok(SPEL.includes("function zomerkampNu"), "spel.js hoort het zomerkamp te kennen");
+  assert.ok(SPEL.includes("T.zomerkamp"), "een missie hoort het zomerkamp te zetten");
+  assert.ok(SPEL.includes("function tekenKampvuur"), "er hoort een kampvuur te zijn");
+  assert.ok(SPEL.includes("function tekenTent"), "er hoort een tent te zijn");
+  assert.ok(SCHIL.includes("tammi.zomerGift"), "de schil hoort het zomercadeau te geven");
+});
+
+test("de bladerenjacht loopt in het najaar en telt de gevangen bladeren", () => {
+  const api = laadExtra();
+  assert.strictEqual(api.isBladerjacht(new Date(2027, 8, 1).getTime()), true, "september is bladerjacht");
+  assert.strictEqual(api.isBladerjacht(new Date(2027, 10, 1).getTime()), true, "november ook");
+  assert.strictEqual(api.isBladerjacht(new Date(2027, 11, 1).getTime()), false, "december niet");
+  assert.strictEqual(api.voegBladerenToe(15), 15, "de bladeren worden opgeteld");
+  assert.ok(EXTRA_BRON.includes("tammi.bladeren"), "de bladeren horen onder tammi.bladeren te staan");
+  assert.ok(SPEL.includes("T.bladerjacht"), "spel.js hoort de bladerenjacht te kennen");
+  assert.ok(SPEL.includes("T.bladerenGevangen >= 15"), "vijftien bladeren horen bonuspunt te geven");
+});
+
+test("de mysterieuze vacht komt na alle bazen en is niet te koop", () => {
+  const mysterieus = WINKEL.VACHTEN.find((v) => v.naam === "mysterieus");
+  assert.ok(mysterieus, "de mysterieuze vacht hoort in de winkel te staan");
+  assert.strictEqual(mysterieus.prijs, -1, "de vacht is niet te koop");
+  assert.strictEqual(mysterieus.verborgen, true, "de vacht hoort verborgen te zijn tot je hem hebt");
+  assert.ok(/^\d+,\d+,\d+$/.test(mysterieus.kleur), "de vacht hoort een zilvergrijze kleur te hebben");
+  assert.ok(SCHIL.includes("function geefMysterieus"), "de schil hoort de vacht uit te delen");
+  assert.ok(SCHIL.includes("geefMysterieus()"), "een gehaalde missie hoort de vacht te controleren");
+});
+
+test("de trofeeenkast toont alle trofeeen, grijs als je ze nog niet hebt", () => {
+  assert.ok(SPEL.includes("function tekenTrofeeen"), "spel.js hoort de trofeeenkast te tekenen");
+  assert.ok(SPEL.includes('T.stand === "trofeeen"'), "de trofeeenkast hoort een eigen stand te hebben");
+  assert.ok(EXTRA_BRON.includes("trofeeLijst"), "extra.js hoort de trofeeenlijst te leveren");
+  const api = laadExtra();
+  const leeg = api.trofeeLijst({});
+  assert.ok(leeg.length >= 5, "er horen genoeg trofeeen te zijn");
+  for (const t of leeg) {
+    assert.ok(t.naam && t.titel && t.uitleg, `trofee ${t.naam} mist een titel of uitleg`);
+    assert.strictEqual(t.gehaald, false, `trofee ${t.naam} hoort nog niet gehaald te zijn`);
+  }
+  const vol = api.trofeeLijst({ eindbaas: true, beste: 5000, besteReeks: 7, perfecteHoofdstukken: 2, bosboom: 5, eieren: 10 });
+  for (const t of vol) assert.ok(t.gehaald, `trofee ${t.naam} hoort bij een volle stand gehaald te zijn`);
+});
+
+test("bosgeluid: vogels en wind uit de browser zelf, aan of uit in de instellingen", () => {
+  assert.ok(GELUID_BRON.includes("startBosgeluid"), "geluid.js hoort bosgeluid te kennen");
+  assert.ok(GELUID_BRON.includes("stopBosgeluid"), "geluid.js hoort bosgeluid te kunnen stoppen");
+  assert.ok(GELUID_BRON.includes("vogelFluit"), "de vogels horen gesynthetiseerd te worden");
+  assert.ok(GELUID_BRON.includes("createBiquadFilter"), "de wind hoort uit gefilterde ruis te komen");
+  assert.ok(!fs.existsSync(path.join(WORTEL, "assets")) || !GELUID_BRON.includes(".mp3"), "er horen geen geluidsbestanden te zijn");
+  assert.ok(INST_BRON.includes("bosgeluid"), "instellingen.js hoort bosgeluid te kennen");
+  assert.ok(INST_BRON.includes("tammi.bosgeluid"), "de instelling hoort onder tammi.bosgeluid te staan");
+  assert.ok(PAGINA.includes('id="inst-bosgeluid"'), "de pagina hoort een bosgeluid-schakelaar te hebben");
+  assert.ok(SPEL.includes("function bosgeluidAan"), "spel.js hoort de instelling te lezen");
+  assert.ok(SPEL.includes("startBosgeluid") && SPEL.includes("stopBosgeluid"),
+    "het spel hoort het bosgeluid te starten bij spelen en te stoppen bij het einde");
 });

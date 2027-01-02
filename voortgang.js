@@ -210,7 +210,12 @@
     { naam: "badge-herfst", titel: "Herfstbadge", uitleg: "50 missies in de herfst",
       haal: function (s) { return !!s.seizoen && (s.seizoen.herfst | 0) >= 50; } },
     { naam: "badge-winter", titel: "Winterbadge", uitleg: "50 missies in de winter",
-      haal: function (s) { return !!s.seizoen && (s.seizoen.winter | 0) >= 50; } }
+      haal: function (s) { return !!s.seizoen && (s.seizoen.winter | 0) >= 50; } },
+    // Ronde 4: de eindbaas en de paaseieren.
+    { naam: "eindbaas-verslagen", titel: "Eindbaas verslagen", uitleg: "versla de schaduwwolf",
+      haal: function (s) { return !!s.eindbaas; } },
+    { naam: "eieren-tien", titel: "Eierenzoeker", uitleg: "vind 10 paaseieren",
+      haal: function (s) { return (s.eieren | 0) >= 10; } }
   ];
 
   // Welke medailles horen bij deze stand? "nieuw" staat op de medailles die er nog

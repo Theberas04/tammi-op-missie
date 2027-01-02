@@ -167,6 +167,48 @@
     } catch (e) { /* geen opslag: geen ramp */ }
   })();
 
+  // Verjaardagsmodus: is het vandaag Tammi's verjaardag of die uit de instellingen,
+  // dan is het feest. Eenmalig per dag 50 munten cadeau.
+  function verjaardagsmodusNu() {
+    var eigen = (window.TammiInst && window.TammiInst.verjaardag) ? window.TammiInst.verjaardag() : "";
+    return !!(window.TammiExtra && window.TammiExtra.verjaardagsmodus &&
+      window.TammiExtra.verjaardagsmodus(Date.now(), eigen));
+  }
+  (function () {
+    try {
+      if (!verjaardagsmodusNu()) return;
+      var dagN = String(Math.floor(Date.now() / 86400000));
+      if (window.localStorage.getItem("tammi.feestGift") === dagN) return;
+      window.localStorage.setItem("tammi.feestGift", dagN);
+      munten += 50;
+      bewaarMunten();
+    } catch (e) { /* geen opslag: geen ramp */ }
+  })();
+
+  // Winterevenement (december): bij het eerste bezoek 30 munten cadeau.
+  (function () {
+    try {
+      if (!(window.TammiExtra && window.TammiExtra.isDecember && window.TammiExtra.isDecember())) return;
+      var dagN = String(Math.floor(Date.now() / 86400000));
+      if (window.localStorage.getItem("tammi.winterGift") === dagN) return;
+      window.localStorage.setItem("tammi.winterGift", dagN);
+      munten += 30;
+      bewaarMunten();
+    } catch (e) { /* geen opslag: geen ramp */ }
+  })();
+
+  // Zomerkamp (juni/juli/augustus): bij het eerste bezoek 30 munten cadeau.
+  (function () {
+    try {
+      if (!(window.TammiExtra && window.TammiExtra.isZomerkamp && window.TammiExtra.isZomerkamp())) return;
+      var dagN = String(Math.floor(Date.now() / 86400000));
+      if (window.localStorage.getItem("tammi.zomerGift") === dagN) return;
+      window.localStorage.setItem("tammi.zomerGift", dagN);
+      munten += 30;
+      bewaarMunten();
+    } catch (e) { /* geen opslag: geen ramp */ }
+  })();
+
   // ------------------------------------------------- de dagreeks en de medailles
   // De reeks loopt mee zolang je de dagelijkse missie elke dag speelt. De stand
   // hieronder is wat de medaillemuur te zien krijgt; de grenzen zelf staan in
@@ -246,6 +288,16 @@
       if ((parseInt(k, 10) % perHoofdstuk()) === perHoofdstuk() - 1) bazen++;
       if ((u[1] | 0) > beste) beste = u[1] | 0;
     }
+    // Hoeveel hoofdstukken zijn helemaal met drie sterren gehaald?
+    var perfecte = 0;
+    var aantalHf = Math.max(1, Math.round(aantalMissies() / perHoofdstuk()));
+    for (i = 0; i < aantalHf; i++) {
+      var allesGoed = true;
+      for (var q = 0; q < perHoofdstuk(); q++) {
+        if ((uitslagVan(i * perHoofdstuk() + q)[0] | 0) < 3) { allesGoed = false; break; }
+      }
+      if (allesGoed) perfecte++;
+    }
     return {
       aantal: aantalMissies(),
       perHoofdstuk: perHoofdstuk(),
@@ -261,7 +313,13 @@
       dagmissies: dagTeller,
       vachten: vachten.length,
       sterrenvacht: sterrenvachtGehad,
-      seizoen: seizoenTeller
+      seizoen: seizoenTeller,
+      // Ronde 4: voor de trofeeënkast en de medaillemuur.
+      eindbaas: eindbaasGehaald(),
+      eieren: (window.TammiExtra && window.TammiExtra.eieren) ? window.TammiExtra.eieren() : 0,
+      bladeren: (window.TammiExtra && window.TammiExtra.bladeren) ? window.TammiExtra.bladeren() : 0,
+      perfecteHoofdstukken: perfecte,
+      bosboom: (window.TammiExtra && window.TammiExtra.bosboomStadium) ? window.TammiExtra.bosboomStadium() : 0
     };
   }
 
@@ -289,6 +347,29 @@
     var uit = nogTeVieren.slice();
     nogTeVieren = [];
     return uit;
+  }
+
+  // De eindbaas: pas bereikbaar als alle missies gehaald zijn, en de onthoud-vlag
+  // zodat de trofee en de medaille blijven staan.
+  var S_EINDBAAS = "tammi.eindbaas";
+  function eindbaasGehaald() {
+    try { return window.localStorage.getItem(S_EINDBAAS) === "1"; }
+    catch (e) { return false; }
+  }
+  function markeerEindbaas() {
+    try { window.localStorage.setItem(S_EINDBAAS, "1"); } catch (e) { /* niets */ }
+    return true;
+  }
+  // De mysterieuze vacht krijg je pas als je alle vijftig bazen hebt verslagen.
+  function geefMysterieus() {
+    if (vachten.indexOf("mysterieus") >= 0) return false;
+    var st = stand();
+    if (st.bazen > 0 && st.bazen >= Math.ceil(st.aantal / st.perHoofdstuk)) {
+      vachten.push("mysterieus");
+      schrijf(S_VACHTEN, JSON.stringify(vachten));
+      return true;
+    }
+    return false;
   }
 
   // Het spel vraagt hier of een missie open is, meldt hier een gehaalde missie en
@@ -366,6 +447,11 @@
     medaillesTotaal: function () { return (REGELS.MEDAILLES || []).length; },
     nieuweMedailles: nieuweMedailles,
     stand: stand,
+    // Ronde 4: de eindbaas, de mysterieuze vacht en de seizoensmodi.
+    eindbaas: eindbaasGehaald,
+    markeerEindbaas: markeerEindbaas,
+    geefMysterieus: geefMysterieus,
+    verjaardagsmodus: verjaardagsmodusNu,
     // Een missie die nog bezig is.
     bezig: function () { return bezigSnap; },
     bewaarBezig: function (snap) {
@@ -431,6 +517,7 @@
       }
       // Alleen de eerste keer dat deze missie gehaald wordt telt mee voor het seizoen.
       if (((oud[0] | 0) === 0) && s > 0) telSeizoen();
+      geefMysterieus();
       toonVoortgang();
     },
     // Alleen voor de rooktest op het toestel: iets openzetten zonder te bewaren.
@@ -856,6 +943,9 @@
       var op = document.getElementById("inst-opa");
       var ru = document.getElementById("inst-rustig");
       var na = document.getElementById("inst-nacht");
+      var rs = document.getElementById("inst-rustig-spelen");
+      var dk = document.getElementById("inst-donker");
+      var bg = document.getElementById("inst-bosgeluid");
       if (n) n.value = INST.naamBos();
       if (v) v.value = INST.verjaardag();
       if (m) { m.value = INST.tammiMaat(); if (ml) ml.textContent = Math.round(INST.tammiMaat() * 100) + "%"; }
@@ -866,6 +956,9 @@
       if (op) op.checked = INST.opaModus();
       if (ru) ru.checked = INST.rustigeKleuren();
       if (na) na.checked = INST.nachtAuto();
+      if (rs) rs.checked = INST.rustigSpelen();
+      if (dk) dk.checked = INST.donkerSpel();
+      if (bg) bg.checked = INST.bosgeluid();
       // Weetje tonen in het paneel
       var w = document.getElementById("inst-weetje");
       if (w && window.TammiExtra) {
@@ -884,6 +977,9 @@
       var op = document.getElementById("inst-opa");
       var ru = document.getElementById("inst-rustig");
       var na = document.getElementById("inst-nacht");
+      var rs = document.getElementById("inst-rustig-spelen");
+      var dk = document.getElementById("inst-donker");
+      var bg = document.getElementById("inst-bosgeluid");
       if (n) INST.zetNaamBos(n.value);
       if (v) INST.zetVerjaardag(v.value);
       if (m) INST.zetTammiMaat(parseFloat(m.value));
@@ -894,6 +990,9 @@
       if (op) INST.zetOpaModus(op.checked);
       if (ru) INST.zetRustigeKleuren(ru.checked);
       if (na) INST.zetNachtAuto(na.checked);
+      if (rs) INST.zetRustigSpelen(rs.checked);
+      if (dk) INST.zetDonkerSpel(dk.checked);
+      if (bg) INST.zetBosgeluid(bg.checked);
       INST.pasBodyKlassen();
     }
     // Live preview van de maat-schuif
